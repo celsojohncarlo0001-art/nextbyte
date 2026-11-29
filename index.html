@@ -14,6 +14,57 @@
 <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png"/>
 <link rel="apple-touch-icon" href="./icon-192.png"/>
 <title>NEXTBYTE — Academic Collaboration Environment</title>
+<script id="nextbyte-theme-bootstrap-v1">
+(function () {
+  var preference = null;
+  var systemTheme = 'light';
+  try {
+    var stored = localStorage.getItem('nextbyte_theme_preference');
+    if (stored === 'light' || stored === 'dark') preference = stored;
+  } catch (_) {}
+  try {
+    systemTheme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  } catch (_) {}
+  // Migrate an older explicit dark preference when there is no new preference yet.
+  if (!preference) {
+    try {
+      var oldWorkspace = JSON.parse(localStorage.getItem('nexbyte_v3') || 'null');
+      if (oldWorkspace && oldWorkspace.theme === 'dark') preference = 'dark';
+    } catch (_) {}
+  }
+  window.NB_THEME_PREFERENCE = preference;
+  window.NB_THEME_INITIAL = preference || systemTheme;
+  var theme = window.NB_THEME_INITIAL;
+  var root = document.documentElement;
+  root.classList.toggle('dark', theme === 'dark');
+  root.dataset.theme = theme;
+  root.style.colorScheme = theme;
+  var themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.setAttribute('content', theme === 'dark' ? '#050B1A' : '#2563EB');
+  var statusMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+  if (statusMeta) statusMeta.setAttribute('content', theme === 'dark' ? 'black-translucent' : 'default');
+  if (window.matchMedia) {
+    var media = window.matchMedia('(prefers-color-scheme: dark)');
+    var onSystemChange = function (event) {
+      if (window.NB_THEME_PREFERENCE) return;
+      window.NB_THEME_INITIAL = event.matches ? 'dark' : 'light';
+      root.classList.toggle('dark', window.NB_THEME_INITIAL === 'dark');
+      root.dataset.theme = window.NB_THEME_INITIAL;
+      root.style.colorScheme = window.NB_THEME_INITIAL;
+      if (themeMeta) themeMeta.setAttribute('content', event.matches ? '#050B1A' : '#2563EB');
+      if (statusMeta) statusMeta.setAttribute('content', event.matches ? 'black-translucent' : 'default');
+      if (window.S && typeof window.applyTheme === 'function') {
+        window.S.theme = window.NB_THEME_INITIAL;
+        if (window.S.settings) window.S.settings.theme = window.NB_THEME_INITIAL;
+        window.applyTheme();
+        if (typeof window.render === 'function') window.render();
+      }
+    };
+    if (media.addEventListener) media.addEventListener('change', onSystemChange);
+    else if (media.addListener) media.addListener(onSystemChange);
+  }
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -831,6 +882,253 @@ input[type=range]{accent-color:var(--primary);width:100%;min-height:28px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./supabase-config.js"></script>
+<style id="nextbyte-dark-mode-global-v1">
+/* NEXTBYTE global dark theme. Light Mode remains the original design. */
+html.dark {
+  color-scheme: dark;
+  --bg: #050B1A;
+  --shell: #0B1530;
+  --card: #111C31;
+  --surface-elevated: #17243B;
+  --surface-glass: rgba(10, 20, 42, .88);
+  --primary: #2563EB;
+  --primary-press: #1D4ED8;
+  --on-primary: #FFFFFF;
+  --primary-text: #8DBBFF;
+  --primary-soft: rgba(37, 99, 235, .20);
+  --fg: #F8FAFC;
+  --muted: #17243B;
+  --secondary: #17243B;
+  --muted-fg: #A7B3C7;
+  --border: #263752;
+  --destructive: #F87171;
+  --ok: #34D399;
+  --warn: #FBBF24;
+  --purple: #A78BFA;
+  --teal: #2DD4BF;
+  --amber: #FBBF24;
+  --coral: #FB7185;
+  --mint: #34D399;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,.34);
+  --shadow-md: 0 8px 24px rgba(0,0,0,.42);
+  --shadow-lg: 0 18px 48px rgba(0,0,0,.54);
+}
+html.dark body {
+  color: var(--fg);
+  background-color: #050B1A;
+  background-image:
+    linear-gradient(180deg, rgba(5,11,26,.70), rgba(5,11,26,.76)),
+    url("./nextbyte-dark-mode-background.png");
+  background-size: cover, cover;
+  background-position: center center, center center;
+  background-repeat: no-repeat, no-repeat;
+  background-attachment: fixed, fixed;
+}
+html.dark #app { background: transparent; color: var(--fg); }
+html.dark .phone { background-color: var(--bg); color: var(--fg); }
+html.dark .phone.app-shell { background: transparent; }
+html.dark .phone.auth-shell {
+  background-color: var(--bg);
+  background-image: linear-gradient(180deg, rgba(5,11,26,.78), rgba(5,11,26,.90)), url("./nextbyte-dark-mode-background.png");
+  background-size: cover;
+  background-position: center;
+}
+html.dark .phone.auth-shell .welcome,
+html.dark .phone.auth-shell .main {
+  color: var(--fg);
+  background: transparent;
+}
+html.dark .phone.app-shell .main,
+html.dark .phone.app-shell .lockin { background-color: transparent; }
+
+/* Main navigation and app chrome */
+html.dark .appbar,
+html.dark .bottomnav,
+html.dark .minibar,
+html.dark .appbar.scrolled {
+  color: var(--fg);
+  background: rgba(7, 15, 32, .90);
+  border-color: var(--border);
+  box-shadow: 0 8px 28px rgba(0,0,0,.22);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  backdrop-filter: blur(16px) saturate(135%);
+}
+html.dark .bottomnav-item { color: #9BAAC0; }
+html.dark .bottomnav-item.on { color: #9CC5FF; }
+html.dark .brand-name { color: var(--fg); }
+html.dark .streakbadge,
+html.dark .tag,
+html.dark .chip,
+html.dark .pill { border-color: var(--border); }
+
+/* Surfaces shared by dashboard, study hub, rooms, notes, tasks, and profile */
+html.dark .card,
+html.dark .stat,
+html.dark .qbtn,
+html.dark .roomcard,
+html.dark .rowitem,
+html.dark .subjcard,
+html.dark .pgroup,
+html.dark .pgroup-body,
+html.dark .quiz-card,
+html.dark .quiz-option,
+html.dark .room-audio,
+html.dark .poll-card,
+html.dark .board-actions,
+html.dark .track-row,
+html.dark .nb-music-panel,
+html.dark .nb-music-upload,
+html.dark .nb-music-player,
+html.dark .nb-music-row,
+html.dark .nb-room-music,
+html.dark .nb-mini,
+html.dark .empty,
+html.dark .searchbar,
+html.dark .badgecell,
+html.dark .minibar {
+  color: var(--fg);
+  background-color: var(--card);
+  border-color: var(--border);
+  box-shadow: var(--shadow-sm);
+}
+html.dark .rowitem,
+html.dark .track-row,
+html.dark .quiz-option { background-color: var(--secondary); }
+html.dark .card .card,
+html.dark .pgroup-body .card { background-color: var(--surface-elevated); }
+html.dark .roomcard { background-color: rgba(17,28,49,.92); }
+html.dark .roomcard:active,
+html.dark .qbtn:active,
+html.dark .iconbtn:active { filter: brightness(1.12); }
+html.dark .muted,
+html.dark .txs.muted,
+html.dark .txm.muted,
+html.dark .field-help,
+html.dark .help-text { color: var(--muted-fg); }
+html.dark .hr,
+html.dark hr,
+html.dark .divider { border-color: var(--border); background-color: var(--border); }
+html.dark .actrow { border-color: rgba(38,55,82,.65); }
+html.dark .empty .em { filter: saturate(.9); }
+
+/* Inputs, selectors, native file controls, and search */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+html.dark textarea,
+html.dark select,
+html.dark .input,
+html.dark .searchbar input,
+html.dark .field,
+html.dark .field-input {
+  color: var(--fg);
+  background-color: #0D192E;
+  border-color: var(--border);
+  color-scheme: dark;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder,
+html.dark .searchbar input::placeholder { color: #8192AB; opacity: 1; }
+html.dark input[type="file"]::file-selector-button {
+  color: var(--fg);
+  background: #203251;
+  border: 1px solid #395477;
+  border-radius: 9px;
+  padding: 8px 12px;
+  margin-right: 10px;
+}
+html.dark input[type="checkbox"],
+html.dark input[type="radio"] { accent-color: var(--primary); }
+html.dark option { color: var(--fg); background: #0D192E; }
+html.dark input:disabled,
+html.dark textarea:disabled,
+html.dark select:disabled { color: #8290A5; background: #111B2B; opacity: .78; }
+html.dark :where(button,a,input,textarea,select,[tabindex]):focus-visible {
+  outline-color: #42CFFF;
+  box-shadow: 0 0 0 3px rgba(0,207,255,.20);
+}
+
+/* Buttons and icon controls */
+html.dark .btn:not(.btn-primary):not(.btn-danger):not(.btn-soft-danger),
+html.dark .btn-secondary,
+html.dark .iconbtn,
+html.dark .theme-toggle,
+html.dark .chip,
+html.dark .seg button,
+html.dark .toggle {
+  color: var(--fg);
+  background-color: var(--surface-elevated);
+  border-color: var(--border);
+}
+html.dark .btn-primary,
+html.dark .playbtn,
+html.dark .btn.btn-primary { color: #FFFFFF; background: #2563EB; border-color: #3478F6; }
+html.dark .btn-danger,
+html.dark .btn-soft-danger { color: #FFE4E6; background: #991B1B; border-color: #B91C1C; }
+html.dark .seeall,
+html.dark .msg-link,
+html.dark .link,
+html.dark a.link { color: #8DBBFF; }
+html.dark .theme-toggle { color: #9CC5FF; border-color: #31527D; }
+html.dark .toggle { background-color: #263752; }
+html.dark .toggle.on { background-color: #2563EB; border-color: #2563EB; }
+html.dark .toggle span { background-color: #FFFFFF; }
+
+/* Dialogs, sheets, menus, previews, and notification layers */
+html.dark .overlay .ov-sheet,
+html.dark .ov-sheet,
+html.dark .search-panel,
+html.dark .search-overlay .search-panel,
+html.dark .modal,
+html.dark .sheet,
+html.dark .dropdown-menu,
+html.dark .user-menu,
+html.dark .notification-panel,
+html.dark .popover {
+  color: var(--fg);
+  background: #0B1530;
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 64px rgba(0,0,0,.62);
+}
+html.dark .overlay .ov-bg,
+html.dark .search-overlay .search-bg { background: rgba(1,5,14,.76); }
+html.dark .ov-handle { background: #52637B; }
+html.dark .toast { color: var(--fg); background: #17243B; border: 1px solid #395477; box-shadow: var(--shadow-lg); }
+html.dark .warn-ic { background: rgba(251,191,36,.14); color: #FBBF24; }
+html.dark .warn-ic.blue { background: rgba(37,99,235,.20); color: #9CC5FF; }
+
+/* Progress, segmented navigation, badges, tables, and utility components */
+html.dark .bar,
+html.dark .miniprog { background-color: #24344E; }
+html.dark .seg { background-color: rgba(10,20,39,.82); border-color: var(--border); }
+html.dark .seg button { color: var(--muted-fg); }
+html.dark .seg button.on,
+html.dark .chip.on { color: #C7DDFF; background: rgba(37,99,235,.24); border-color: #3B82F6; }
+html.dark .badge,
+html.dark .tag { color: #DCEBFF; background-color: rgba(37,99,235,.18); }
+html.dark table { color: var(--fg); border-color: var(--border); }
+html.dark th,
+html.dark td { border-color: var(--border); }
+html.dark .board-actions .board-action-btn { color: var(--fg); background: var(--surface-elevated); border-color: var(--border); }
+html.dark .board-actions .board-action-btn.primary { color: #fff; background: var(--primary); }
+html.dark .msg-link { color: #8DBBFF; }
+
+/* Keep document and whiteboard canvases true white for readable source material. */
+html.dark .board-canvas-wrap,
+html.dark .nb-board-canvas-wrap,
+html.dark #roomBoard,
+html.dark #nbRoomBoard,
+html.dark .nbx-preview-frame,
+html.dark .nbx-pdf-canvas { background-color: #FFFFFF; }
+
+/* Dark-mode wallpaper should scroll naturally on compact mobile browsers. */
+@media (max-width: 600px) {
+  html.dark body { background-attachment: scroll, scroll; background-position: center top, center top; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html.dark body, html.dark .phone, html.dark .card, html.dark .appbar, html.dark .bottomnav {
+    transition: background-color .22s ease, color .22s ease, border-color .22s ease;
+  }
+}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -901,7 +1199,7 @@ function icf(n,s){s=s||20;return '<svg width="'+s+'" height="'+s+'" viewBox="0 0
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function logo(size){return '<div class="logo" style="width:'+size+'px;height:'+size+'px;border-radius:'+Math.round(size*.26)+'px">'+ic('grad',size*.55)+'</div>';}
 function avatar(initials,color,size){return '<div class="avatar" style="width:'+size+'px;height:'+size+'px;background:'+color+';font-size:'+Math.round(size*.38)+'px">'+esc(initials)+'</div>';}
-function themeToggleBtn(extraClass){var dark=S.theme==='dark';return '<button class="iconbtn theme-toggle'+(extraClass?' '+extraClass:'')+'" onclick="toggleTheme()" title="Theme" aria-label="Toggle color theme">'+ic(dark?'sun':'moon',19)+'</button>';}
+function themeToggleBtn(extraClass){var dark=S.theme==='dark';return '<button class="iconbtn theme-toggle'+(extraClass?' '+extraClass:'')+'" onclick="toggleTheme()" title="Switch to '+(dark?'light':'dark')+' mode" aria-label="Switch to '+(dark?'light':'dark')+' mode" aria-pressed="'+dark+'">'+ic(dark?'sun':'moon',19)+'</button>';}
 function uid(){return Math.random().toString(36).slice(2,9);}
 function clone(o){return JSON.parse(JSON.stringify(o));}
 function fmtShort(s){s=Math.floor(s||0);var m=Math.floor(s/60),x=s%60;return m+':'+(x<10?'0':'')+x;}
@@ -923,14 +1221,14 @@ var KEY='nexbyte_v3';
 /* Stores only the last locally authenticated account ID so its cached workspace can
    be reopened when the PWA starts offline and the remote SDK cannot load. */
 var LAST_AUTH_USER_KEY='nexbyte_last_authenticated_user';
-var SUPABASE_URL=window.NEXTBYTE_SUPABASE_URL||window.NEXBYTE_SUPABASE_URL||'';
-var SUPABASE_ANON_KEY=window.NEXTBYTE_SUPABASE_ANON_KEY||window.NEXBYTE_SUPABASE_ANON_KEY||'';
+var SUPABASE_URL=window.NEXTBYTE_SUPABASE_URL||window.NEXTBYTE_SUPABASE_URL||'';
+var SUPABASE_ANON_KEY=window.NEXTBYTE_SUPABASE_ANON_KEY||window.NEXTBYTE_SUPABASE_ANON_KEY||'';
 var dbClient=(window.supabase&&SUPABASE_URL&&SUPABASE_ANON_KEY)?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 
 function defaultState(){return{
-  auth:{isAuthenticated:false,user:null},theme:'light',
+  auth:{isAuthenticated:false,user:null},theme:(window.NB_THEME_INITIAL||'light'),
   notifications:{roomUpdates:true,taskReminders:true,chatMessages:true,weeklyProgress:false},
-  settings:{defaultLength:25,strictDefault:false,chime:true,autoSave:true,theme:'light'},
+  settings:{defaultLength:25,strictDefault:false,chime:true,autoSave:true,theme:(window.NB_THEME_INITIAL||'light')},
   subjects:[],tasks:[],notes:[],rooms:[],activities:[],sessions:[],weekly:[],
   achievements:ACHIEVEMENTS.map(function(a){return Object.assign({},a,{unlocked:false});}),
   focus:{streak:0,bestStreak:0,lastStreakDate:null},
@@ -1542,7 +1840,7 @@ function topBar(active){
     '<div class="grow"></div>'+
     '<button class="iconbtn" onclick="openSearch()" aria-label="Search workspace" title="Search (Ctrl+K)">'+ic('search',18)+'</button>'+
     '<button class="iconbtn" onclick="openNotifications()" aria-label="Notifications" title="Notifications">'+ic('bell',18)+'</button>'+
-    '<button class="iconbtn" onclick="toggleTheme()" aria-label="Switch to '+(dark?'light':'dark')+' theme" title="Toggle theme">'+ic(dark?'sun':'moon',18)+'</button>'+
+    '<button class="iconbtn theme-toggle" onclick="toggleTheme()" aria-label="Switch to '+(dark?'light':'dark')+' mode" aria-pressed="'+dark+'" title="Switch to '+(dark?'light':'dark')+' mode">'+ic(dark?'sun':'moon',18)+'</button>'+
     '<button class="iconbtn" onclick="go(\'/profile\')" aria-label="Open profile">'+avatar(u.initials||'U',u.color||'#2563EB',28)+'</button>';
 }
 function viewFor(R){
@@ -1705,7 +2003,7 @@ async function doLogout(){
 function vWelcome(){
   var features=[['📚','Study'],['🎯','Lock-In'],['👥','Rooms'],['🎧','Music'],['📝','Notes'],['✅','Tasks']];
   return '<div class="main welcome">'+
-    '<button class="iconbtn theme-toggle auth-theme" onclick="toggleTheme()" aria-label="Toggle color theme" style="background:var(--card);border:1px solid var(--border);color:var(--muted-fg)">'+ic(S.theme==='dark'?'sun':'moon',19)+'</button>'+
+    '<button class="iconbtn theme-toggle auth-theme" onclick="toggleTheme()" aria-label="Switch to '+(S.theme==='dark'?'light':'dark')+' mode" aria-pressed="'+(S.theme==='dark')+'" title="Switch to '+(S.theme==='dark'?'light':'dark')+' mode" style="background:var(--card);border:1px solid var(--border);color:var(--muted-fg)">'+ic(S.theme==='dark'?'sun':'moon',19)+'</button>'+
     '<div class="wcontent"><div class="wtop">'+logo(88)+
       '<h1 class="wtitle">NEXTBYTE</h1><p class="wtag">Academic Collaboration Environment</p>'+
       '<p class="wdesc">Subject-bound focus sessions, study rooms, shared notes, and task tracking — everything you need to learn together, in one place.</p>'+
@@ -2358,8 +2656,34 @@ function infoRow(icon,color,label,value){return '<div class="f g3 aic" style="pa
 function setDefaultLength(d){S.settings.defaultLength=d;save();render();toast('Default session length set to '+d+' min');}
 function toggleSetting(k){S.settings[k]=!S.settings[k];save();render();}
 function toggleNotif(k){S.notifications[k]=!S.notifications[k];save();render();}
-function toggleTheme(){S.theme=S.theme==='light'?'dark':'light';S.settings.theme=S.theme;applyTheme();save();render();}
-function applyTheme(){document.documentElement.classList.toggle('dark',S.theme==='dark');}
+function toggleTheme(){
+  S.theme = S.theme === 'light' ? 'dark' : 'light';
+  S.settings.theme = S.theme;
+  window.NB_THEME_PREFERENCE = S.theme;
+  window.NB_THEME_INITIAL = S.theme;
+  try { localStorage.setItem('nextbyte_theme_preference', S.theme); } catch (_) {}
+  applyTheme();
+  save();
+  render();
+}
+function applyTheme(){
+  var theme = (window.NB_THEME_PREFERENCE === 'light' || window.NB_THEME_PREFERENCE === 'dark')
+    ? window.NB_THEME_PREFERENCE
+    : (S && S.theme === 'dark' ? 'dark' : (window.NB_THEME_INITIAL || 'light'));
+  if (theme !== 'light' && theme !== 'dark') theme = 'light';
+  if (S) {
+    S.theme = theme;
+    if (S.settings) S.settings.theme = theme;
+  }
+  var root = document.documentElement;
+  root.classList.toggle('dark', theme === 'dark');
+  root.dataset.theme = theme;
+  root.style.colorScheme = theme;
+  var themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.setAttribute('content', theme === 'dark' ? '#050B1A' : '#2563EB');
+  var statusMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+  if (statusMeta) statusMeta.setAttribute('content', theme === 'dark' ? 'black-translucent' : 'default');
+}
 function clearWorkspace(){confirmSheet({title:'Clear your workspace?',message:'This clears your subjects, tasks, notes, rooms, and study history. Your cloud music library is kept so you do not lose uploaded audio files.',confirmLabel:'Clear workspace',onConfirm:function(){var user=S.auth.user,tracks=S.offlineMusic.slice(),music=clone(S.music);NOTE_DIRTY=false;S=defaultState();S.auth={isAuthenticated:true,user:user};S.offlineMusic=tracks;S.music=music;save();applyTheme();render();toast('Workspace cleared; your music library was kept.');}});}
 function resetPassword(){var email=prompt('Enter your account email to receive a reset link:');if(!email)return;if(!dbClient){toast('Configure Supabase first.');return;}dbClient.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname}).then(function(r){toast(r.error?'Could not send reset email. Check setup.':'If the account exists, a reset email has been sent.');});}
 /* FIX 5: honest label — this signs out, does not delete the account */
@@ -2392,7 +2716,7 @@ function openEditProfile(){
 function openAbout(){var el=sheet('<div class="fc aic center">'+logo(64)+'<h3 class="txl bold mt3">NEXTBYTE</h3><p class="txs muted" style="letter-spacing:.2em;text-transform:uppercase">Academic Collaboration Environment</p><p class="txm muted mt4">An all-in-one academic workspace. Subject-bound Lock-In sessions, synchronized study rooms, a Markdown knowledge base, a cloud-backed music library, collaborative whiteboards and quizzes, and task telemetry — all in one place.</p><p class="txs muted mt4">Version 3.6 · Account-based workspace</p></div><button class="btn btn-secondary btn-block mt5" data-close>Close</button>');el.querySelector('[data-close]').onclick=closeTop;}
 function downloadAppFile(){var html=document.documentElement.outerHTML;var blob=new Blob([html],{type:'text/html'});var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download='nextbyte_app.html';document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(url);},3000);toast('App file downloaded 📥');}
 function exportWorkspaceData(){
-  var data={format:'NEXBYTE_WORKSPACE',version:1,exportedAt:new Date().toISOString(),subjects:S.subjects,tasks:S.tasks,notes:S.notes,activities:S.activities,sessions:S.sessions,weekly:S.weekly,achievements:S.achievements,focus:S.focus,settings:S.settings,notifications:S.notifications,music:{volume:S.music.volume,shuffle:S.music.shuffle,repeat:S.music.repeat,favorites:S.music.favorites,playlists:S.music.playlists,view:S.music.view},offlineMusic:S.offlineMusic.map(function(t){return {id:t.id,name:t.name,title:t.title,artist:t.artist,mime:t.mime,size:t.size,addedAt:t.addedAt};})};
+  var data={format:'NEXTBYTE_WORKSPACE',version:1,exportedAt:new Date().toISOString(),subjects:S.subjects,tasks:S.tasks,notes:S.notes,activities:S.activities,sessions:S.sessions,weekly:S.weekly,achievements:S.achievements,focus:S.focus,settings:S.settings,notifications:S.notifications,music:{volume:S.music.volume,shuffle:S.music.shuffle,repeat:S.music.repeat,favorites:S.music.favorites,playlists:S.music.playlists,view:S.music.view},offlineMusic:S.offlineMusic.map(function(t){return {id:t.id,name:t.name,title:t.title,artist:t.artist,mime:t.mime,size:t.size,addedAt:t.addedAt};})};
   var blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download='nextbyte-workspace-'+todayISO()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},3000);toast('Workspace export downloaded. Cloud audio files are not duplicated in this export.');
 }
@@ -2400,7 +2724,7 @@ function importWorkspaceData(){
   var input=document.createElement('input');input.type='file';input.accept='.json,application/json';
   input.onchange=function(){var file=input.files&&input.files[0];if(!file)return;var reader=new FileReader();
     reader.onload=async function(){try{
-      var data=JSON.parse(String(reader.result||''));if(!data||(data.format!=='NEXTBYTE_WORKSPACE'&&data.format!=='NEXBYTE_WORKSPACE')||!data.version)throw new Error('This is not a supported NEXTBYTE workspace export.');
+      var data=JSON.parse(String(reader.result||''));if(!data||(data.format!=='NEXTBYTE_WORKSPACE'&&data.format!=='NEXTBYTE_WORKSPACE')||!data.version)throw new Error('This is not a supported NEXTBYTE workspace export.');
       var confirmed=confirm('Import this workspace data? Your current subjects, tasks, notes, and study history will be replaced. Your shared-room memberships and uploaded music files will be preserved.');if(!confirmed)return;
       var keepRooms=S.rooms.slice(),keepMusicFiles=S.offlineMusic.slice(),keepMusic=clone(S.music);
       ['subjects','tasks','notes','activities','sessions','weekly','achievements'].forEach(function(key){if(Array.isArray(data[key]))S[key]=data[key];});
@@ -4483,7 +4807,7 @@ async function deleteRoomAny(id){
 
   /* 16) Mobile layout polish for the room work area and whiteboard fullscreen. */
   var nbRepairStyle = document.createElement('style');
-  nbRepairStyle.id = 'nexbyte-repair-layer-style';
+  nbRepairStyle.id = 'nextbyte-repair-layer-style';
   nbRepairStyle.textContent = `
     .nb-room-content{position:relative;min-width:0;min-height:0;overflow:hidden}
     .nb-board-wrap{width:100%;box-sizing:border-box}
@@ -4497,7 +4821,7 @@ async function deleteRoomAny(id){
   document.head.appendChild(nbRepairStyle);
 
   // Do not silently claim that room focus/boards are available if migrations are missing.
-  window.NEXBYTE_REPAIR_LAYER = '4.1';
+  window.NEXTBYTE_REPAIR_LAYER = '4.1';
   console.info('NEXTBYTE repair layer 4.0 loaded.');
 })();
 
@@ -5292,7 +5616,7 @@ async function deleteRoomAny(id){
   if (!document.getElementById(repairStyle.id)) document.head.appendChild(repairStyle);
 
   normalizeRoomState();
-  window.NEXBYTE_REPAIR_LAYER = '4.2';
+  window.NEXTBYTE_REPAIR_LAYER = '4.2';
   console.info('NEXTBYTE repair layer 4.2 loaded: uploads, room dedupe, board orientation/fullscreen, button layout.');
 })();
 </script>
@@ -5800,8 +6124,8 @@ async function deleteRoomAny(id){
   });
 
   // A non-blocking global indicator of the manager being available to signed-in users.
-  window.NEXBYTE_CLOUD_FILE_MANAGER_VERSION = '1.1';
-  window.NEXBYTE_SUBJECT_ATTACHMENT_SYNC_VERSION = '2.0';
+  window.NEXTBYTE_CLOUD_FILE_MANAGER_VERSION = '1.1';
+  window.NEXTBYTE_SUBJECT_ATTACHMENT_SYNC_VERSION = '2.0';
 })();
 
 </script>
@@ -7775,8 +8099,8 @@ async function deleteRoomAny(id){
   };
   try { render = window.render; } catch (_) {}
 
-  window.NEXBYTE_STUDY_HUB_FOLDERS_PREVIEW_VERSION = '1.3-unified-file-preview-r3';
-  window.NEXBYTE_FILE_PREVIEW_BUILD = '2026-11-20-unified-viewer-r3';
+  window.NEXTBYTE_STUDY_HUB_FOLDERS_PREVIEW_VERSION = '1.3-unified-file-preview-r3';
+  window.NEXTBYTE_FILE_PREVIEW_BUILD = '2026-11-20-unified-viewer-r3';
 })();
 
 </script>
@@ -8136,7 +8460,7 @@ async function deleteRoomAny(id){
   try { nbJoinByCode = window.nbJoinByCode; } catch (_) {}
 
   /* Rehydrate the room directory after returning from auth/setup or route changes. */
-  window.NEXBYTE_STUDY_ROOM_VISIBILITY_VERSION = '1.0-public-private-owner-only';
+  window.NEXTBYTE_STUDY_ROOM_VISIBILITY_VERSION = '1.0-public-private-owner-only';
 })();
 </script>
 
@@ -8581,7 +8905,7 @@ async function deleteRoomAny(id){
   `;
   if (!document.getElementById(style.id)) document.head.appendChild(style);
 
-  window.NEXBYTE_PUBLIC_ROOM_CHAT_REPAIR_VERSION = '1.0-author-only-delete-realtime-link-poll';
+  window.NEXTBYTE_PUBLIC_ROOM_CHAT_REPAIR_VERSION = '1.0-author-only-delete-realtime-link-poll';
 })();
 
 </script>
@@ -9006,8 +9330,8 @@ async function deleteRoomAny(id){
   // Kick the restoration once auth bootstrap has had a chance to settle on cold PWA starts.
   setTimeout(function () { resumeRoom('startup'); }, 250);
   setTimeout(function () { resumeRoom('startup-retry'); }, 1400);
-  window.NEXBYTE_ROOM_RESTORATION_VERSION = '1.0-resume-auth-room-route';
-  window.NEXBYTE_LINK_PREVIEW_VERSION = '1.0-secure-metadata-preview';
+  window.NEXTBYTE_ROOM_RESTORATION_VERSION = '1.0-resume-auth-room-route';
+  window.NEXTBYTE_LINK_PREVIEW_VERSION = '1.0-secure-metadata-preview';
 })();
 </script>
 
@@ -10129,7 +10453,7 @@ async function deleteRoomAny(id){
     @media(min-width:700px){.nb-room-scroll-page{padding:18px;gap:16px}.nb-room-compose,.nb-room-record-card{padding:18px}}
   `;
   if (!document.getElementById(styles.id)) document.head.appendChild(styles);
-  window.NEXBYTE_STUDY_ROOM_NOTES_TASKS_FIX = '1.5.0-post-save-note-attachment-workflow-and-mobile-actions';
+  window.NEXTBYTE_STUDY_ROOM_NOTES_TASKS_FIX = '1.5.0-post-save-note-attachment-workflow-and-mobile-actions';
 })();
 
 </script>
@@ -10147,8 +10471,8 @@ async function deleteRoomAny(id){
   var active = Object.create(null);
   var fileState = window.__NB_ROOM_NOTE_FILE_STATE || (window.__NB_ROOM_NOTE_FILE_STATE = { file: null, roomId: null, name: null, size: null });
   var committedOverlay = window.__NB_SHARED_NOTE_COMMIT_OVERLAY || (window.__NB_SHARED_NOTE_COMMIT_OVERLAY = Object.create(null));
-  window.NEXBYTE_SHARED_NOTE_UPLOAD_BUILD = BUILD;
-  window.NEXBYTE_SHARED_NOTE_ACTIONS_BUILD = 'v34-organized-note-attachment-actions';
+  window.NEXTBYTE_SHARED_NOTE_UPLOAD_BUILD = BUILD;
+  window.NEXTBYTE_SHARED_NOTE_ACTIONS_BUILD = 'v34-organized-note-attachment-actions';
 
   function byId(id) { return document.getElementById(id); }
   function message(id, text, isError) {

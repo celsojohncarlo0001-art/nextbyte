@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const CACHE_VERSION = 'nextbyte-pwa-v35-branding-background-fix';
+const CACHE_VERSION = 'nexbyte-pwa-v35-complete-dark-mode';
 const PDFJS_ASSET_CACHE = 'nexbyte-pdfjs-assets-6-5-438';
 const PDFJS_ASSET_PREFIX = '/npm/pdfjs-dist@6.5.438/';
 const APP_SHELL = [
@@ -13,6 +13,7 @@ const APP_SHELL = [
   './icon-192.png',
   './icon-512.png',
   './nextbyte-background.png',
+  './nextbyte-dark-mode-background.png',
   './supabase-config.js'
 ];
 
