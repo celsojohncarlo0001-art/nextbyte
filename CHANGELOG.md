@@ -1,3 +1,22 @@
+# V37 — YouTube Music playlist and playback queue
+
+- Expanded the existing YouTube tab with a private, saved YouTube playlist, search, sorting, and recently played history.
+- Added an independent Up Next queue with Add to Queue, Play Next, play, remove, clear, and accessible move-up/move-down controls.
+- Integrated the official YouTube IFrame Player API for playback, playlist loading, playback-state handling, and queue advance on video end; browser autoplay restrictions and unavailable/embedding-disabled videos show clear feedback.
+- Kept saved links, the queue, and recent/history metadata in the existing authenticated `user_workspaces` state; no new database table or RLS policy was introduced.
+- Preserved the existing local audio library, API route, vendor assets, Light/Dark themes, and PWA shell.
+- Corrected local-audio/YouTube handoff so the two playback sources do not play over one another.
+- Added missing queue and transport icons and responsive styling for the playlist and queue controls.
+- Bumped the service-worker cache to `nextbyte-pwa-v37-youtube-music-playlist-queue`.
+
+## Verification
+
+- All inline JavaScript blocks and `sw.js` pass Node.js syntax checks; HTML and manifest validation pass.
+- A Node.js player/state harness passed supported-link parsing, invalid-domain rejection, metadata fallback, duplicate prevention, playlist save persistence calls, queue order and deduplication, Play Next, queue consumption when starting a queued song, end-of-video auto-advance, repeat-one, playlist loading, recent history, and player handoff.
+- Full Chromium navigation was blocked by this environment (`ERR_BLOCKED_BY_ADMINISTRATOR`), so a real browser/device playback pass remains to be completed after deployment.
+- YouTube video availability, embedding permission, and autoplay remain subject to YouTube and browser policies.
+- No SQL migration is required for this implementation; saved items use the existing authenticated workspace record.
+
 
 ## V33 — Shared Notes file selection and action controls
 

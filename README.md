@@ -118,3 +118,10 @@ The Study Room Notes and Tasks tabs now use one full-height, vertically scrollab
 No new SQL migration is included for this repair. The deployment must already have the existing room schema, `NEXTBYTE_ENHANCEMENTS.sql`, the room visibility migration, and the public-room chat repair installed as applicable. In particular, the private `study-room-files` bucket must exist with the existing member-read and user-folder upload policies. Do not add permissive policies or expose the bucket publicly to work around access errors.
 
 Static JavaScript, HTML, and manifest checks are recorded in `TESTING_REPORT_STUDY_ROOM_NOTES_TASKS.md`. Live two-account Supabase behavior and Vercel deployment have not been tested from this environment; use the two-account verification steps in that report after deploying.
+
+
+## YouTube Music playlist and queue (V37)
+
+The Music → YouTube tab now includes My YouTube Playlist, Now Playing, Up Next, and Recently Played. Saved links and queue/history state are stored in the existing authenticated `user_workspaces` record; no new SQL migration is required. Playback uses the official YouTube IFrame Player API, so private/unavailable/non-embeddable videos and autoplay restrictions are handled by YouTube/browser behavior.
+
+Queue controls include Add to Queue, Play Next, play, remove, clear, and move up/down. The saved playlist is separate from the queue.
