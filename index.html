@@ -1326,7 +1326,7 @@ var LOCK={
   strict:false,chime:true,mode:'solo',roomId:null,interval:null,startedAt:null,_logged:false
 };
 if(!S.music.favorites)S.music.favorites=[];if(!S.music.playlists)S.music.playlists=[];
-var NB_YT_PLAYER=null,NB_YT_PLAYER_READY=false,NB_YT_API_PROMISE=null,NB_YT_LOADED_KEY='',NB_YT_PENDING_AUTOPLAY=false,NB_YT_ERROR_KEY='',NB_YT_LAST_ENDED_KEY='';
+var NB_YT_PLAYER=null,NB_YT_PLAYER_READY=false,NB_YT_API_PROMISE=null,NB_YT_LOADED_KEY='',NB_YT_PENDING_AUTOPLAY=false,NB_YT_ERROR_KEY='',NB_YT_LAST_ENDED_KEY='',NB_YT_PLAY_REQUEST_ID=0,NB_YT_ADVANCE_LOCK=false,NB_YT_ADVANCE_TIMER=null;
 function normalizeYoutubeMusicState(){
   if(!S.music||typeof S.music!=='object')S.music={};
   var m=S.music;
@@ -1633,11 +1633,15 @@ function restoreIframes(){
     if(parsed)S.music.youtubeNowPlaying=Object.assign({id:'yt_legacy_saved',title:'Previously saved YouTube link',author:'YouTube'},parsed);
   }
   if(S.music.active==='youtube'&&S.music.youtubeNowPlaying){
+    var track=youtubeTrackSnapshot(S.music.youtubeNowPlaying),key=youtubeTrackKey(track);
+    /* A pending play request belongs to youtubePlayTrack/onReady. Do not let a
+       render-triggered restore cue the same item and overwrite its autoplay load. */
+    if(NB_YT_PENDING_AUTOPLAY||NB_YT_LOADED_KEY===key)return;
     youtubeEnsurePlayer().then(function(){
       if(!NB_YT_PLAYER_READY||!S.music.youtubeNowPlaying)return;
-      var track=S.music.youtubeNowPlaying;
-      var key=youtubeTrackKey(track);
-      if(NB_YT_LOADED_KEY!==key)youtubeLoadIntoPlayer(track,false);
+      var current=youtubeTrackSnapshot(S.music.youtubeNowPlaying),currentKey=youtubeTrackKey(current);
+      if(currentKey!==key||NB_YT_PENDING_AUTOPLAY||NB_YT_LOADED_KEY===currentKey)return;
+      youtubeLoadIntoPlayer(current,false);
     }).catch(function(error){console.warn('YouTube player API could not be loaded:',error);});
   }
 }
@@ -1645,10 +1649,15 @@ function syncMediaHostPosition(){
   var host=document.getElementById('nbMediaHost');if(!host)return;
   host.classList.remove('visible');
   if(S.music.active!=='youtube'){
-    host.style.top='-9999px';host.style.left='-9999px';host.style.width='1px';host.style.height='1px';return;
+    host.style.top='-9999px';host.style.left='-9999px';host.style.width='320px';host.style.height='180px';return;
   }
   var route=resolve(),holder=document.getElementById('mediaHolder');
-  if(route.view!=='music'||!holder){host.style.top='-9999px';host.style.left='-9999px';host.style.width='1px';host.style.height='1px';return;}
+  if(route.view!=='music'||!holder){
+    /* Keep the live iframe at a stable, usable size while the mini-player is
+       shown on other routes. Shrinking an active YouTube iframe to 1x1 can
+       interrupt playback and its next-video transition on mobile browsers. */
+    host.style.top='-9999px';host.style.left='-9999px';host.style.width='320px';host.style.height='180px';return;
+  }
   var rect=holder.getBoundingClientRect();if(rect.width<20||rect.height<20)return;
   host.style.top=rect.top+'px';host.style.left=rect.left+'px';host.style.width=rect.width+'px';host.style.height=rect.height+'px';host.classList.add('visible');
 }
@@ -1880,10 +1889,24 @@ function youtubeCreatePlayer(){
   var target=document.getElementById('nbYoutube');if(!target)return null;
   try{
     NB_YT_PLAYER=new window.YT.Player(target,{width:320,height:180,playerVars:{playsinline:1,controls:1,rel:0,enablejsapi:1,origin:location.origin},events:{
-      onReady:function(event){NB_YT_PLAYER_READY=true;try{var iframe=event.target.getIframe();if(iframe){iframe.setAttribute('allow','autoplay; encrypted-media; picture-in-picture; fullscreen');iframe.setAttribute('referrerpolicy','strict-origin-when-cross-origin');}}catch(_){}if(S.music.active==='youtube'&&S.music.youtubeNowPlaying)youtubeLoadIntoPlayer(S.music.youtubeNowPlaying,NB_YT_PENDING_AUTOPLAY);updateYoutubePlayerStatus();updateMusicUI();},
+      onReady:function(event){
+        NB_YT_PLAYER_READY=true;
+        try{var iframe=event.target.getIframe();if(iframe){iframe.setAttribute('allow','autoplay; encrypted-media; picture-in-picture; fullscreen');iframe.setAttribute('referrerpolicy','strict-origin-when-cross-origin');}}catch(_){}
+        if(S.music.active==='youtube'&&S.music.youtubeNowPlaying){
+          var track=youtubeTrackSnapshot(S.music.youtubeNowPlaying);
+          var key=youtubeTrackKey(track);
+          if(NB_YT_PENDING_AUTOPLAY||NB_YT_LOADED_KEY!==key)youtubeLoadIntoPlayer(track,!!NB_YT_PENDING_AUTOPLAY);
+        }
+        updateYoutubePlayerStatus();updateMusicUI();requestAnimationFrame(syncMediaHostPosition);
+      },
       onStateChange:youtubeOnPlayerStateChange,
       onError:youtubeOnPlayerError,
-      onAutoplayBlocked:function(){S.music.youtubePlaying=false;S.music.youtubeStatus='autoplay-blocked';save();updateYoutubePlayerStatus();toast('Your browser blocked automatic playback. Tap Play in the YouTube player to continue.');}
+      onAutoplayBlocked:function(){
+        NB_YT_PENDING_AUTOPLAY=false;NB_YT_ADVANCE_LOCK=false;
+        if(NB_YT_ADVANCE_TIMER){clearTimeout(NB_YT_ADVANCE_TIMER);NB_YT_ADVANCE_TIMER=null;}
+        S.music.youtubePlaying=false;S.music.youtubeStatus='autoplay-blocked';save();updateYoutubePlayerStatus();updateMusicUI();
+        toast('Your browser blocked automatic playback. Tap Play in the YouTube player to continue.');
+      }
     }});
   }catch(error){console.error('YouTube player initialization failed',error);NB_YT_PLAYER=null;}
   return NB_YT_PLAYER;
@@ -1892,8 +1915,14 @@ function youtubeLoadIntoPlayer(track,autoplay){
   if(!NB_YT_PLAYER||!NB_YT_PLAYER_READY||!track)return false;
   try{
     var key=youtubeTrackKey(track),same=NB_YT_LOADED_KEY===key;
-    if(same){if(autoplay)NB_YT_PLAYER.playVideo();return true;}
-    NB_YT_LOADED_KEY=key;NB_YT_LAST_ENDED_KEY='';NB_YT_PENDING_AUTOPLAY=!!autoplay;S.music.youtubeStatus=autoplay?'loading':'ready';
+    if(same){
+      if(autoplay){NB_YT_PENDING_AUTOPLAY=true;S.music.youtubeStatus='loading';NB_YT_PLAYER.playVideo();updateYoutubePlayerStatus();}
+      return true;
+    }
+    /* Set the loaded key before issuing the API command. afterRender/restoreIframes
+       can then see that this exact track is already being handled. */
+    NB_YT_LOADED_KEY=key;NB_YT_LAST_ENDED_KEY='';NB_YT_ERROR_KEY='';NB_YT_PENDING_AUTOPLAY=!!autoplay;
+    S.music.youtubeStatus=autoplay?'loading':'ready';
     if(track.listId){
       var options={list:track.listId,listType:'playlist',index:Math.max(0,Number(track.index)||0)};
       if(autoplay)NB_YT_PLAYER.loadPlaylist(options);else NB_YT_PLAYER.cuePlaylist(options);
@@ -1901,11 +1930,12 @@ function youtubeLoadIntoPlayer(track,autoplay){
       if(autoplay)NB_YT_PLAYER.loadVideoById(track.videoId);else NB_YT_PLAYER.cueVideoById(track.videoId);
     }else return false;
     updateYoutubePlayerStatus();return true;
-  }catch(error){console.error('YouTube video load failed',error);toast('This YouTube link could not be loaded. Try opening it in YouTube.');return false;}
+  }catch(error){console.error('YouTube video load failed',error);NB_YT_PENDING_AUTOPLAY=false;toast('This YouTube link could not be loaded. Try opening it in YouTube.');return false;}
 }
 function youtubePlayTrack(track,options){
   if(!track||(!track.videoId&&!track.listId)){toast('This YouTube item is not playable.');return;}
   options=options||{};
+  var requestId=++NB_YT_PLAY_REQUEST_ID,requestedTrack=youtubeTrackSnapshot(track),requestedKey=youtubeTrackKey(requestedTrack);
   /* Stop the local audio element before moving the shared player host to YouTube. */
   var localAudio=getAudio();if(localAudio){try{localAudio.pause();localAudio.removeAttribute('src');localAudio.load();}catch(_){}}
   if(CURRENT_BLOB_URL){try{URL.revokeObjectURL(CURRENT_BLOB_URL);}catch(_){}CURRENT_BLOB_URL=null;}
@@ -1913,29 +1943,35 @@ function youtubePlayTrack(track,options){
   /* If the user starts a song that is already queued, consume that queued
      copy now so it does not immediately play again after the current track. */
   if(options.consumeQueue!==false&&Array.isArray(S.music.youtubeQueue)){
-    var queuedIndex=S.music.youtubeQueue.findIndex(function(item){return youtubeTrackKey(item)===youtubeTrackKey(track);});
+    var queuedIndex=S.music.youtubeQueue.findIndex(function(item){return youtubeTrackKey(item)===requestedKey;});
     if(queuedIndex>=0)S.music.youtubeQueue.splice(queuedIndex,1);
   }
   var current=S.music.youtubeNowPlaying;
-  if(current&&youtubeTrackKey(current)!==youtubeTrackKey(track)&&S.music.youtubePlaying&&options.recordHistory!==false){
+  if(current&&youtubeTrackKey(current)!==requestedKey&&S.music.youtubePlaying&&options.recordHistory!==false){
     S.music.youtubeHistory=(S.music.youtubeHistory||[]).concat([youtubeTrackSnapshot(current)]).slice(-50);
     youtubePushRecent(current);
   }
-  S.music.youtubeNowPlaying=youtubeTrackSnapshot(track);
+  S.music.youtubeNowPlaying=requestedTrack;
   S.music.youtubeUrl=track.url||track.canonicalUrl||'';
   S.music.youtubeEmbed='';
   S.music.active='youtube';S.music.localId=null;S.music.youtubePlaying=false;S.music.youtubeStatus='loading';
+  /* Mark autoplay pending before render: afterRender calls restoreIframes, which
+     must not race this user/queue-initiated load with cueVideoById/cuePlaylist. */
+  NB_YT_PENDING_AUTOPLAY=true;
+  var loadedImmediately=false;
+  if(NB_YT_PLAYER_READY)loadedImmediately=youtubeLoadIntoPlayer(S.music.youtubeNowPlaying,true);
   save();render();
   youtubeEnsurePlayer().then(function(){
-    NB_YT_PENDING_AUTOPLAY=true;
-    /* The IFrame API can exist before its player fires onReady. In that case,
-       onReady loads the pending track; do not show a false failure toast. */
-    if(!NB_YT_PLAYER){S.music.youtubeStatus='error';save();updateYoutubePlayerStatus();toast('The YouTube player could not be initialized.');return;}
-    if(NB_YT_PLAYER_READY&&!youtubeLoadIntoPlayer(S.music.youtubeNowPlaying,true)){
-      S.music.youtubeStatus='error';save();updateYoutubePlayerStatus();toast('YouTube could not load this item. Try opening it in YouTube.');
+    if(requestId!==NB_YT_PLAY_REQUEST_ID||!S.music.youtubeNowPlaying||youtubeTrackKey(S.music.youtubeNowPlaying)!==requestedKey)return;
+    if(!NB_YT_PLAYER){S.music.youtubeStatus='error';NB_YT_PENDING_AUTOPLAY=false;save();updateYoutubePlayerStatus();toast('The YouTube player could not be initialized.');return;}
+    if(NB_YT_PLAYER_READY&&!loadedImmediately&&NB_YT_LOADED_KEY!==requestedKey){
+      if(!youtubeLoadIntoPlayer(S.music.youtubeNowPlaying,true)){S.music.youtubeStatus='error';NB_YT_PENDING_AUTOPLAY=false;save();updateYoutubePlayerStatus();toast('YouTube could not load this item. Try opening it in YouTube.');}
     }
     requestAnimationFrame(syncMediaHostPosition);
-  }).catch(function(error){S.music.youtubeStatus='error';save();updateYoutubePlayerStatus();toast(error.message||'YouTube player unavailable.');});
+  }).catch(function(error){
+    if(requestId!==NB_YT_PLAY_REQUEST_ID)return;
+    NB_YT_PENDING_AUTOPLAY=false;S.music.youtubeStatus='error';save();updateYoutubePlayerStatus();toast(error.message||'YouTube player unavailable.');
+  });
 }
 function playYoutube(){
   var input=document.getElementById('youtubeUrl'),raw=(input&&input.value?input.value:S.music.youtubeUrl||'').trim(),parsed=parseMediaUrl(raw);
@@ -1950,7 +1986,13 @@ function youtubePushRecent(track){
 }
 function youtubeOnPlayerStateChange(event){
   var state=event&&event.data;
-  if(state===1){NB_YT_LAST_ENDED_KEY='';S.music.youtubePlaying=true;S.music.youtubeStatus='playing';try{var data=event.target.getVideoData&&event.target.getVideoData();if(data&&data.video_id&&S.music.youtubeNowPlaying){S.music.youtubeNowPlaying.currentVideoId=data.video_id;if(data.title)S.music.youtubeNowPlaying.currentVideoTitle=data.title;if(data.author)S.music.youtubeNowPlaying.currentVideoAuthor=data.author;}}catch(_){}save();updateYoutubePlayerStatus();updateMusicUI();}
+  if(state===1){
+    NB_YT_LAST_ENDED_KEY='';NB_YT_PENDING_AUTOPLAY=false;NB_YT_ADVANCE_LOCK=false;
+    if(NB_YT_ADVANCE_TIMER){clearTimeout(NB_YT_ADVANCE_TIMER);NB_YT_ADVANCE_TIMER=null;}
+    S.music.youtubePlaying=true;S.music.youtubeStatus='playing';
+    try{var data=event.target.getVideoData&&event.target.getVideoData();if(data&&data.video_id&&S.music.youtubeNowPlaying){S.music.youtubeNowPlaying.currentVideoId=data.video_id;if(data.title)S.music.youtubeNowPlaying.currentVideoTitle=data.title;if(data.author)S.music.youtubeNowPlaying.currentVideoAuthor=data.author;}}catch(_){}
+    save();updateYoutubePlayerStatus();updateMusicUI();
+  }
   else if(state===2){S.music.youtubePlaying=false;S.music.youtubeStatus='paused';save();updateYoutubePlayerStatus();updateMusicUI();}
   else if(state===3){S.music.youtubeStatus='buffering';updateYoutubePlayerStatus();}
   else if(state===0){youtubeOnEnded();}
@@ -1958,27 +2000,53 @@ function youtubeOnPlayerStateChange(event){
 function youtubeOnPlayerError(event){
   var code=Number(event&&event.data)||0,track=S.music.youtubeNowPlaying,key=youtubeTrackKey(track||{});
   if(NB_YT_ERROR_KEY===key)return;NB_YT_ERROR_KEY=key;
+  NB_YT_PENDING_AUTOPLAY=false;NB_YT_ADVANCE_LOCK=false;
+  if(NB_YT_ADVANCE_TIMER){clearTimeout(NB_YT_ADVANCE_TIMER);NB_YT_ADVANCE_TIMER=null;}
   var message=code===100?'This video is private or unavailable.':(code===101||code===150?'The video owner does not allow embedded playback. Open it in YouTube.':(code===153?'YouTube could not verify the embed request. Check the website connection.':'This video cannot be played in the embedded player.'));
-  toast(message);S.music.youtubePlaying=false;S.music.youtubeStatus='unavailable';save();updateYoutubePlayerStatus();
-  if((S.music.youtubeQueue||[]).length)setTimeout(function(){youtubeNext(true);},350);
+  toast(message);S.music.youtubePlaying=false;S.music.youtubeStatus='unavailable';save();updateYoutubePlayerStatus();updateMusicUI();
+  if((S.music.youtubeQueue||[]).length)setTimeout(function(){if(S.music.active==='youtube'&&!S.music.youtubePlaying)youtubeNext(true);},350);
 }
 function youtubeOnEnded(){
+  if(NB_YT_ADVANCE_LOCK)return;
   var endedTrack=S.music.youtubeNowPlaying,endedKey=endedTrack?youtubeTrackKey(endedTrack):'';
-  if(endedKey&&NB_YT_LAST_ENDED_KEY===endedKey&&S.music.youtubeStatus==='ended')return;
+  if(endedKey&&NB_YT_LAST_ENDED_KEY===endedKey)return;
   if(endedKey)NB_YT_LAST_ENDED_KEY=endedKey;
-  if(S.music.youtubeRepeat==='one'&&NB_YT_PLAYER&&NB_YT_PLAYER_READY){try{NB_YT_PLAYER.seekTo(0,true);NB_YT_PLAYER.playVideo();S.music.youtubePlaying=true;S.music.youtubeStatus='playing';save();return;}catch(_){}}
+  if(S.music.youtubeRepeat==='one'&&NB_YT_PLAYER&&NB_YT_PLAYER_READY){
+    try{NB_YT_PLAYER.seekTo(0,true);NB_YT_PENDING_AUTOPLAY=true;NB_YT_PLAYER.playVideo();S.music.youtubePlaying=true;S.music.youtubeStatus='loading';save();updateYoutubePlayerStatus();return;}catch(_){}
+  }
   if(endedTrack){S.music.youtubeHistory=(S.music.youtubeHistory||[]).concat([youtubeTrackSnapshot(endedTrack)]).slice(-50);youtubePushRecent(endedTrack);}
   S.music.youtubePlaying=false;
-  if((S.music.youtubeQueue||[]).length){youtubeNext(true);return;}
-  if(S.music.youtubeRepeat==='all'&&(S.music.youtubeSaved||[]).length){var list=S.music.youtubeSaved,idx=list.findIndex(function(t){return youtubeTrackKey(t)===youtubeTrackKey(S.music.youtubeNowPlaying);});var next=list[(idx+1+list.length)%list.length];if(next){youtubePlayTrack(next,{recordHistory:false});return;}}
+  if((S.music.youtubeQueue||[]).length){
+    /* The ended event may fire more than once during a load/transition. Lock
+       advancement until the next item reports PLAYING, or an error/timeout. */
+    NB_YT_ADVANCE_LOCK=true;
+    if(NB_YT_ADVANCE_TIMER)clearTimeout(NB_YT_ADVANCE_TIMER);
+    NB_YT_ADVANCE_TIMER=setTimeout(function(){NB_YT_ADVANCE_LOCK=false;NB_YT_ADVANCE_TIMER=null;},12000);
+    youtubeNext(true);return;
+  }
+  if(S.music.youtubeRepeat==='all'&&(S.music.youtubeSaved||[]).length){
+    var list=S.music.youtubeSaved,idx=list.findIndex(function(t){return youtubeTrackKey(t)===youtubeTrackKey(S.music.youtubeNowPlaying);});
+    var next=list[(idx+1+list.length)%list.length];if(next){youtubePlayTrack(next,{recordHistory:false});return;}
+  }
   S.music.youtubePlaying=false;S.music.youtubeStatus='ended';save();render();
 }
 function youtubeNext(automatic){
   var queue=S.music.youtubeQueue||[],next=null;
-  if(queue.length){var index=0;if(S.music.youtubeShuffle&&queue.length>1)index=Math.floor(Math.random()*queue.length);next=queue.splice(index,1)[0];S.music.youtubeQueue=queue;save();youtubePlayTrack(next);return;}
+  if(queue.length){
+    var index=0;if(S.music.youtubeShuffle&&queue.length>1)index=Math.floor(Math.random()*queue.length);
+    next=queue.splice(index,1)[0];S.music.youtubeQueue=queue;save();youtubePlayTrack(next);return;
+  }
   var saved=S.music.youtubeSaved||[];
-  if(!automatic&&saved.length){var i=saved.findIndex(function(t){return youtubeTrackKey(t)===youtubeTrackKey(S.music.youtubeNowPlaying);});if(S.music.youtubeShuffle&&saved.length>1){var rand;do{rand=Math.floor(Math.random()*saved.length);}while(rand===i);next=saved[rand];}else next=saved[(i+1+saved.length)%saved.length];if(next)youtubePlayTrack(next);return;}
-  if(automatic&&S.music.youtubeRepeat==='all'&&saved.length){var at=saved.findIndex(function(t){return youtubeTrackKey(t)===youtubeTrackKey(S.music.youtubeNowPlaying);});youtubePlayTrack(saved[(at+1+saved.length)%saved.length]);return;}
+  if(!automatic&&saved.length){
+    var i=saved.findIndex(function(t){return youtubeTrackKey(t)===youtubeTrackKey(S.music.youtubeNowPlaying);});
+    if(S.music.youtubeShuffle&&saved.length>1){var rand;do{rand=Math.floor(Math.random()*saved.length);}while(rand===i);next=saved[rand];}
+    else next=saved[(i+1+saved.length)%saved.length];
+    if(next)youtubePlayTrack(next);return;
+  }
+  if(automatic&&S.music.youtubeRepeat==='all'&&saved.length){
+    var at=saved.findIndex(function(t){return youtubeTrackKey(t)===youtubeTrackKey(S.music.youtubeNowPlaying);});
+    next=saved[(at+1+saved.length)%saved.length];if(next){youtubePlayTrack(next);return;}
+  }
   S.music.youtubePlaying=false;S.music.youtubeStatus='ended';save();render();
 }
 function youtubePrevious(){

@@ -1,3 +1,18 @@
+# V38 — YouTube automatic queue transition repair
+
+- Fixed a race where the page render/player-restore hook could cue a queued video while the queue transition was also issuing its autoplay load. Pending play requests are now established before rendering, and ready players load the next item directly before the UI refresh.
+- Added stale-request protection and a transition lock so duplicate ended events cannot consume multiple queued tracks.
+- Kept the active YouTube iframe at a stable size while the mini-player is shown outside the Music route, rather than shrinking the live player to 1×1.
+- Preserved the existing playlist, Up Next ordering, history, local audio, workspace data model, and Supabase schema.
+- Bumped the service-worker cache to `nextbyte-pwa-v38-youtube-autoplay-queue-transition`.
+- Added `TESTING_REPORT_YOUTUBE_AUTOMATIC_QUEUE_V38.md` with code-level test results and live-playback limitations.
+
+## Verification
+
+- All 12 inline JavaScript blocks, `sw.js`, and `api/link-preview.js` passed Node.js syntax checks.
+- A mocked IFrame Player API harness passed A → B → C → D automatic queue progression, one-time queue consumption, duplicate-ended protection, and render/restore race protection.
+- Real YouTube playback on physical Android/PWA/desktop devices remains unverified in this environment; browser autoplay rules and YouTube embed permissions still apply.
+
 # V37 — YouTube Music playlist and playback queue
 
 - Expanded the existing YouTube tab with a private, saved YouTube playlist, search, sorting, and recently played history.
