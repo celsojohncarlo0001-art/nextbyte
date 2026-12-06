@@ -10,11 +10,17 @@ begin;
 insert into storage.buckets (id, name, public, file_size_limit)
 values
   ('user-study-files', 'user-study-files', false, 20971520),
-  ('user-music', 'user-music', false, 52428800),
-  ('user-avatars', 'user-avatars', true, 5242880)
+  ('user-music', 'user-music', false, 52428800)
 on conflict (id) do update
 set public = excluded.public,
     file_size_limit = excluded.file_size_limit;
+
+-- Create the avatar bucket only when it is absent. Do not silently change the
+-- visibility of an existing bucket; confirm its contents and intended privacy
+-- in Supabase before changing the bucket's public flag.
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('user-avatars', 'user-avatars', true, 5242880)
+on conflict (id) do nothing;
 
 -- Private subject materials and syllabus attachments.
 -- The first path segment must be the currently authenticated user's UUID.

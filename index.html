@@ -1536,6 +1536,7 @@ function openMusicDB(){
   });
 }
 function dbGet(id){return openMusicDB().then(function(db){return new Promise(function(resolve,reject){var tx=db.transaction('files','readonly'),req=tx.objectStore('files').get(id);req.onsuccess=function(){resolve(req.result||null);};req.onerror=function(){reject(req.error);};});});}
+function dbGetAll(){return openMusicDB().then(function(db){return new Promise(function(resolve,reject){var tx=db.transaction('files','readonly'),req=tx.objectStore('files').getAll();req.onsuccess=function(){resolve(req.result||[]);};req.onerror=function(){reject(req.error||new Error('Could not read the local music library'));};});});}
 function dbDelete(id){return openMusicDB().then(function(db){return new Promise(function(resolve,reject){var tx=db.transaction('files','readwrite'),req=tx.objectStore('files').delete(id);req.onsuccess=function(){resolve();};req.onerror=function(){reject(req.error);};});});}
 function dbPut(record){return openMusicDB().then(function(db){return new Promise(function(resolve,reject){var tx=db.transaction('files','readwrite'),req=tx.objectStore('files').put(record);req.onsuccess=function(){resolve(req.result);};req.onerror=function(){reject(req.error);};});});}
 function offlineMusicKey(id){return 'offline_music_'+String(id);}
@@ -1577,6 +1578,11 @@ window.addEventListener('online',function(){
 
 function getAudio(){return document.getElementById('nbAudio');}
 function musicTrackById(id){return (S.offlineMusic||[]).filter(function(t){return String(t.id)===String(id);})[0]||null;}
+async function retryOfflineMusicUpload(){
+  if(navigator.onLine===false){toast('You are offline. Pending music will retry when you reconnect.');return;}
+  try{await syncOfflineMusicTracks();}catch(error){console.error('Music upload retry failed:',error);toast('Could not retry pending uploads: '+(error.message||'Unknown error'));}
+  render();
+}
 function currentMusicList(){
   var view=S.music.view||'all';
   if(view==='fav')return S.offlineMusic.filter(function(t){return S.music.favorites.indexOf(t.id)>=0;});
@@ -1671,22 +1677,55 @@ async function migrateLegacyMusicTrack(track){
 }
 async function syncOfflineMusicTracks(){
   if(!navigator.onLine||!dbClient||!S.auth.user||!S.auth.user.id)return 0;
-  var pending=(S.offlineMusic||[]).filter(function(track){return !track.path;});
+  var user=await requireMusicUser(),localRecords=await dbGetAll(),account=String(user.id);
+  if(String(S.auth.user.id)!==account)throw new Error('The active account changed. Pending music remains stored under its original account.');
+  localRecords.filter(function(record){return record.kind==='music'&&record.fileId&&!record.cloud&&!record.storagePath&&String(record.userId||'')===account;}).forEach(function(record){
+    if(!(S.offlineMusic||[]).some(function(track){return String(track.id)===String(record.fileId);})){
+      var base=String(record.name||'Audio').replace(/\.[^.]+$/,'').replace(/_+/g,' ').trim(),artist='Unknown artist',title=base,parts=base.split(' - ');
+      if(parts.length>1){artist=parts.shift().trim();title=parts.join(' - ').trim();}
+      S.offlineMusic.push({id:String(record.fileId),name:record.name||'Audio',title:title||base,artist:artist,mime:record.mime||record.blob.type||'application/octet-stream',size:record.size||record.blob.size,addedAt:record.savedAt||Date.now(),userId:account,cloud:false});
+    }
+  });
+  var pending=(S.offlineMusic||[]).filter(function(track){return (!track.path||track.cloud===false)&&String(track.userId||'')===account;});
   if(!pending.length)return 0;
-  var user=await requireMusicUser(),synced=0;
+  var synced=0,failures=[];
   for(var i=0;i<pending.length;i++){
+    if(!S.auth.user||String(S.auth.user.id)!==account){console.warn('Music sync stopped because the active account changed.');break;}
     var track=pending[i];
-    var cached=await dbGet(offlineMusicKey(track.id)).catch(function(){return null;});
-    if(!cached||!cached.blob)continue;
-    var uploaded=await uploadMusicBlob(cached.blob,track.name,track.mime,track.id);
-    if(String(uploaded.userId)!==String(user.id))throw new Error('The pending music track belongs to another account.');
-    track.path=uploaded.path;
-    track.userId=uploaded.userId;
-    track.cloud=true;
-    synced++;
+    try{
+      if(track.userId&&String(track.userId)!==account)throw new Error('Pending music belongs to a different account; it was not uploaded.');
+      var cached=await dbGet(offlineMusicKey(track.id));
+      if(!cached||!cached.blob)throw new Error('Local audio bytes are missing. Remove this pending entry and select the file again.');
+      if(cached.userId&&String(cached.userId)!==account)throw new Error('The local music file belongs to a different account; it was not uploaded.');
+      var path=track.path||account+'/'+track.id+'_'+safeMusicFileName(track.name);
+      if(path.indexOf(account+'/')!==0)throw new Error('The pending music path belongs to a different account; it was not uploaded.');
+      var uploaded=await dbClient.storage.from(NB_MUSIC_BUCKET).upload(path,cached.blob,{upsert:true,contentType:track.mime||cached.mime||cached.blob.type||'application/octet-stream',cacheControl:'3600'});
+      if(uploaded.error)throw uploaded.error;
+      if(!S.auth.user||String(S.auth.user.id)!==account){console.warn('Music sync stopped because the active account changed.');break;}
+      track.path=path;
+      track.userId=account;
+      track.cloud=false;
+      track.syncState='pending';
+      await persistMusicState();
+      track.cloud=true;
+      track.syncState='synced';
+      track.syncError='';
+      await persistMusicState();
+      await dbPut(Object.assign({},cached,{cloud:true,path:path,userId:account}));
+      synced++;
+    }catch(error){
+      if(!S.auth.user||String(S.auth.user.id)!==account){console.warn('Music sync stopped because the active account changed.');break;}
+      track.cloud=false;
+      track.syncState='failed';
+      track.syncError=String(error&&error.message||error).slice(0,240);
+      failures.push(track);
+      console.error('Offline music upload remains pending:',error);
+      try{await saveWorkspaceNow();}catch(saveError){console.warn('Music sync status could not be saved:',saveError);}
+    }
   }
+  if(failures.length)toast(failures.length+' music upload'+(failures.length===1?'':'s')+' still pending. Tap Retry on the track after checking your connection.');
+  if(failures.length&&typeof render==='function')render();
   if(synced){
-    await persistMusicState();
     if(typeof render==='function')render();
     toast(synced+' offline track'+(synced===1?'':'s')+' uploaded to your NEXTBYTE account.');
   }
@@ -1800,7 +1839,7 @@ function musicDeleteTrack(id){
     if(S.music.localId===id)stopMusic();
     try{await persistMusicState();}catch(error){S.offlineMusic=oldList;toast('Could not update your cloud library: '+error.message);render();return;}
     if(track.path){var removed=await dbClient.storage.from(NB_MUSIC_BUCKET).remove([track.path]);if(removed.error){console.error('Cloud music cleanup failed',removed.error);toast('Track removed from your library, but its stored file could not be deleted.');}}
-    try{await dbDelete(id);}catch(_){}
+    try{await Promise.all([dbDelete(id),dbDelete(offlineMusicKey(id))]);}catch(error){console.error('Local music cache cleanup failed:',error);toast('Track removed from your library, but its local offline copy could not be cleared. Check this device before syncing it again.');}
     toast('Track removed.');render();
   }});
 }
@@ -2111,6 +2150,9 @@ function musicLibraryTab(){
     html+='<div class="hscroll mt3 nb-music-filters"><button class="chip'+(view==='all'?' on':'')+'" onclick="musicSetView(\'all\')">All songs · '+S.offlineMusic.length+'</button><button class="chip'+(view==='fav'?' on':'')+'" onclick="musicSetView(\'fav\')">♥ Favorites · '+S.music.favorites.length+'</button>'+S.music.playlists.map(function(p){return '<button class="chip'+(view===p.id?' on':'')+'" onclick="musicSetView(\''+p.id+'\')">'+esc(p.name)+' · '+p.ids.length+'</button>';}).join('')+'<button class="chip" onclick="musicCreatePlaylist()">'+ic('plus',13)+' New playlist</button></div>';
     html+='<div class="searchbar mt3">'+ic('search',17)+'<input type="search" value="'+esc(UI.musicQuery)+'" placeholder="Search your songs…" oninput="filterMusicLibrary(this.value)" aria-label="Search audio library"/></div>';
     html+='<div class="f jb aic mt3 mb2"><h3 class="txm semi">'+esc(view==='all'?'All songs':view==='fav'?'Favorites':playlist.name)+'</h3>'+(playlist?'<button class="seeall" onclick="musicDeletePlaylist(\''+playlist.id+'\')">Delete playlist</button>':'')+'</div>';
+    var pendingAccount=String((S.auth.user&&S.auth.user.id)||'');
+    var pendingCount=S.offlineMusic.filter(function(track){return track.cloud===false&&String(track.userId||'')===pendingAccount;}).length;
+    if(pendingCount)html+='<div class="card padc mt2"><p class="txs">'+pendingCount+' track(s) are waiting to upload. Pending music stays on this device until upload succeeds.</p><button class="btn btn-secondary mt2" onclick="retryOfflineMusicUpload()">Retry pending uploads</button></div>';
     html+='<div class="nb-music-list" id="musicTrackList">'+musicTrackRows(list,UI.musicQuery)+'</div>';
   }
   return html+'</div>';

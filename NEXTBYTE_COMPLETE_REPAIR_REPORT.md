@@ -1,42 +1,40 @@
-# NEXTBYTE Complete Repair Report
+# NEXTBYTE V44 Complete Repair Report
 
-## Code and PWA repairs
+## Scope and outcome
 
-- Repaired the room-offline runtime route and guard initialization.
-- Preserved account-scoped IndexedDB room snapshots, queued room actions, and offline file storage.
-- Bumped the PWA service-worker cache to `v44`.
-- Replaced guest room-loading authentication calls with an authenticated-session guard.
-- Added profile picture rendering to profile, dashboard, and top navigation surfaces.
+Reviewed the current `main` checkout and focused this repair on verified static issues in offline music recovery, whiteboard RLS, overlapping room-creation policies, and safe Storage setup. The V44 database migration is prepared but has **not** been applied. No production data, hosting configuration, or live policies were changed.
 
-## Offline and synchronization improvements
+## Problems found and repairs prepared
 
-- Music files added while offline are stored as real IndexedDB blobs and remain in the local music library.
-- Pending local music tracks automatically upload to private Supabase Storage after connectivity returns.
-- Pending profile pictures are cached locally and retry automatically after reconnect.
-- Workspace snapshots and room mutations continue to use account-scoped local storage and Supabase synchronization.
+- **Offline music recovery:** local audio records were not reliably reconstructed into the pending library after reload, and one failed upload could stop subsequent tracks. Recovery is now account-scoped, excludes already-cloud-backed offline copies, stops if the active account changes, uses deterministic private Storage paths with `upsert`, records sync state, continues after individual failures, and exposes a retry action. Removing a track now deletes both current and legacy IndexedDB keys.
+- **Whiteboard RLS recursion:** the V41 INSERT policy queried `study_room_board_events` from that table's own policy. The V44 migration replaces this with a basic permissive insert policy plus a restrictive validation policy. A narrowly scoped `SECURITY DEFINER` helper validates undo/redo ownership without relying on the recursive policy query.
+- **Room creation policy overlap:** PostgreSQL permissive policies combine with OR. V44 adds a restrictive INSERT boundary to ensure legacy permissive policies cannot bypass the existing public/private room contract. Existing unknown policies are not deleted.
+- **Offline mutation idempotency:** V44 adds nullable `client_mutation_id` columns and per-user unique indexes for queued messages and whiteboard events. Duplicate preflight checks abort rather than modifying existing records.
+- **Avatar bucket safety:** the upload migration now creates `user-avatars` only when absent, preserving the visibility setting of any existing bucket.
 
-## Upload and security updates
+## Files changed or added
 
-- Profile pictures support JPG, PNG, WebP, and GIF validation with a 5 MB limit.
-- Added `user-avatars` private-folder/public-read Storage setup and RLS policies to the canonical upload migration.
-- Existing private `user-study-files`, `user-music`, and `study-room-files` policies remain intact.
-- Obsolete duplicate and misspelled migration files were removed.
+- `index.html` — offline music recovery, retry/status feedback, and local blob cleanup.
+- `NEXTBYTE_UPLOAD_STORAGE_FIX.sql` — non-destructive avatar bucket creation behavior.
+- `NEXTBYTE_V44_SECURITY_SYNC_REPAIR.sql` — additive/idempotent candidate migration; **not applied**.
+- `NEXTBYTE_COMPLETE_REPAIR_REPORT.md`, `NEXTBYTE_DATABASE_MIGRATION_GUIDE.md`, `NEXTBYTE_TESTING_REPORT.md`, and `CHANGELOG.md` — current findings, safety procedure, and verification limits.
 
-## Verification performed
+No files were removed in this V44 task.
 
-- Inline JavaScript and `room-offline.js` syntax checks passed.
-- Existing ZIP archive integrity passed.
-- Playwright Chromium mobile test passed at 390 x 844 with no page or console errors.
-- Playwright Chromium desktop test passed at 1440 x 900 with no horizontal overflow.
-- Login route navigation passed.
-- Offline PWA reload returned the cached welcome application shell.
-- No JavaScript runtime errors remained in the tested guest session.
+## Supabase inspection limits
 
-## Live configuration limits
+The available unauthenticated Supabase schema/OpenAPI request returned HTTP 401. There was no authenticated administrative access to inspect the live schema, migration history, RLS policy catalog, Storage bucket settings, Auth security settings, or logs. The SQL review is based on the checked-in migrations and application code only.
 
-This environment could not authenticate against or modify the live Supabase project and could not perform a physical Android device test. Before public release:
+Consequently, live permissions and existing mutation-ID duplicates remain **BLOCKED** pending project-owner access. Leaked-password protection and production index/FK warnings are also unverified. No live upload, realtime, or two-account permission test is claimed.
 
-1. Apply `schema.sql` and only the missing canonical Supabase migrations.
-2. Apply `NEXTBYTE_UPLOAD_STORAGE_FIX.sql` to create/repair study, music, and avatar Storage buckets and policies.
-3. Apply the corrected V41 and offline-room migrations only if they are not already installed.
-4. Verify live login, RLS, Storage upload/download, realtime, and two-account room behavior.
+## Database and deployment safety
+
+V44 SQL is only a candidate, and must be reviewed and tested on a staging/disposable Supabase database before production. Back up first and obtain explicit authorization before any production application. Do not deploy code that depends on the new mutation columns until the database migration is safely installed. See `NEXTBYTE_DATABASE_MIGRATION_GUIDE.md`.
+
+No commit, push, deployment, or production database operation was performed as part of this V44 repair.
+
+## Remaining limitations
+
+- Authenticated live Supabase verification and physical Android testing remain outstanding.
+- Storage bucket policies and the existing avatar bucket's privacy mode must be checked in the Supabase dashboard.
+- Full user-flow coverage (auth, workspace, notes/tasks, rooms, uploads, realtime, PWA install, and cross-device sync) remains blocked without authorized credentials, a staging backend, and separate test accounts.

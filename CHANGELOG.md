@@ -33,3 +33,11 @@ Node.js syntax checks passed for all inline scripts, the service worker, and the
 - Bumped the app-shell cache to V43 and added the offline room module to the precache list.
 - Added NEXTBYTE_ROOM_OFFLINE_SYNC_MIGRATION.sql and a static release validation script.
 - Shared Notes and Shared Tasks remain online-only in this release; see NEXTBYTE_STUDY_ROOMS_V43_REPAIR_REPORT.md for test limits and deployment requirements.
+
+## V44 — Offline music retry and database safety preparation
+- Recover pending account-scoped music blobs after reload and retry uploads independently, preserving failed items for later retry.
+- Use deterministic user-scoped music object paths with upsert during pending synchronization, and remove cached blobs when a track is deleted.
+- Prevent cached offline copies of already-cloud-backed music from being mistaken for pending uploads.
+- Add `NEXTBYTE_V44_SECURITY_SYNC_REPAIR.sql` for staged review of whiteboard RLS recursion, room-creation policy overlap, and mutation-ID idempotency. The migration is prepared only and has not been applied.
+- Preserve the existing visibility of any `user-avatars` bucket by creating it only if absent.
+- Add the V44 repair report, migration guide, and testing report. Live Supabase and browser/device verification remain blocked.
