@@ -3082,7 +3082,7 @@ function openEditProfile(){
     save();closeTop();toast('Profile updated');render();
   };
 }
-function openAbout(){var el=sheet('<div class="fc aic center">'+logo(64)+'<h3 class="txl bold mt3">NEXTBYTE</h3><p class="txs muted" style="letter-spacing:.2em;text-transform:uppercase">Academic Collaboration Environment</p><p class="txm muted mt4">An all-in-one academic workspace. Subject-bound Lock-In sessions, synchronized study rooms, a Markdown knowledge base, a cloud-backed music library, collaborative whiteboards and quizzes, and task telemetry — all in one place.</p><p class="txs muted mt4">Version 3.6 · Account-based workspace</p></div><button class="btn btn-secondary btn-block mt5" data-close>Close</button>');el.querySelector('[data-close]').onclick=closeTop;}
+function openAbout(){var el=sheet('<div class="fc aic center">'+logo(64)+'<h3 class="txl bold mt3">NEXTBYTE</h3><p class="txs muted" style="letter-spacing:.2em;text-transform:uppercase">Academic Collaboration Environment</p><p class="txm muted mt4">An all-in-one academic workspace. Subject-bound Lock-In sessions, synchronized study rooms, a Markdown knowledge base, a cloud-backed music library, collaborative whiteboards and quizzes, and task telemetry — all in one place.</p><p class="txs muted mt4">Version 4.1 · Account-based workspace</p></div><button class="btn btn-secondary btn-block mt5" data-close>Close</button>');el.querySelector('[data-close]').onclick=closeTop;}
 function downloadAppFile(){var html=document.documentElement.outerHTML;var blob=new Blob([html],{type:'text/html'});var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download='nextbyte_app.html';document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(url);},3000);toast('App file downloaded 📥');}
 function exportWorkspaceData(){
   var data={format:'NEXTBYTE_WORKSPACE',version:1,exportedAt:new Date().toISOString(),subjects:S.subjects,tasks:S.tasks,notes:S.notes,activities:S.activities,sessions:S.sessions,weekly:S.weekly,achievements:S.achievements,focus:S.focus,settings:S.settings,notifications:S.notifications,music:{volume:S.music.volume,shuffle:S.music.shuffle,repeat:S.music.repeat,favorites:S.music.favorites,playlists:S.music.playlists,view:S.music.view},offlineMusic:S.offlineMusic.map(function(t){return {id:t.id,name:t.name,title:t.title,artist:t.artist,mime:t.mime,size:t.size,addedAt:t.addedAt};})};
@@ -5167,6 +5167,312 @@ async function deleteRoomAny(id){
       NB_BOARD_CHANNEL = null; NB_BOARD_CHANNEL_ROOM = null;
     }
   };
+
+  /* V41 Whiteboard repair: append-only drawing operations prevent stale canvas
+     snapshots from overwriting concurrent strokes and preserve strokes on remount. */
+  Object.assign(NB_BOARD, {
+    pendingLocalOps: Array.isArray(NB_BOARD.pendingLocalOps) ? NB_BOARD.pendingLocalOps : [],
+    seenEventIds: NB_BOARD.seenEventIds || Object.create(null),
+    pendingRemoteReload: false,
+    currentStroke: null,
+    mountToken: 0,
+    eventSavePromise: Promise.resolve(),
+    eventSaveError: null,
+    lastAppliedEventKey: null
+  });
+  var NB_BOARD_EVENT_CHANNEL = null;
+  var NB_BOARD_EVENT_CHANNEL_ROOM = null;
+  var NB_BOARD_EVENT_BUSY = false;
+  function nbV41PointFromEvent(event, canvas) {
+    var rect = canvas.getBoundingClientRect();
+    var width = Math.max(1, rect.width), height = Math.max(1, rect.height);
+    return { x: Math.max(0, Math.min(1, (event.clientX - rect.left) / width)), y: Math.max(0, Math.min(1, (event.clientY - rect.top) / height)) };
+  }
+  function nbV41CanvasPoint(point, canvas) {
+    return { x: Math.max(0, Math.min(1, Number(point.x) || 0)) * canvas.width, y: Math.max(0, Math.min(1, Number(point.y) || 0)) * canvas.height };
+  }
+  function nbV41RenderOperation(operation, canvas, ctx) {
+    if (!operation || !canvas || !ctx) return Promise.resolve();
+    if (operation.type === 'clear') {
+      ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore();
+      return Promise.resolve();
+    }
+    if (operation.type === 'snapshot' && typeof operation.data === 'string') {
+      return new Promise(function (resolveSnapshot) {
+        var image = new Image();
+        image.onload = function () { ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.drawImage(image, 0, 0, canvas.width, canvas.height); ctx.restore(); resolveSnapshot(); };
+        image.onerror = resolveSnapshot;
+        image.src = operation.data;
+      });
+    }
+    if (operation.type !== 'stroke') return Promise.resolve();
+    var points = Array.isArray(operation.points) ? operation.points : [];
+    if (!points.length) return Promise.resolve();
+    var mapped = points.map(function (point) { return nbV41CanvasPoint(point, canvas); });
+    var widthScale = canvas.width / 1200;
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(1, Number(operation.size) || 4) * Math.max(.45, widthScale);
+    ctx.strokeStyle = operation.color || '#2563EB';
+    ctx.fillStyle = operation.color || '#2563EB';
+    ctx.globalCompositeOperation = operation.tool === 'eraser' ? 'destination-out' : 'source-over';
+    ctx.beginPath();
+    if (operation.tool === 'line' || operation.tool === 'rect' || operation.tool === 'circle') {
+      var first = mapped[0], last = mapped[mapped.length - 1];
+      if (operation.tool === 'line') { ctx.moveTo(first.x, first.y); ctx.lineTo(last.x, last.y); }
+      else if (operation.tool === 'rect') ctx.rect(first.x, first.y, last.x - first.x, last.y - first.y);
+      else { var dx = last.x - first.x, dy = last.y - first.y; ctx.ellipse(first.x + dx / 2, first.y + dy / 2, Math.max(.5, Math.abs(dx / 2)), Math.max(.5, Math.abs(dy / 2)), 0, 0, Math.PI * 2); }
+      ctx.stroke();
+    } else {
+      ctx.lineWidth *= operation.tool === 'eraser' ? 4 : 1;
+      if (mapped.length === 1) { ctx.moveTo(mapped[0].x, mapped[0].y); ctx.lineTo(mapped[0].x + .1, mapped[0].y + .1); }
+      else { ctx.moveTo(mapped[0].x, mapped[0].y); for (var i = 1; i < mapped.length; i++) ctx.lineTo(mapped[i].x, mapped[i].y); }
+      ctx.stroke();
+    }
+    ctx.restore();
+    return Promise.resolve();
+  }
+  async function nbV41LoadBoardEvents(roomId, boardId) {
+    var collected = [], offset = 0, pageSize = 500;
+    while (true) {
+      var query = await dbClient.from('study_room_board_events')
+        .select('id,room_id,board_id,created_by,client_id,operation,created_at')
+        .eq('room_id', roomId).eq('board_id', boardId)
+        .order('created_at', { ascending: true }).order('id', { ascending: true })
+        .range(offset, offset + pageSize - 1);
+      if (query.error) throw query.error;
+      var rows = query.data || [];
+      collected = collected.concat(rows);
+      if (rows.length < pageSize) break;
+      offset += pageSize;
+    }
+    return collected;
+  }
+  function nbV41RememberEvent(row) {
+    if (!row || !row.id) return;
+    NB_BOARD.seenEventIds[String(row.id)] = true;
+    var key = [String(row.created_at || ''), String(row.id)];
+    var current = NB_BOARD.lastAppliedEventKey;
+    if (!current || key[0] > current[0] || (key[0] === current[0] && key[1] > current[1])) NB_BOARD.lastAppliedEventKey = key;
+  }
+  function nbV41EventKeyIsOlder(row) {
+    var current = NB_BOARD.lastAppliedEventKey;
+    if (!current || !row) return false;
+    var time = String(row.created_at || ''), id = String(row.id || '');
+    return time < current[0] || (time === current[0] && id < current[1]);
+  }
+  async function nbV41ReplayBoard(room, board, token) {
+    var canvas = NB_BOARD.canvas, ctx = NB_BOARD.ctx;
+    if (!canvas || !ctx || !board) return;
+    ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore();
+    if (board.image_data) await new Promise(function (resolveImage) {
+      var image = new Image();
+      image.onload = function () { if (NB_BOARD.canvas === canvas && NB_BOARD.mountToken === token) ctx.drawImage(image, 0, 0, canvas.width, canvas.height); resolveImage(); };
+      image.onerror = resolveImage; image.src = board.image_data;
+    });
+    var rows = await nbV41LoadBoardEvents(room.id, board.id);
+    if (NB_BOARD.canvas !== canvas || NB_BOARD.mountToken !== token) return;
+    NB_BOARD.lastAppliedEventKey = null;
+    NB_BOARD.events = rows;
+    for (var i = 0; i < rows.length; i++) {
+      if (NB_BOARD.canvas !== canvas || NB_BOARD.mountToken !== token) return;
+      nbV41RememberEvent(rows[i]);
+      await nbV41RenderOperation(rows[i].operation, canvas, ctx);
+    }
+    var pending = NB_BOARD.pendingLocalOps.filter(function (entry) { return String(entry.roomId) === String(room.id) && String(entry.boardId) === String(board.id); });
+    for (var j = 0; j < pending.length; j++) await nbV41RenderOperation(pending[j].operation, canvas, ctx);
+    nbBoardSnapshot();
+  }
+  async function nbV41PumpBoardEvents() {
+    if (NB_BOARD_EVENT_BUSY) return NB_BOARD.eventSavePromise;
+    NB_BOARD_EVENT_BUSY = true;
+    NB_BOARD.eventSavePromise = (async function () {
+      while (NB_BOARD.pendingLocalOps.length) {
+        var entry = NB_BOARD.pendingLocalOps[0];
+        try {
+          var user = await nbRequireSupabaseUser();
+          var inserted = await dbClient.from('study_room_board_events').insert({
+            room_id: entry.roomId, board_id: entry.boardId, created_by: user.id,
+            client_id: entry.clientId, operation: entry.operation
+          }).select('id,room_id,board_id,created_by,client_id,operation,created_at').single();
+          if (inserted.error && inserted.error.code === '23505') {
+            inserted = await dbClient.from('study_room_board_events')
+              .select('id,room_id,board_id,created_by,client_id,operation,created_at')
+              .eq('client_id', entry.clientId).single();
+          }
+          if (inserted.error) throw inserted.error;
+          nbV41RememberEvent(inserted.data);
+          NB_BOARD.pendingLocalOps.shift();
+          NB_BOARD.eventSaveError = null;
+        } catch (error) {
+          NB_BOARD.eventSaveError = error;
+          console.error('Whiteboard operation could not be saved:', error);
+          throw error;
+        }
+      }
+    })();
+    try { await NB_BOARD.eventSavePromise; }
+    finally { NB_BOARD_EVENT_BUSY = false; }
+    return NB_BOARD.eventSavePromise;
+  }
+  function nbV41QueueBoardOperation(roomId, boardId, operation) {
+    var entry = { roomId: String(roomId), boardId: String(boardId), clientId: String(uid()) + '-' + Date.now(), operation: operation };
+    NB_BOARD.pendingLocalOps.push(entry);
+    nbV41PumpBoardEvents().catch(function (error) {
+      var host = document.getElementById('nbBoardFullscreenHost');
+      if (host && !host.querySelector('.nb-v41-board-save-warning')) host.insertAdjacentHTML('beforeend', '<p class="nb-v41-board-save-warning" role="alert">Whiteboard changes are visible here but are not yet synced. Run the NEXTBYTE V41 Supabase migration, then use Save to retry.</p>');
+      if (window.toast) toast('Whiteboard sync failed. Your pending changes are retained on this screen; check the V41 Supabase migration and retry Save.');
+    });
+  }
+  function nbV41SnapshotOperation() {
+    if (!NB_BOARD.canvas) return null;
+    var data;
+    try { data = NB_BOARD.canvas.toDataURL('image/jpeg', 0.58); } catch (_) { return null; }
+    if (data.length > 1200000) { toast('This undo/redo snapshot is too large to sync. Try a simpler board or split the work across boards.'); return null; }
+    return { type: 'snapshot', data: data };
+  }
+  function nbV41FinishActiveStroke() {
+    if (!NB_BOARD.drawing || !NB_BOARD.currentStroke || !NB_BOARD.canvas || !NB_BOARD.ctx) return;
+    var stroke = NB_BOARD.currentStroke;
+    NB_BOARD.drawing = false;
+    NB_BOARD.currentStroke = null;
+    if (!stroke.points.length) return;
+    if (stroke.tool === 'line' || stroke.tool === 'rect' || stroke.tool === 'circle') {
+      if (NB_BOARD.base) NB_BOARD.ctx.putImageData(NB_BOARD.base, 0, 0);
+      nbV41RenderOperation(stroke, NB_BOARD.canvas, NB_BOARD.ctx);
+    }
+    nbBoardSnapshot();
+    nbV41QueueBoardOperation(NB_BOARD.roomId, NB_BOARD.activeBoardId, stroke);
+    if (NB_BOARD.pendingBoardReload) {
+      NB_BOARD.pendingBoardReload = false;
+      setTimeout(function () { if (resolve().view === 'room' && resolve().id === NB_BOARD.roomId && UI.roomTab === 'board') nbMountRoomBoard(); }, 250);
+    }
+  }
+  NB_BOARD.finishActiveStroke = nbV41FinishActiveStroke;
+  nbSaveBoard = async function (roomId, silent) {
+    if (!NB_BOARD.canvas || String(NB_BOARD.roomId) !== String(roomId) || !NB_BOARD.activeBoardId) return;
+    if (NB_BOARD.drawing) nbV41FinishActiveStroke();
+    try {
+      await nbV41PumpBoardEvents();
+      if (!silent) toast('Whiteboard changes are saved and synchronized for room members.');
+      var warning = document.querySelector('.nb-v41-board-save-warning'); if (warning) warning.remove();
+      return true;
+    } catch (error) {
+      console.error('Whiteboard save retry failed:', error);
+      if (!silent) toast('Could not sync whiteboard changes: ' + ((error && error.message) || 'Run the V41 migration and retry.'));
+      return false;
+    }
+  };
+  nbMountRoomBoard = async function () {
+    var canvas = document.getElementById('nbRoomBoard'); if (!canvas) return;
+    var roomId = resolve().id, room = (S.rooms || []).filter(function (item) { return String(item.id) === String(roomId); })[0];
+    if (!room || !room.isShared) return;
+    if (NB_BOARD.drawing) nbV41FinishActiveStroke();
+    var token = ++NB_BOARD.mountToken;
+    NB_BOARD.canvas = canvas; NB_BOARD.ctx = canvas.getContext('2d'); NB_BOARD.roomId = room.id; NB_BOARD.loading = true; NB_BOARD.drawing = false; NB_BOARD.undo = []; NB_BOARD.redo = [];
+    var board = nbBoardList(room.id).filter(function (item) { return String(item.id) === String(NB_BOARD.activeBoardId); })[0] || nbBoardList(room.id)[0];
+    if (board) NB_BOARD.activeBoardId = board.id;
+    if (!board) { NB_BOARD.loading = false; return; }
+    try {
+      await nbV41ReplayBoard(room, board, token);
+      if (NB_BOARD.canvas !== canvas || NB_BOARD.mountToken !== token) return;
+      NB_BOARD.loading = false;
+      function point(event) { return nbV41PointFromEvent(event, canvas); }
+      canvas.onpointerdown = function (event) {
+        if (NB_BOARD.loading) return;
+        event.preventDefault();
+        try { canvas.setPointerCapture(event.pointerId); } catch (_) {}
+        var start = point(event);
+        NB_BOARD.base = NB_BOARD.ctx.getImageData(0, 0, canvas.width, canvas.height);
+        NB_BOARD.currentStroke = { type: 'stroke', tool: NB_BOARD.tool, color: NB_BOARD.color || '#2563EB', size: Number(NB_BOARD.size) || 4, points: [start] };
+        NB_BOARD.start = start; NB_BOARD.last = start; NB_BOARD.drawing = true;
+        if (NB_BOARD.tool === 'pen' || NB_BOARD.tool === 'eraser') nbV41RenderOperation(NB_BOARD.currentStroke, canvas, NB_BOARD.ctx);
+      };
+      canvas.onpointermove = function (event) {
+        if (!NB_BOARD.drawing || !NB_BOARD.currentStroke) return;
+        event.preventDefault();
+        var next = point(event), stroke = NB_BOARD.currentStroke, last = stroke.points[stroke.points.length - 1];
+        if (!last || Math.abs(last.x - next.x) + Math.abs(last.y - next.y) > 0.00035) {
+          if (stroke.points.length < 1200) stroke.points.push(next);
+          if (stroke.tool === 'pen' || stroke.tool === 'eraser') {
+            var a = nbV41CanvasPoint(last, canvas), b = nbV41CanvasPoint(next, canvas), context = NB_BOARD.ctx;
+            context.save(); context.lineCap = 'round'; context.lineJoin = 'round'; context.strokeStyle = stroke.color; context.lineWidth = stroke.size * (stroke.tool === 'eraser' ? 4 : 1) * canvas.width / 1200; context.globalCompositeOperation = stroke.tool === 'eraser' ? 'destination-out' : 'source-over'; context.beginPath(); context.moveTo(a.x, a.y); context.lineTo(b.x, b.y); context.stroke(); context.restore();
+          } else {
+            NB_BOARD.ctx.putImageData(NB_BOARD.base, 0, 0);
+            nbV41RenderOperation({ type: 'stroke', tool: stroke.tool, color: stroke.color, size: stroke.size, points: [stroke.points[0], next] }, canvas, NB_BOARD.ctx);
+          }
+          NB_BOARD.last = next;
+        }
+      };
+      canvas.onpointerup = nbV41FinishActiveStroke;
+      canvas.onpointercancel = nbV41FinishActiveStroke;
+      canvas.onlostpointercapture = nbV41FinishActiveStroke;
+    } catch (error) {
+      NB_BOARD.loading = false;
+      console.error('Whiteboard history could not be restored:', error);
+      var host = document.getElementById('nbBoardFullscreenHost');
+      if (host && !host.querySelector('.nb-v41-board-save-warning')) host.insertAdjacentHTML('beforeend', '<p class="nb-v41-board-save-warning" role="alert">Could not load the shared drawing history. Run the NEXTBYTE V41 Supabase migration and reopen this board. Existing saved board images have been retained.</p>');
+    }
+  };
+  window.nbMountSharedBoard = nbMountRoomBoard;
+  window.nbSaveSharedBoard = nbSaveBoard;
+  window.nbUndoBoard = function () {
+    if (!NB_BOARD.ctx || NB_BOARD.undo.length < 2) { toast('Nothing to undo.'); return; }
+    NB_BOARD.redo.push(NB_BOARD.undo.pop());
+    NB_BOARD.ctx.putImageData(NB_BOARD.undo[NB_BOARD.undo.length - 1], 0, 0);
+    var operation = nbV41SnapshotOperation(); if (operation) nbV41QueueBoardOperation(NB_BOARD.roomId, NB_BOARD.activeBoardId, operation);
+  };
+  window.nbRedoBoard = function () {
+    if (!NB_BOARD.ctx || !NB_BOARD.redo.length) { toast('Nothing to redo.'); return; }
+    var image = NB_BOARD.redo.pop(); NB_BOARD.ctx.putImageData(image, 0, 0); NB_BOARD.undo.push(image);
+    var operation = nbV41SnapshotOperation(); if (operation) nbV41QueueBoardOperation(NB_BOARD.roomId, NB_BOARD.activeBoardId, operation);
+  };
+  window.nbClearBoard = function (roomId) {
+    confirmSheet({ title: 'Clear this whiteboard?', message: 'This clears the active board for all room members. This action cannot be automatically reversed on other devices.', confirmLabel: 'Clear board', danger: true, onConfirm: function () {
+      if (!NB_BOARD.ctx || String(NB_BOARD.roomId) !== String(roomId)) return;
+      NB_BOARD.ctx.save(); NB_BOARD.ctx.globalCompositeOperation = 'source-over'; NB_BOARD.ctx.fillStyle = '#fff'; NB_BOARD.ctx.fillRect(0, 0, NB_BOARD.canvas.width, NB_BOARD.canvas.height); NB_BOARD.ctx.restore();
+      nbBoardSnapshot(); nbV41QueueBoardOperation(roomId, NB_BOARD.activeBoardId, { type: 'clear' });
+    }});
+  };
+  function nbSubscribeBoardEvents(roomId) {
+    if (!dbClient || !roomId) return;
+    if (NB_BOARD_EVENT_CHANNEL_ROOM === String(roomId) && NB_BOARD_EVENT_CHANNEL) return;
+    if (NB_BOARD_EVENT_CHANNEL) { try { dbClient.removeChannel(NB_BOARD_EVENT_CHANNEL); } catch (_) {} }
+    NB_BOARD_EVENT_CHANNEL_ROOM = String(roomId);
+    NB_BOARD_EVENT_CHANNEL = dbClient.channel('nb-board-events-' + roomId)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'study_room_board_events', filter: 'room_id=eq.' + roomId }, async function (payload) {
+        var row = payload && payload.new;
+        if (!row || !row.id || NB_BOARD.seenEventIds[String(row.id)]) return;
+        var pendingOwn = NB_BOARD.pendingLocalOps.some(function (entry) { return String(entry.clientId) === String(row.client_id); });
+        if (pendingOwn) { nbV41RememberEvent(row); return; }
+        var outOfOrder = nbV41EventKeyIsOlder(row);
+        nbV41RememberEvent(row);
+        if (String(row.board_id) !== String(NB_BOARD.activeBoardId) || String(row.room_id) !== String(NB_BOARD.roomId) || !NB_BOARD.canvas || UI.roomTab !== 'board') return;
+        if (NB_BOARD.drawing || outOfOrder) {
+          NB_BOARD.pendingBoardReload = true;
+          if (!NB_BOARD.drawing) setTimeout(function () { if (resolve().view === 'room' && resolve().id === NB_BOARD.roomId && UI.roomTab === 'board') nbMountRoomBoard(); }, 80);
+          return;
+        }
+        try { await nbV41RenderOperation(row.operation, NB_BOARD.canvas, NB_BOARD.ctx); nbBoardSnapshot(); }
+        catch (error) { console.warn('Remote whiteboard event could not be applied:', error); NB_BOARD.pendingBoardReload = true; }
+      }).subscribe();
+  }
+  var nbV41PreviousAfterRender = afterRender;
+  afterRender = function (route) {
+    nbV41PreviousAfterRender(route);
+    if (route && route.view === 'room' && UI.roomTab === 'board') nbSubscribeBoardEvents(route.id);
+    else if (NB_BOARD_EVENT_CHANNEL && (!route || route.view !== 'room' || UI.roomTab !== 'board' || String(route.id) !== String(NB_BOARD_EVENT_CHANNEL_ROOM))) {
+      try { dbClient.removeChannel(NB_BOARD_EVENT_CHANNEL); } catch (_) {}
+      NB_BOARD_EVENT_CHANNEL = null; NB_BOARD_EVENT_CHANNEL_ROOM = null;
+    }
+  };
+  var nbV41PreviousRender = render;
+  render = function () {
+    if (NB_BOARD.drawing) nbV41FinishActiveStroke();
+    return nbV41PreviousRender.apply(this, arguments);
+  };
+  window.render = render;
+  window.NB_BOARD_V41 = true;
 
   /* 16) Mobile layout polish for the room work area and whiteboard fullscreen. */
   var nbRepairStyle = document.createElement('style');
@@ -10851,25 +11157,32 @@ async function deleteRoomAny(id){
   }
   function renderRoomFiles(room) {
     var entries = roomFileItems(room);
-    var selected = window.__NB_ROOM_FILE_SELECTION[String(room.id)] || 'All Files';
-    if (!NB_ROOM_FILE_CATEGORIES.some(function (item) { return item.name === selected; })) selected = 'All Files';
+    var selected = window.__NB_ROOM_FILE_SELECTION[String(room.id)];
+    if (selected == null || selected === '') selected = '__folders__';
+    if (selected !== '__folders__' && !NB_ROOM_FILE_CATEGORIES.some(function (item) { return item.name === selected; })) selected = '__folders__';
     window.__NB_ROOM_FILE_SELECTION[String(room.id)] = selected;
-    var filtered = selected === 'All Files' ? entries : entries.filter(function (item) { return roomFileCategory(item) === selected; });
+    var folderOpen = selected !== '__folders__';
+    var filtered = !folderOpen ? [] : (selected === 'All Files' ? entries : entries.filter(function (item) { return roomFileCategory(item) === selected; }));
     var categoryCards = NB_ROOM_FILE_CATEGORIES.map(function (category) {
       var count = category.name === 'All Files' ? entries.length : entries.filter(function (item) { return roomFileCategory(item) === category.name; }).length;
-      return '<button type="button" class="nb-room-folder-card' + (selected === category.name ? ' is-active' : '') + '" aria-pressed="' + (selected === category.name ? 'true' : 'false') + '" onclick="nbSetRoomFileCategory(' + inlineArg(room.id) + ',' + inlineArg(category.name) + ')"><span class="nb-room-folder-icon" aria-hidden="true">' + category.icon + '</span><span class="nb-room-folder-copy"><strong>' + html(category.name) + '</strong><small>' + html(category.description) + '</small></span><span class="nb-room-folder-count">' + count + '</span></button>';
+      return '<button type="button" class="nb-room-folder-card" aria-pressed="false" onclick="nbSetRoomFileCategory(' + inlineArg(room.id) + ',' + inlineArg(category.name) + ')"><span class="nb-room-folder-icon" aria-hidden="true">' + category.icon + '</span><span class="nb-room-folder-copy"><strong>' + html(category.name) + '</strong><small>' + html(category.description) + '</small></span><span class="nb-room-folder-count">' + count + '</span></button>';
     }).join('');
     var cards = filtered.length ? filtered.map(function (item) { return renderRoomFileCard(room, item); }).join('') : '<div class="empty nb-room-files-empty"><div class="em">' + (selected === 'All Files' ? '📁' : '🗂️') + '</div><h3 class="txm semi">' + (selected === 'All Files' ? 'No files yet' : 'This folder is empty') + '</h3><p class="txs muted mt1">' + (selected === 'All Files' ? 'Upload a file or add a link to start organizing this room.' : 'Files added to this room in this category will appear here automatically.') + '</p></div>';
-    return '<div class="nb-room-scroll-page nb-room-files-page"><header class="nb-room-files-header"><div><h2 class="txl semi">Room files</h2><p class="txs muted mt1">Files are organized automatically and stored once in the room’s private storage.</p></div><div class="nb-room-files-header-actions"><button type="button" class="btn btn-secondary" onclick="nbAddRoomFileLink(' + inlineArg(room.id) + ')">＋ Add link</button></div></header>' +
-      '<section class="nb-room-folder-grid" aria-label="File categories">' + categoryCards + '</section>' +
-      '<section class="nb-room-files-section"><div class="nb-room-files-list-heading"><div><h3 class="txm semi">' + html(selected) + '</h3><p class="txs muted mt1">' + filtered.length + (filtered.length === 1 ? ' item' : ' items') + '</p></div><label class="btn btn-primary nb-room-upload-label" for="roomFileInput">＋ Upload file</label></div>' +
-      '<div class="nb-room-upload-panel"><p class="txs muted">Maximum 20 MB per file. Supported: PDF, Word, Excel, PowerPoint, images, video, audio, text, and common archives/data files.</p><input id="roomFileInput" type="file" class="input" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov,.m4v,.mp3,.wav,.m4a,.ogg,.aac,.flac,.zip,.rar,.7z,.json,.xml,.rtf,.epub,.odt,.ods,.odp" /><button type="button" class="btn btn-primary btn-block" onclick="nbUploadRoomFile(' + inlineArg(room.id) + ')">Upload and share</button></div>' +
-      '<div class="nb-room-files-list" aria-live="polite">' + cards + '</div></section></div>';
+    var topActions = '<div class="nb-room-files-header-actions"><label class="btn btn-primary nb-room-upload-label" for="roomFileInput">' + ic('upload', 16) + '<span>Upload file</span></label><button type="button" class="btn btn-secondary" onclick="nbAddRoomFileLink(' + inlineArg(room.id) + ')">' + ic('link', 16) + '<span>Add link</span></button><button type="button" class="btn btn-primary nb-room-upload-submit" onclick="nbUploadRoomFile(' + inlineArg(room.id) + ')">' + ic('send', 15) + '<span>Upload and share</span></button></div>';
+    var input = '<input id="roomFileInput" type="file" class="nb-room-hidden-file-input" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov,.m4v,.mp3,.wav,.m4a,.ogg,.aac,.flac,.zip,.rar,.7z,.json,.xml,.rtf,.epub,.odt,.ods,.odp" /><p id="nb42RoomFileStatus" class="nb-room-status" role="status" aria-live="polite"></p>';
+    var mainContent = folderOpen
+      ? '<section class="nb-room-folder-view"><header class="nb-room-folder-view-header"><button type="button" class="btn btn-secondary btn-sm" onclick="nbBackToRoomFolders(' + inlineArg(room.id) + ')">' + ic('chevL', 15) + '<span>Back to folders</span></button><div class="nb-room-folder-view-title"><h3 class="txm semi">' + html(selected) + '</h3><p class="txs muted">' + filtered.length + (filtered.length === 1 ? ' item' : ' items') + '</p></div></header><div class="nb-room-files-list" aria-live="polite">' + cards + '</div></section>'
+      : '<section class="nb-room-folder-grid" aria-label="File categories">' + categoryCards + '</section>';
+    return '<div class="nb-room-scroll-page nb-room-files-page"><header class="nb-room-files-header"><div><h2 class="txl semi">Room files</h2><p class="txs muted mt1">Open a folder to view its contents. Files are stored once in the room’s private storage.</p></div>' + topActions + '</header>' + input + mainContent + '</div>';
   }
   window.nbSetRoomFileCategory = function (roomId, category) {
     var allowed = NB_ROOM_FILE_CATEGORIES.some(function (item) { return item.name === String(category); });
     if (!allowed) return;
     window.__NB_ROOM_FILE_SELECTION[String(roomId)] = String(category);
+    if (typeof window.render === 'function') window.render();
+  };
+  window.nbBackToRoomFolders = function (roomId) {
+    window.__NB_ROOM_FILE_SELECTION[String(roomId)] = '__folders__';
     if (typeof window.render === 'function') window.render();
   };
   window.nbAddRoomFileLink = function (roomId) {
@@ -11076,8 +11389,48 @@ async function deleteRoomAny(id){
     .nb-room-create-task-plus{display:flex;align-items:center;justify-content:center;width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:var(--secondary);font-size:23px;line-height:1;transition:transform .18s ease}
     .nb-room-create-task-details[open] .nb-room-create-task-plus{transform:rotate(45deg)}
     .nb-room-task-create-form{margin-top:14px}
-    /* Categorized room file manager. */
+    /* Categorized room file manager: folder-first navigation and adjacent upload/link actions. */
     .nb-room-files-page{gap:14px}
+    .nb-room-files-header{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;min-width:0}
+    .nb-room-files-header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+    .nb-room-files-header-actions .btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+    .nb-room-hidden-file-input{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+    .nb-room-folder-view{display:flex;flex-direction:column;gap:14px;min-width:0;width:100%}
+    .nb-room-folder-view-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0}
+    .nb-room-folder-view-title{min-width:0}
+    .nb-room-folder-view .nb-room-files-list{display:flex;flex-direction:column;gap:10px;min-width:0;width:100%}
+    .nb-room-folder-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;min-width:0}
+    .nb-room-folder-card{display:flex;align-items:center;gap:10px;min-width:0;width:100%;padding:13px;border:1px solid var(--border);border-radius:14px;background:var(--card);text-align:left;box-sizing:border-box;cursor:pointer}
+    .nb-room-folder-card:focus-visible,.nb-room-files-header-actions .btn:focus-visible,.nb-room-folder-view-header .btn:focus-visible{outline:3px solid rgba(37,99,235,.35);outline-offset:2px}
+    .nb-room-folder-copy{display:flex;flex:1 1 auto;flex-direction:column;gap:3px;min-width:0}
+    .nb-room-folder-copy strong{font-size:13px;overflow-wrap:anywhere}
+    .nb-room-folder-copy small{font-size:11px;color:var(--muted-fg);line-height:1.35;overflow-wrap:anywhere}
+    .nb-room-folder-count{display:inline-flex;align-items:center;justify-content:center;min-width:27px;height:27px;padding:0 7px;border-radius:999px;background:var(--secondary);font-size:11px;font-weight:750;flex:0 0 auto}
+    .nb-room-folder-icon{font-size:23px;line-height:1;flex:0 0 auto}
+    .nb-room-upload-submit{background:#0F766E!important;color:#fff!important;border-color:#0F766E!important}
+    .nb-room-files-empty{width:100%;box-sizing:border-box}
+    /* High-contrast Shared Notes attachment actions. */
+    .nb-room-file-actions [data-note-action="preview"]{background:#2563EB!important;border-color:#2563EB!important;color:#fff!important}
+    .nb-room-file-actions [data-note-action="preview"] svg{color:#fff!important}
+    .nb-room-file-actions [data-note-action="replace"]{background:#0F766E!important;border-color:#0F766E!important;color:#fff!important}
+    .nb-room-file-actions [data-note-action="replace"] svg{color:#fff!important}
+    .nb-room-file-actions [data-note-action="preview"]:hover{background:#1D4ED8!important}
+    .nb-room-file-actions [data-note-action="replace"]:hover{background:#0D5F59!important}
+    .nb-room-file-actions [data-note-action="preview"]:focus-visible,.nb-room-file-actions [data-note-action="replace"]:focus-visible{outline:3px solid rgba(37,99,235,.35);outline-offset:2px}
+    .nb-room-file-actions [data-note-action="preview"],.nb-room-file-actions [data-note-action="replace"]{font-weight:700}
+    @media(max-width:600px){
+      .nb-room-files-header{align-items:stretch}
+      .nb-room-files-header-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+      .nb-room-files-header-actions .btn{width:100%;min-width:0;white-space:normal;padding:8px 7px}
+      .nb-room-files-header-actions .nb-room-upload-submit{grid-column:1/-1}
+      .nb-room-folder-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+      .nb-room-folder-card{padding:11px 9px;gap:7px}
+      .nb-room-folder-icon{font-size:20px}
+      .nb-room-folder-copy strong{font-size:12px}
+      .nb-room-folder-copy small{font-size:10px}
+    }
+    @media(max-width:360px){.nb-room-folder-grid{grid-template-columns:1fr}.nb-room-files-header-actions{grid-template-columns:1fr}.nb-room-files-header-actions .nb-room-upload-submit{grid-column:auto}}
+
     .nb-room-files-header,.nb-room-files-list-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
     .nb-room-files-header-actions{display:flex;gap:8px;flex-wrap:wrap}
     .nb-room-files-header-actions .btn,.nb-room-upload-label{min-height:42px;white-space:nowrap}
@@ -11799,6 +12152,200 @@ async function deleteRoomAny(id){
       }
     });
   };
+})();
+</script>
+
+
+<script>
+/* NEXTBYTE V41 final layer: verified profile-name rendering, folder-first upload
+   routing, and accessible Shared Notes action styling. */
+(function () {
+  'use strict';
+  var profileCache = window.__NB_V41_PROFILE_CACHE || (window.__NB_V41_PROFILE_CACHE = Object.create(null));
+  function h(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (character) {
+      return ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[character];
+    });
+  }
+  function safeAvatar(value) {
+    try { var url = new URL(String(value || ''), window.location.href); return (url.protocol === 'https:' || url.protocol === 'http:') ? url.href : ''; }
+    catch (_) { return ''; }
+  }
+  function fallbackName(member) {
+    var selfId = window.nbCurrentUserId ? String(window.nbCurrentUserId()) : '';
+    if (member && String(member.userId || '') === selfId && window.S && S.auth && S.auth.user) {
+      var localName = String(S.auth.user.name || '').trim();
+      if (localName && localName.indexOf('@') < 0) return localName;
+    }
+    return 'Member';
+  }
+  function renderMember(member) {
+    var name = String(member.displayName || member.name || 'Member').trim();
+    if (!name || name.indexOf('@') >= 0 || name.indexOf('undefined') >= 0 || name.indexOf('null') >= 0) name = 'Member';
+    var role = String(member.role || 'Member');
+    var image = safeAvatar(member.avatarUrl || member.avatar_url);
+    var initials = name.split(/\s+/).map(function (part) { return part.charAt(0); }).join('').slice(0, 2).toUpperCase() || 'M';
+    var face = image ? '<img class="nb-v41-member-photo" src="' + h(image) + '" alt="" loading="lazy" referrerpolicy="no-referrer" />' : '<span class="nb-v41-member-initials" aria-hidden="true">' + h(initials) + '</span>';
+    return '<article class="nb-v41-member-row"><span class="nb-v41-member-avatar">' + face + '</span><span class="nb-v41-member-copy"><strong>' + h(name) + '</strong><small>' + h(role) + '</small></span>' + (String(member.role).toLowerCase() === 'host' || String(member.role).toLowerCase() === 'owner' ? '<span class="nb-v41-member-role">Owner</span>' : '') + '</article>';
+  }
+  function profileDisplayName(profile) {
+    var value = String(profile && (profile.display_name || profile.username) || '').trim();
+    if (!value || value.indexOf('@') >= 0 || value === 'null' || value === 'undefined') return 'Member';
+    return value;
+  }
+  function fetchRoomProfiles(room) {
+    if (!window.dbClient || !room || !Array.isArray(room.members)) return Promise.resolve(false);
+    var ids = room.members.map(function (member) { return String(member.userId || member.id || ''); }).filter(Boolean);
+    var missing = ids.filter(function (id) { return !profileCache[id]; });
+    function applyProfiles() {
+      room.members.forEach(function (member) {
+        var profile = profileCache[String(member.userId || member.user_id || member.id || '')];
+        if (profile) { member.displayName = profileDisplayName(profile); member.name = member.displayName; member.avatarUrl = profile.avatar_url || ''; }
+        else { member.displayName = fallbackName(member); member.name = member.displayName; }
+      });
+    }
+    if (!missing.length) { applyProfiles(); return Promise.resolve(true); }
+    // Keep requests independent per member set; a single global pending request
+    // could otherwise suppress profile loading when two rooms open quickly.
+    var pending = window.__NB_V41_PROFILE_QUERIES || (window.__NB_V41_PROFILE_QUERIES = Object.create(null));
+    var key = missing.slice().sort().join('|');
+    if (pending[key]) return pending[key].then(function (loaded) { applyProfiles(); return loaded; });
+    pending[key] = window.dbClient.from('user_profiles')
+      .select('user_id,display_name,username,avatar_url')
+      .in('user_id', missing)
+      .then(function (result) {
+        if (result.error) throw result.error;
+        (result.data || []).forEach(function (profile) { profileCache[String(profile.user_id)] = profile; });
+        return true;
+      }).catch(function (error) {
+        console.warn('NEXTBYTE V41 profile lookup failed. Run the V41 profiles migration:', error);
+        return false;
+      }).then(function (loaded) { applyProfiles(); return loaded; })
+      .finally(function () { delete pending[key]; });
+    return pending[key];
+  }
+  function roomInfo(room) {
+    room.members = Array.isArray(room.members) ? room.members : [];
+    room.members.forEach(function (member) {
+      var id = String(member.userId || member.id || '');
+      var profile = profileCache[id];
+      if (profile) { member.displayName = profileDisplayName(profile); member.name = member.displayName; member.avatarUrl = profile.avatar_url || ''; }
+      else { member.displayName = fallbackName(member); member.name = member.displayName; }
+    });
+    var privateRoom = room.roomType === 'private';
+    var members = room.members.length ? room.members.map(renderMember).join('') : '<p class="txs muted">Member information is not available yet.</p>';
+    var owner = window.nbCurrentUserId && String(room.ownerId) === String(window.nbCurrentUserId());
+    var actions = owner ? '<div class="nb-v41-info-actions"><button type="button" class="btn btn-secondary" onclick="nbEditStudyRoom(\'' + h(room.id) + '\')">Edit room</button><button type="button" class="btn btn-danger" onclick="nbDeleteStudyRoom(\'' + h(room.id) + '\')">Delete room</button></div>' : '';
+    return '<div class="nb-v41-room-info"><section class="card padc"><div class="nb-v41-room-info-heading"><span class="nb-v41-room-info-icon">' + (privateRoom ? '🔒' : (room.emoji || '👥')) + '</span><div class="grow minw"><h2 class="txl semi">' + h(room.name || 'Study Room') + '</h2><p class="txs muted mt1">' + (privateRoom ? 'Private study room' : 'Public study room') + '</p></div></div><p class="txm muted mt3">' + h(room.description || 'Study and collaborate with your room members.') + '</p></section><section class="card padc"><header class="nb-v41-info-list-heading"><div><h3 class="txm semi">' + (privateRoom ? 'Your profile' : 'Room members') + '</h3><p class="txs muted mt1">' + room.members.length + (room.members.length === 1 ? ' member' : ' members') + '</p></div><span class="nb-v41-info-count">' + room.members.length + '</span></header><div class="nb-v41-member-list">' + members + '</div></section>' + actions + '</div>';
+  }
+  var priorRoomTabBody = window.roomTabBody || (typeof roomTabBody === 'function' ? roomTabBody : null);
+  window.roomTabBody = function (room) {
+    if (room && room.isShared && window.UI && UI.roomTab === 'info') {
+      room.members = Array.isArray(room.members) ? room.members : [];
+      room.members.forEach(function (member) {
+        var id = String(member.userId || member.user_id || member.id || '');
+        var profile = profileCache[id];
+        if (profile) {
+          member.displayName = profileDisplayName(profile);
+          member.name = member.displayName;
+          member.avatarUrl = profile.avatar_url || '';
+        } else {
+          member.displayName = fallbackName(member);
+          member.name = member.displayName;
+        }
+      });
+
+      // Preserve each room type's existing Info UI and actions. Public rooms keep
+      // the original member/Lock-In panels; private rooms keep Edit/Delete and
+      // the existing "Your study tools" panel, with the owner identity inserted.
+      var output = priorRoomTabBody ? priorRoomTabBody(room) : '';
+      if (room.roomType === 'private') {
+        var members = room.members.length ? room.members.map(renderMember).join('') : '<p class="txs muted">Member information is not available yet.</p>';
+        var memberPanel = '<section class="card padc"><header class="nb-v41-info-list-heading"><div><h3 class="txm semi">Room members</h3><p class="txs muted mt1">' + room.members.length + (room.members.length === 1 ? ' member' : ' members') + '</p></div><span class="nb-v41-info-count">' + room.members.length + '</span></header><div class="nb-v41-member-list">' + members + '</div></section>';
+        var privateActions = '<div class="f g2"><button class="btn btn-secondary grow" onclick="nbEditStudyRoom(\'' + h(room.id) + '\')">Edit room</button><button class="btn btn-danger grow" onclick="nbDeleteStudyRoom(\'' + h(room.id) + '\')">Delete room</button></div>';
+        // Keep the existing private-room purpose and tools panel; this room is
+        // personal, so it does not expose invitations, chat, or collaborators.
+        output = '<div style="flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px"><section class="card padc"><div class="f aic g2"><span style="font-size:28px">🔒</span><div class="grow"><h2 class="txl semi">' + h(room.name || 'Private room') + '</h2><p class="txs muted">Private personal study room · Only your account</p></div></div><p class="txm muted mt3">' + h(room.description || 'Your personal study workspace.') + '</p></section>' + memberPanel + privateActions + '<div class="card padc"><h3 class="txm semi">Your study tools</h3><p class="txs muted mt1">Use My Notes, Tasks, Files, Whiteboard, and Quiz for your own study work.</p></div></div>';
+      }
+      fetchRoomProfiles(room).then(function (loaded) {
+        if (!loaded) return;
+        var route = window.resolve ? window.resolve() : null;
+        if (route && route.view === 'room' && String(route.id) === String(room.id) && window.UI && UI.roomTab === 'info' && window.render) window.render();
+      });
+      return output;
+    }
+    return priorRoomTabBody ? priorRoomTabBody(room) : '<div class="empty"><p class="txm muted">This room section is unavailable.</p></div>';
+  };
+  try { roomTabBody = window.roomTabBody; } catch (_) {}
+
+  // The existing uploader writes one Storage object and one message row. Select
+  // the matching folder before it renders the successful upload state.
+  var previousUpload = window.nbUploadRoomFile;
+  if (typeof previousUpload === 'function') {
+    window.nbUploadRoomFile = async function (roomId) {
+      var input = document.getElementById('roomFileInput');
+      var file = input && input.files && input.files[0];
+      if (file && window.__NB_ROOM_FILE_SELECTION) {
+        var name = String(file.name || '').toLowerCase();
+        var mime = String(file.type || '').toLowerCase();
+        var ext = name.indexOf('.') >= 0 ? name.split('.').pop() : '';
+        var category = 'Other Files';
+        if (mime.indexOf('image/') === 0 || ['png','jpg','jpeg','webp','gif'].indexOf(ext) >= 0) category = 'Images';
+        else if (mime.indexOf('video/') === 0 || ['mp4','webm','mov','m4v'].indexOf(ext) >= 0) category = 'Videos';
+        else if (mime.indexOf('audio/') === 0 || ['mp3','wav','m4a','ogg','aac','flac'].indexOf(ext) >= 0) category = 'Audio Files';
+        else if (ext === 'pdf' || mime === 'application/pdf') category = 'PDF Documents';
+        else if (['doc','docx','odt','rtf'].indexOf(ext) >= 0 || mime.indexOf('wordprocessing') >= 0 || mime === 'application/msword') category = 'Word Documents';
+        else if (['xls','xlsx','csv','ods'].indexOf(ext) >= 0 || mime.indexOf('spreadsheet') >= 0 || mime === 'text/csv') category = 'Spreadsheets';
+        else if (['txt','md','json','xml'].indexOf(ext) >= 0 || mime.indexOf('text/') === 0 || mime === 'application/json' || mime === 'application/xml') category = 'Text Files';
+        window.__NB_ROOM_FILE_SELECTION[String(roomId)] = category;
+      }
+      return previousUpload.apply(this, arguments);
+    };
+  }
+
+  var style = document.createElement('style');
+  style.id = 'nextbyte-v41-info-and-notes-styles';
+  style.textContent = `
+    .nb-v41-room-info{display:flex;flex-direction:column;gap:14px;padding:14px;overflow:auto;min-height:0;flex:1 1 auto}
+    .nb-v41-room-info-heading,.nb-v41-info-list-heading{display:flex;align-items:center;gap:12px;min-width:0}
+    .nb-v41-room-info-icon{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;flex:0 0 42px;border-radius:13px;background:var(--secondary);font-size:22px}
+    .nb-v41-info-list-heading{justify-content:space-between;margin-bottom:12px}
+    .nb-v41-info-count{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;padding:0 8px;border-radius:999px;background:var(--secondary);font-size:12px;font-weight:800}
+    .nb-v41-member-list{display:flex;flex-direction:column;gap:9px}
+    .nb-v41-member-row{display:flex;align-items:center;gap:11px;min-width:0;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--card)}
+    .nb-v41-member-avatar{display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex:0 0 40px;border-radius:50%;overflow:hidden;background:var(--secondary);color:var(--fg);font-size:12px;font-weight:800}
+    .nb-v41-member-photo{width:100%;height:100%;object-fit:cover}
+    .nb-v41-member-initials{display:flex;align-items:center;justify-content:center;width:100%;height:100%}
+    .nb-v41-member-copy{display:flex;flex:1 1 auto;flex-direction:column;gap:3px;min-width:0}
+    .nb-v41-member-copy strong{font-size:14px;overflow-wrap:anywhere}
+    .nb-v41-member-copy small{font-size:11px;color:var(--muted-fg)}
+    .nb-v41-member-role{font-size:10px;font-weight:800;padding:5px 8px;border-radius:999px;background:rgba(37,99,235,.12);color:#2563EB;white-space:nowrap}
+    .nb-v41-info-actions{display:flex;gap:9px;flex-wrap:wrap}
+    .nb-v41-info-actions .btn{flex:1 1 130px;min-height:42px}
+    .nb-v41-board-save-warning{margin:10px 0;padding:10px 12px;border:1px solid rgba(217,119,6,.35);border-radius:10px;background:rgba(217,119,6,.1);color:#b45309;font-size:12px;line-height:1.45}
+    #nbRoomBoard{touch-action:none;user-select:none;-webkit-user-select:none}
+    @media(max-width:420px){.nb-v41-room-info{padding:10px}.nb-v41-member-row{padding:9px}.nb-v41-member-role{font-size:9px}}
+    /* Last-layer overrides beat older V40 room-file CSS rules. */
+    .nb-room-files-header{display:flex!important;align-items:flex-start!important;justify-content:space-between!important;flex-direction:row!important;gap:14px!important;flex-wrap:wrap!important}
+    .nb-room-files-header-actions{display:flex!important;align-items:center!important;gap:8px!important;flex-wrap:wrap!important;width:auto!important}
+    .nb-room-files-header-actions .btn{width:auto!important;min-height:44px!important;white-space:nowrap!important}
+    .nb-room-folder-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+    .nb-room-files-header-actions .nb-room-upload-submit{background:#0F766E!important;color:#fff!important;border-color:#0F766E!important}
+    .nb-room-file-actions [data-note-action="preview"]{background:#2563EB!important;color:#fff!important;border-color:#2563EB!important}
+    .nb-room-file-actions [data-note-action="replace"]{background:#0F766E!important;color:#fff!important;border-color:#0F766E!important}
+    .nb-room-file-actions [data-note-action="preview"] svg,.nb-room-file-actions [data-note-action="replace"] svg{color:#fff!important}
+    .nb-room-file-actions [data-note-action="preview"],.nb-room-file-actions [data-note-action="replace"]{font-weight:750!important;min-height:46px!important}
+    @media(max-width:600px){
+      .nb-room-files-header{align-items:stretch!important;flex-direction:column!important}
+      .nb-room-files-header-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%!important;gap:8px!important}
+      .nb-room-files-header-actions .btn{width:100%!important;min-width:0!important;white-space:normal!important;padding:8px 7px!important}
+      .nb-room-files-header-actions .nb-room-upload-submit{grid-column:1/-1!important}
+      .nb-room-folder-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+    }
+    @media(max-width:360px){.nb-room-folder-grid{grid-template-columns:1fr!important}.nb-room-files-header-actions{grid-template-columns:1fr!important}.nb-room-files-header-actions .nb-room-upload-submit{grid-column:auto!important}}
+  `;
+  document.head.appendChild(style);
+  window.NEXTBYTE_V41 = { version: '41.0', profileLookupReady: true, folderFirstFiles: true, whiteboardEventLog: true };
 })();
 </script>
 
