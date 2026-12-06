@@ -354,7 +354,7 @@ textarea.input{height:auto;padding:12px;resize:vertical;line-height:1.55}
 /* ---------- bottom navigation ---------- */
 .bottomnav{
   flex-shrink:0;background:var(--card);border-top:1px solid var(--border);
-  display:grid;grid-template-columns:repeat(8,minmax(0,1fr));
+  display:grid;grid-template-columns:repeat(7,1fr);
   padding:4px 2px calc(4px + env(safe-area-inset-bottom, 0px));
   position:relative;z-index:20;
 }
@@ -2192,7 +2192,7 @@ function miniPlayerHtml(){
 function bottomNav(active){
   var items=[
     ['dashboard','home','Home'],['study','grad','Study'],['rooms','users','Rooms'],
-    ['music','music','Music'],['pulse','folder','Pulse'],['notes','notebook','Notes'],['tasks','listChecks','Tasks'],['profile','user','Profile']
+    ['music','music','Music'],['notes','notebook','Notes'],['tasks','listChecks','Tasks'],['profile','user','Profile']
   ];
   var parent={subject:'study',lockin:'study',room:'rooms'};
   var selected=parent[active]||active;
@@ -2224,7 +2224,6 @@ function viewFor(R){
     case 'rooms':return vRooms();
     case 'room':return vRoom(R.id);
     case 'music':return vMusic();
-    case 'pulse':return window.vPulse ? window.vPulse() : '<div class="pad pt"><p class="muted">Pulse is loading. Please try again.</p></div>';
     case 'notes':return vNotes();
     case 'tasks':return vTasks();
     case 'profile':return vProfile();
@@ -2729,7 +2728,7 @@ function vRoom(id){
   h+='<div class="main" style="display:flex;flex-direction:column;width:100%;min-width:0;min-height:0">'+roomTabBody(r)+'</div>';
   return h;
 }
-function setRoomTab(t){UI.roomTab=t;render();var route=resolve();if(t==='info'&&route&&route.view==='room'&&route.id&&window.nbRefreshRoomRoster){window.nbRefreshRoomRoster(route.id);}}
+function setRoomTab(t){UI.roomTab=t;render();}
 function roomTabBody(r){
   if(!r.isJoined&&UI.roomTab!=='info'){
     return '<div class="empty"><div class="em">🔒</div><h3 class="txl semi mb1">Join to participate</h3><p class="txm muted mb4">Join this room to chat, share notes, and sync focus sessions.</p><button class="btn btn-primary" onclick="joinRoom(\''+r.id+'\')">Join room</button></div>';
@@ -3137,7 +3136,7 @@ async function nbRequireSupabaseUser(){
  return user;
 }
 function nbRoomFromRow(row,members){
- var ms=(members||[]).map(function(m){var isMe=String(m.user_id)===String(nbCurrentUserId());var profile=m.profile||{};var ownName=(S.auth.user.name&&String(S.auth.user.name).indexOf('@')<0)?S.auth.user.name:'You';var name=profile.display_name||profile.username||(isMe?ownName:'Member');var initials=String(name||'M').split(/\s+/).map(function(part){return part[0]||'';}).join('').slice(0,2).toUpperCase()||'M';return {userId:m.user_id,name:name,initials:isMe?(S.auth.user.initials||initials):initials,color:isMe?(S.auth.user.color||'#2563EB'):'#A78BFA',avatarUrl:profile.avatar_url||null,role:m.role==='owner'?'Host':'Member'};});
+ var ms=(members||[]).map(function(m){var isMe=m.user_id===nbCurrentUserId();return {userId:m.user_id,name:isMe?(S.auth.user.name||'You'):'Member '+String(m.user_id).slice(0,8),initials:isMe?(S.auth.user.initials||'ME'):'M',color:isMe?(S.auth.user.color||'#2563EB'):'#A78BFA',role:m.role==='owner'?'Host':'Member'};});
  return {id:row.id,name:row.name,subjectTag:row.subject_tag||'Study group',emoji:row.emoji||'📘',color:row.color||'#2563EB',description:row.description||'Invite-only shared study room',isPrivate:row.room_type==='private',roomType:row.room_type==='private'?'private':'public',isShared:true,inviteCode:row.invite_code,ownerId:row.owner_id,maxCapacity:row.max_capacity||8,status:'focus',round:1,timer:0,isJoined:true,members:ms,messages:[],tasks:[],sharedNote:'',polls:[],createdAt:row.created_at};
 }
 async function nbLoadSharedRooms(silent){
@@ -3152,18 +3151,10 @@ async function nbLoadSharedRooms(silent){
   if(rr.error)throw rr.error;
   var members=await dbClient.from('study_room_members').select('room_id,user_id,role').in('room_id',ids);
   if(members.error)throw members.error;
-  var memberRows=members.data||[], userIds=Array.from(new Set(memberRows.map(function(m){return String(m.user_id);}))), profileRows=[];
-  if(userIds.length){var profiles=await dbClient.from('user_profiles').select('id,display_name,username,avatar_url').in('id',userIds);if(profiles.error)console.warn('Room member profiles could not be loaded:',profiles.error);else profileRows=profiles.data||[];}
-  var profileById=Object.create(null);profileRows.forEach(function(profile){profileById[String(profile.id)]=profile;});
-  var enriched=memberRows.map(function(member){return Object.assign({},member,{profile:profileById[String(member.user_id)]||null});});
-  S.rooms=(rr.data||[]).map(function(row){return nbRoomFromRow(row,enriched.filter(function(m){return m.room_id===row.id;}));}).concat(S.rooms);
+  S.rooms=(rr.data||[]).map(function(row){return nbRoomFromRow(row,(members.data||[]).filter(function(m){return m.room_id===row.id;}));}).concat(S.rooms);
   if(!silent)render();
  }catch(e){console.error('Shared room load failed',e);if(!silent)toast('Could not load shared rooms: '+nbErr(e));}
 }
-window.nbRefreshRoomRoster=async function(roomId){
- var room=(S.rooms||[]).filter(function(item){return String(item.id)===String(roomId);})[0];if(!room||!room.isShared||!dbClient)return;
- try{var user=await nbRequireSupabaseUser();var memberships=await dbClient.from('study_room_members').select('room_id,user_id,role').eq('room_id',String(roomId));if(memberships.error)throw memberships.error;var rows=memberships.data||[];var ids=rows.map(function(item){return String(item.user_id);});var profiles=[];if(ids.length){var result=await dbClient.from('user_profiles').select('id,display_name,username,avatar_url').in('id',ids);if(result.error)throw result.error;profiles=result.data||[];}var byId=Object.create(null);profiles.forEach(function(profile){byId[String(profile.id)]=profile;});room.members=rows.map(function(member){var mine=String(member.user_id)===String(user.id),profile=byId[String(member.user_id)]||{},ownName=(S.auth.user.name&&String(S.auth.user.name).indexOf('@')<0)?S.auth.user.name:'You',name=profile.display_name||profile.username||(mine?ownName:'Member');var initials=String(name).split(/\s+/).map(function(part){return part[0]||'';}).join('').slice(0,2).toUpperCase()||'M';return {userId:member.user_id,name:name,initials:mine?(S.auth.user.initials||initials):initials,color:mine?(S.auth.user.color||'#2563EB'):'#A78BFA',avatarUrl:profile.avatar_url||null,role:member.role==='owner'?'Host':'Member'};});if(resolve().view==='room'&&String(resolve().id)===String(roomId)&&UI.roomTab==='info')render();}catch(error){console.error('Room roster refresh failed:',error);toast('Could not refresh room member names: '+nbErr(error));}
-};
 
 function nbParseSharedBody(body){
   if(typeof body!=='string'||body.indexOf('NB_SHARED_V1:')!==0)return {kind:'text',text:body};
@@ -3286,7 +3277,7 @@ async function nbLoadMessages(room,quiet){
   var res=await dbClient.from('study_room_messages').select('id,room_id,user_id,body,created_at').eq('room_id',room.id).order('created_at',{ascending:true}).limit(300);
   if(res.error)throw res.error;
   var old=room.messages||[];
-  room.messages=(res.data||[]).map(function(m){var me=m.user_id===nbCurrentUserId();var member=room.members.filter(function(x){return x.userId===m.user_id;})[0];var parsed=nbParseSharedBody(m.body);return Object.assign({dbId:m.id,userId:m.user_id,from:me?(S.auth.user.name||'You'):(member?member.name:'Member'),initials:me?(S.auth.user.initials||'ME'):(member?member.initials:'M'),color:me?(S.auth.user.color||'#2563EB'):(member?member.color:'#A78BFA'),time:new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),me:me},parsed);});
+  room.messages=(res.data||[]).map(function(m){var me=m.user_id===nbCurrentUserId();var member=room.members.filter(function(x){return x.userId===m.user_id;})[0];var parsed=nbParseSharedBody(m.body);return Object.assign({dbId:m.id,userId:m.user_id,from:me?(S.auth.user.name||'You'):(member?member.name:'Member '+String(m.user_id||'').slice(0,8)),initials:me?(S.auth.user.initials||'ME'):(member?member.initials:'M'),color:me?(S.auth.user.color||'#2563EB'):(member?member.color:'#A78BFA'),time:new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),me:me},parsed);});
   if(!quiet)render();
  }catch(e){console.error('Shared messages load failed',e);if(!quiet)toast('Could not load room messages: '+nbErr(e));}
 }
@@ -3444,7 +3435,7 @@ async function deleteRoomAny(id){
         var member = (room.members || []).filter(function (m) { return String(m.userId) === String(row.user_id); })[0];
         var parsed = nbParseSharedBody(row.body);
         var fallbackName = isMe ? ((S.auth.user && S.auth.user.name) || 'You') :
-          (member ? member.name : 'Member');
+          (member ? member.name : 'Member ' + String(row.user_id || '').slice(0, 8));
         return Object.assign({
           from: fallbackName,
           initials: isMe ? ((S.auth.user && S.auth.user.initials) || 'ME') : (member ? member.initials : 'M'),
@@ -4511,34 +4502,15 @@ async function deleteRoomAny(id){
   var nbOriginalCreateRoomTask = window.nbCreateRoomTask || nbCreateRoomTask;
   var NB_ROOM_TASK_CREATE_BUSY = false;
   window.nbCreateRoomTask = async function (roomId) {
-    var key = String(roomId || ''); if (!key || taskBusy[key]) return;
-    var room = currentRoom(key); if (!room || !room.isJoined) { toast('Open a room that you have joined before publishing tasks.'); return; }
-    var titleInput = document.getElementById('sharedTaskTitle'), categoryInput = document.getElementById('sharedTaskCategory'), dueInput = document.getElementById('sharedTaskDue'), detailsInput = document.getElementById('sharedTaskDetails'), expectedInput = document.getElementById('sharedTaskExpected'), button = document.getElementById('nbPublishRoomTaskButton');
-    var title = String(titleInput && titleInput.value || '').trim(), category = String(categoryInput && categoryInput.value || 'General').trim(), due = String(dueInput && dueInput.value || '').trim(), details = String(detailsInput && detailsInput.value || '').trim(), expected = String(expectedInput && expectedInput.value || '').trim();
-    if (!title) { toast('Enter a task title first.'); if (titleInput) titleInput.focus(); return; }
-    if (title.length > 160 || details.length > 18000 || expected.length > 5000) { toast('The task title or instructions are too long.'); return; }
-    if (due && !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(due)) { toast('Choose a valid due date.'); return; }
-    window.nbRememberRoomTaskDraft(key); taskBusy[key] = true;
+    if (NB_ROOM_TASK_CREATE_BUSY) return;
+    NB_ROOM_TASK_CREATE_BUSY = true;
+    var button = document.querySelector('button[onclick*="nbCreateRoomTask"]');
     if (button) { button.disabled = true; button.textContent = 'Publishing…'; }
-    statusMessage('nbRoomTaskSubmitStatus', 'Verifying room access and publishing your task…', false);
-    try {
-      var user = await requireUserAndMembership(key), now = new Date().toISOString();
-      var payload = sharedPayload('shared-task', { id: makeId(), title: title, category: category || 'General', due: due, details: details, expectedResult: expected, attachments: [], done: false, from: profileName(), createdAt: now });
-      var inserted = await dbClient.from('study_room_messages').insert({ room_id: key, user_id: user.id, body: payload }).select('id,room_id,user_id,body,created_at').single();
-      if (inserted.error) throw inserted.error;
-      upsertLocalMessage(room, inserted.data.id, user.id, payload, inserted.data.created_at);
-      taskComposerOpen[key] = false; clearTaskDraft(key);
-      await refreshMessages(room);
-      if (window.render) window.render();
-      toast('Task published to the room.');
-    } catch (error) {
-      console.error('Room task could not be created:', error);
-      var message = error && error.message ? error.message : 'An unexpected error occurred.';
-      statusMessage('nbRoomTaskSubmitStatus', 'Publish failed: ' + message, true);
-      toast('Could not publish the task: ' + message);
-    } finally { taskBusy[key] = false; if (button && button.isConnected) { button.disabled = false; button.textContent = 'Publish task to room'; } }
+    try { await nbOriginalCreateRoomTask(roomId); }
+    finally { NB_ROOM_TASK_CREATE_BUSY = false; if (button) { button.disabled = false; button.textContent = 'Publish task to room'; } }
   };
 
+  /* 6) Shared room tasks: each member stores their own response/status row. */
   window.nbSubmitRoomTaskResponse = async function (roomId, taskId) {
     var room = (S.rooms || []).filter(function (item) { return String(item.id) === String(roomId); })[0];
     var task = room && (room.messages || []).filter(function (item) { return item.kind === 'shared-task' && String(item.id) === String(taskId); })[0];
@@ -8924,7 +8896,7 @@ async function deleteRoomAny(id){
         var member = members.filter(function (item) { return String(item.userId || item.user_id) === String(row.user_id); })[0];
         var parsed = nbParseSharedBody(row.body);
         return Object.assign({
-          from: isMine ? ((S.auth.user && S.auth.user.name) || 'You') : (member ? member.name : 'Member'),
+          from: isMine ? ((S.auth.user && S.auth.user.name) || 'You') : (member ? member.name : 'Member ' + String(row.user_id || '').slice(0, 8)),
           initials: isMine ? ((S.auth.user && S.auth.user.initials) || 'ME') : (member ? member.initials : 'M'),
           color: isMine ? ((S.auth.user && S.auth.user.color) || '#2563EB') : (member ? member.color : '#64748B')
         }, parsed, {
@@ -9571,12 +9543,6 @@ async function deleteRoomAny(id){
       if (rosterResult.error) throw rosterResult.error;
       var verifiedRoster = rosterResult.data || [];
       if (!verifiedRoster.some(function (member) { return String(member.user_id) === String(user.id); })) verifiedRoster.push(membership.data);
-      var rosterIds = Array.from(new Set(verifiedRoster.map(function (member) { return String(member.user_id); })));
-      if (rosterIds.length) {
-        var profileLookup = await dbClient.from('user_profiles').select('id,display_name,username,avatar_url').in('id', rosterIds);
-        if (profileLookup.error) console.warn('Room member profiles are not available yet:', profileLookup.error);
-        else { var profileMap = Object.create(null); (profileLookup.data || []).forEach(function (profile) { profileMap[String(profile.id)] = profile; }); verifiedRoster = verifiedRoster.map(function (member) { return Object.assign({}, member, { profile: profileMap[String(member.user_id)] || null }); }); }
-      }
       var room = window.nbRoomFromRow(roomResult.data, verifiedRoster);
       room.isJoined = true;
       if (cached && Array.isArray(cached.messages)) room.messages = cached.messages;
@@ -9824,9 +9790,6 @@ async function deleteRoomAny(id){
   var noteBusy = Object.create(null);
   var taskBusy = Object.create(null);
   var responseBusy = Object.create(null);
-  var taskAttachmentBusy = Object.create(null);
-  var taskComposerOpen = Object.create(null);
-  var taskDraftCache = Object.create(null);
   var committedNoteCache = Object.create(null);
 
   function cacheCommittedNote(roomId, row, userId) {
@@ -10570,49 +10533,11 @@ async function deleteRoomAny(id){
     if (status === 'progress') return 'In progress';
     return 'To do';
   }
-  function taskDraftStorageKey(roomId) { return 'nb:room-task-draft:' + String(currentUserId() || 'guest') + ':' + String(roomId || ''); }
-  function readTaskDraft(roomId) {
-    var key = String(roomId || '');
-    if (taskDraftCache[key]) return taskDraftCache[key];
-    try { var raw = localStorage.getItem(taskDraftStorageKey(key)); if (raw) taskDraftCache[key] = JSON.parse(raw); } catch (_) {}
-    return taskDraftCache[key] || {};
-  }
-  function saveTaskDraft(roomId, draft) {
-    var key = String(roomId || ''); if (!key) return;
-    taskDraftCache[key] = draft || {};
-    try { localStorage.setItem(taskDraftStorageKey(key), JSON.stringify(taskDraftCache[key])); } catch (_) {}
-  }
-  function clearTaskDraft(roomId) {
-    var key = String(roomId || ''); delete taskDraftCache[key];
-    try { localStorage.removeItem(taskDraftStorageKey(key)); } catch (_) {}
-  }
-  window.nbRememberRoomTaskDraft = function (roomId) {
-    var key = String(roomId || ''); if (!key) return;
-    var title = document.getElementById('sharedTaskTitle'), category = document.getElementById('sharedTaskCategory'), due = document.getElementById('sharedTaskDue'), details = document.getElementById('sharedTaskDetails'), expected = document.getElementById('sharedTaskExpected');
-    saveTaskDraft(key, { title: title ? title.value : '', category: category ? category.value : 'General', due: due ? due.value : '', details: details ? details.value : '', expectedResult: expected ? expected.value : '' });
-  };
-  window.nbToggleRoomTaskComposer = function (roomId, forceOpen) {
-    var key = String(roomId || ''); if (!key) return;
-    var next = typeof forceOpen === 'boolean' ? forceOpen : !taskComposerOpen[key];
-    if (!next) window.nbRememberRoomTaskDraft(key);
-    taskComposerOpen[key] = next;
-    if (typeof render === 'function') render();
-    if (next) setTimeout(function () { var input = document.getElementById('sharedTaskTitle'); if (input && input.focus) input.focus(); }, 40);
-  };
-  function renderTaskAttachments(room, task) {
-    var files = Array.isArray(task.attachments) ? task.attachments : [];
-    var cards = files.map(function (file, index) {
-      var fileName = file.fileName || file.name || 'Task attachment';
-      var path = String(file.path || '');
-      if (!path || path.split('/')[0] !== String(room.id)) return '';
-      var actions = '<div class="nb-room-task-file-actions"><button type="button" class="btn btn-secondary btn-sm" onclick="nbOpenRoomFile(' + inlineArg(room.id) + ',' + inlineArg(path) + ',false,' + inlineArg(fileName) + ',' + inlineArg(file.mime || '') + ')">Preview</button><button type="button" class="btn btn-primary btn-sm" onclick="nbOpenRoomFile(' + inlineArg(room.id) + ',' + inlineArg(path) + ',true,' + inlineArg(fileName) + ',' + inlineArg(file.mime || '') + ')">Download</button>' + (task.me ? '<button type="button" class="btn btn-danger btn-sm" onclick="nbRemoveRoomTaskAttachment(' + inlineArg(room.id) + ',' + inlineArg(task.dbId) + ',' + inlineArg(file.id || path) + ')">Remove</button>' : '') + '</div>';
-      return '<div class="nb-room-task-file"><span class="nb-room-file-symbol" aria-hidden="true">' + ic('file', 19) + '</span><div class="grow minw"><strong>' + html(fileName) + '</strong><small>' + html(String(file.mime || file.type || 'File')) + ' · ' + html(formatBytes(file.size || 0)) + '</small></div>' + actions + '</div>';
-    }).join('');
-    return '<section class="nb-room-task-attachments"><div class="f jb aic g2"><div><h4 class="txm semi">Task attachments</h4><p class="txs muted mt1">' + files.length + ' file(s) attached</p></div>' + (task.me ? '<button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById(' + inlineArg('nbTaskFiles_' + room.id + '_' + task.id) + ').click()">' + ic('upload', 14) + ' Add attachment</button><input class="nb-room-task-file-input" type="file" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp" id="' + attr('nbTaskFiles_' + room.id + '_' + task.id) + '" onchange="nbChooseRoomTaskAttachments(' + inlineArg(room.id) + ',' + inlineArg(task.dbId) + ',this)" />' : '') + '</div>' + (cards || '<p class="txs muted mt2">No attachments have been added to this task yet.</p>') + '</section>';
-  }
   function renderTask(room, task) {
     var userId = currentUserId();
-    var responses = (room.messages || []).filter(function (item) { return item.kind === 'shared-task-response' && String(item.taskId) === String(task.id); });
+    var responses = (room.messages || []).filter(function (item) {
+      return item.kind === 'shared-task-response' && String(item.taskId) === String(task.id);
+    });
     var mine = responses.filter(function (item) { return String(item.userId) === userId; })[0] || null;
     var progress = responses.map(function (item) {
       return '<div class="nb-room-member-progress"><div class="nb-room-member-progress-head"><strong>' + html(item.from || 'Room member') + '</strong><span class="nb-room-status-pill status-' + html(item.status || 'todo') + '">' + html(responseStatusLabel(item.status)) + '</span></div>' +
@@ -10622,12 +10547,9 @@ async function deleteRoomAny(id){
     var due = task.due ? '<span class="nb-room-meta-chip">Due ' + html(task.due) + '</span>' : '';
     var category = task.category ? '<span class="nb-room-meta-chip">' + html(task.category) + '</span>' : '';
     var created = formatDate(task.createdAt || task.time);
-    var myStatus = mine ? responseStatusLabel(mine.status) : 'Not started';
-    var creatorActions = task.me ? '<div class="nb-room-task-owner-actions"><button type="button" class="btn btn-secondary btn-sm" onclick="nbEditRoomTask(' + inlineArg(room.id) + ',' + inlineArg(task.dbId) + ')">Edit task</button><button type="button" class="btn btn-danger btn-sm" onclick="nbDeleteSharedRecord(' + inlineArg(room.id) + ',' + inlineArg(task.dbId) + ')">Delete task</button></div>' : '';
-    return '<article class="card padc nb-room-record-card nb-room-task-card"><div class="nb-room-card-heading"><div class="grow minw"><h3 class="txm semi nb-room-record-title">' + html(task.title || 'Room task') + '</h3><p class="txs muted mt1">Created by ' + html(task.from || 'Room member') + ' · ' + html(created) + '</p><div class="nb-room-meta-row">' + category + due + '<span class="nb-room-meta-chip">Your status: ' + html(myStatus) + '</span></div></div>' + creatorActions + '</div>' +
-      (task.details ? '<div class="nb-room-task-instructions"><p class="field-label">Detailed instructions</p><p class="txm nb-room-preserve-text mt1">' + html(task.details) + '</p></div>' : '') +
-      (task.expectedResult ? '<div class="nb-room-task-instructions"><p class="field-label">Expected result</p><p class="txm nb-room-preserve-text mt1">' + html(task.expectedResult) + '</p></div>' : '') +
-      renderTaskAttachments(room, task) +
+    var creatorActions = task.me ? '<button type="button" class="btn btn-danger btn-sm" onclick="nbDeleteSharedRecord(' + inlineArg(room.id) + ',' + inlineArg(task.dbId) + ')">Delete task</button>' : '';
+    return '<article class="card padc nb-room-record-card nb-room-task-card"><div class="nb-room-card-heading"><div class="grow minw"><h3 class="txm semi nb-room-record-title">' + html(task.title || 'Room task') + '</h3><p class="txs muted mt1">Created by ' + html(task.from || 'Room member') + ' · ' + html(created) + '</p><div class="nb-room-meta-row">' + category + due + '</div></div>' + creatorActions + '</div>' +
+      (task.details ? '<div class="nb-room-task-instructions"><p class="field-label">Instructions and expected result</p><p class="txm nb-room-preserve-text mt1">' + html(task.details) + '</p></div>' : '') +
       '<section class="nb-room-response-panel"><div><h4 class="txm semi">Your individual response</h4><p class="txs muted mt1">Your response and progress are saved separately from other members.</p></div>' +
       '<label class="field-label" for="nbTaskResponse_' + attr(task.id) + '">Describe your work or progress</label><textarea id="nbTaskResponse_' + attr(task.id) + '" class="input" rows="4" maxlength="8000" placeholder="Write your response or describe your progress…">' + html(mine ? mine.response || '' : '') + '</textarea>' +
       '<div class="nb-room-response-controls"><div class="nb-room-form-field"><label class="field-label" for="nbTaskStatus_' + attr(task.id) + '">Your status</label><select id="nbTaskStatus_' + attr(task.id) + '" class="input"><option value="todo" ' + (!mine || mine.status === 'todo' ? 'selected' : '') + '>To do</option><option value="progress" ' + (mine && mine.status === 'progress' ? 'selected' : '') + '>In progress</option><option value="done" ' + (mine && mine.status === 'done' ? 'selected' : '') + '>Completed</option></select></div><button type="button" class="btn btn-primary" onclick="nbSubmitRoomTaskResponse(' + inlineArg(room.id) + ',' + inlineArg(task.id) + ')">Save my progress</button></div></section>' +
@@ -10638,177 +10560,14 @@ async function deleteRoomAny(id){
     var tasks = (room.messages || []).filter(function (item) { return item.kind === 'shared-task'; });
     tasks.sort(function (a, b) { return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime(); });
     var cards = tasks.length ? tasks.map(function (task) { return renderTask(room, task); }).join('') : '<div class="empty nb-room-empty"><div class="em">✓</div><h3 class="txm semi">No room tasks yet</h3><p class="txs muted mt1">Create a task for the room. Every member can publish tasks and track their own progress.</p></div>';
-    var open = !!taskComposerOpen[String(room.id)], draft = readTaskDraft(room.id);
-    var composer = open ? '<section class="card padc nb-room-compose nb-room-task-compose"><div class="f jb aic g2"><div><h2 class="txl semi">Create a room task</h2><p class="txs muted mt1">Publish a task for authorized room members. Each member’s response and status are saved separately.</p></div><button type="button" class="iconbtn" aria-label="Minimize task form" onclick="nbToggleRoomTaskComposer(' + inlineArg(room.id) + ',false)">' + ic('chevDown', 18) + '</button></div>' +
-      '<div class="nb-room-form-field"><label class="field-label" for="sharedTaskTitle">Task title</label><input id="sharedTaskTitle" class="input" maxlength="160" placeholder="e.g. Review Chapter 3" autocomplete="off" value="' + attr(draft.title || '') + '" oninput="nbRememberRoomTaskDraft(' + inlineArg(room.id) + ')"/></div>' +
-      '<div class="nb-room-form-field"><label class="field-label" for="sharedTaskCategory">Task category</label><select id="sharedTaskCategory" class="input" onchange="nbRememberRoomTaskDraft(' + inlineArg(room.id) + ')">' + ['General','Reading','Research','Practice','Group discussion','Project / Presentation','Review'].map(function (label) { return '<option value="' + attr(label) + '" ' + ((draft.category || 'General') === label ? 'selected' : '') + '>' + html(label) + '</option>'; }).join('') + '</select></div>' +
-      '<div class="nb-room-form-field"><label class="field-label" for="sharedTaskDue">Due date (optional)</label><input id="sharedTaskDue" class="input" type="date" value="' + attr(draft.due || '') + '" onchange="nbRememberRoomTaskDraft(' + inlineArg(room.id) + ')"/></div>' +
-      '<div class="nb-room-form-field"><label class="field-label" for="sharedTaskDetails">Detailed instructions</label><textarea id="sharedTaskDetails" class="input" rows="4" maxlength="18000" placeholder="Describe what needs to be completed…" oninput="nbRememberRoomTaskDraft(' + inlineArg(room.id) + ')">' + html(draft.details || '') + '</textarea></div>' +
-      '<div class="nb-room-form-field"><label class="field-label" for="sharedTaskExpected">Expected result (optional)</label><textarea id="sharedTaskExpected" class="input" rows="3" maxlength="5000" placeholder="Describe the result or deliverable…" oninput="nbRememberRoomTaskDraft(' + inlineArg(room.id) + ')">' + html(draft.expectedResult || '') + '</textarea></div>' +
-      '<button type="button" class="btn btn-primary btn-block" id="nbPublishRoomTaskButton" onclick="nbCreateRoomTask(' + inlineArg(room.id) + ')">Publish task to room</button><p id="nbRoomTaskSubmitStatus" class="nb-room-status" role="status" aria-live="polite"></p></section>' : '';
-    return '<div class="nb-room-scroll-page"><header class="nb-room-tasks-header"><div><h2 class="txl semi">Room tasks</h2><p class="txs muted mt1">' + tasks.length + ' published task(s)</p></div><button type="button" class="btn btn-primary" onclick="nbToggleRoomTaskComposer(' + inlineArg(room.id) + ',true)">' + ic('plus', 16) + ' Create task</button></header><section class="nb-room-record-list" aria-label="Room tasks">' + cards + '</section>' + composer + '</div>';
+    return '<div class="nb-room-scroll-page"><section class="nb-room-record-list" aria-label="Room tasks">' + cards + '</section>' +
+      '<section class="card padc nb-room-compose"><div><h2 class="txl semi">Create a room task</h2><p class="txs muted mt1">All authorized room members can publish tasks. Every member’s response and status are stored independently.</p></div>' +
+      '<div class="nb-room-form-field"><label class="field-label" for="sharedTaskTitle">Task title</label><input id="sharedTaskTitle" class="input" maxlength="160" placeholder="e.g. Review Chapter 3" autocomplete="off"/></div>' +
+      '<div class="nb-room-form-field"><label class="field-label" for="sharedTaskCategory">Task category</label><select id="sharedTaskCategory" class="input"><option value="General">General</option><option value="Reading">Reading</option><option value="Research">Research</option><option value="Practice">Practice</option><option value="Group discussion">Group discussion</option><option value="Project / Presentation">Project / Presentation</option><option value="Review">Review</option></select></div>' +
+      '<div class="nb-room-form-field"><label class="field-label" for="sharedTaskDue">Due date (optional)</label><input id="sharedTaskDue" class="input" type="date"/></div>' +
+      '<div class="nb-room-form-field"><label class="field-label" for="sharedTaskDetails">Detailed instructions and expected result</label><textarea id="sharedTaskDetails" class="input" rows="5" maxlength="20000" placeholder="Describe what needs to be completed and the expected result…"></textarea></div>' +
+      '<button type="button" class="btn btn-primary btn-block" id="nbPublishRoomTaskButton" onclick="nbCreateRoomTask(\'' + attr(room.id) + '\')">Publish task to room</button><p id="nbRoomTaskSubmitStatus" class="nb-room-status" role="status" aria-live="polite"></p></section></div>';
   }
-
-  async function verifiedRoomTask(roomId, dbId) {
-    var user = await requireUserAndMembership(roomId);
-    var result = await dbClient.from('study_room_messages').select('id,room_id,user_id,body,created_at').eq('id', String(dbId)).eq('room_id', String(roomId)).maybeSingle();
-    if (result.error) throw result.error;
-    if (!result.data) throw new Error('The saved task could not be found. Refresh the room and try again.');
-    if (String(result.data.user_id) !== String(user.id)) throw new Error('Only the member who created this task can manage its attachments or details.');
-    var parsed = parsePayload(result.data.body || '');
-    if (!parsed || parsed.kind !== 'shared-task') throw new Error('The selected record is not a valid room task.');
-    return { user: user, row: result.data, task: parsed };
-  }
-  function taskFileCheck(file) {
-    if (!file || !file.name) return 'Choose a file first.';
-    if (!file.size) return 'The selected file is empty.';
-    if (file.size > MAX_FILE_BYTES) return 'Task files must be 20 MB or smaller.';
-    var ext = fileExtension(file.name);
-    if (ALLOWED_EXTENSIONS.indexOf(ext) < 0) return 'Unsupported file type. Use PDF, Office documents, TXT, Markdown, CSV, PNG, JPG, or WEBP.';
-    var expected = {
-      pdf:'application/pdf',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      ppt:'application/vnd.ms-powerpoint',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',txt:'text/plain',
-      md:'text/markdown',csv:'text/csv',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp'
-    }[ext];
-    var actual = String(file.type || '').toLowerCase();
-    if (actual && actual !== 'application/octet-stream' && expected && actual !== expected) return 'The selected file type does not match its filename extension.';
-    return '';
-  }
-  window.nbChooseRoomTaskAttachments = function (roomId, dbId, input) {
-    var files = Array.prototype.slice.call(input && input.files || []);
-    if (!files.length) return;
-    var invalid = files.map(function (file) { return { file: file, error: taskFileCheck(file) }; }).filter(function (item) { return item.error; });
-    if (invalid.length) { toast(invalid[0].file.name + ': ' + invalid[0].error); input.value = ''; return; }
-    var previewUrl = null, preview = '';
-    var first = files[0], firstExt = fileExtension(first.name);
-    if (/^(png|jpg|jpeg|webp)$/.test(firstExt) || String(first.type || '').indexOf('image/') === 0) {
-      try { previewUrl = URL.createObjectURL(first); preview = '<img class="nb-task-local-preview" alt="Selected image preview" src="' + attr(previewUrl) + '" />'; } catch (_) {}
-    } else if (firstExt === 'pdf') {
-      try { previewUrl = URL.createObjectURL(first); preview = '<iframe class="nb-task-local-preview nb-task-local-pdf" title="Selected PDF preview" src="' + attr(previewUrl) + '"></iframe>'; } catch (_) {}
-    }
-    var fileList = '<div class="nb-task-selected-files">' + files.map(function (file) {
-      return '<div class="nb-task-selected-file"><strong>' + html(file.name) + '</strong><small>' + html(formatBytes(file.size)) + ' · ' + html(mimeType(file)) + '</small></div>';
-    }).join('') + '</div>';
-    var modal = sheet('<div class="ov-handle"></div><div class="f jb aic g2"><h3 class="txl semi">Review task attachment' + (files.length > 1 ? 's' : '') + '</h3><button class="iconbtn" type="button" data-task-preview-close aria-label="Close">' + ic('x',18) + '</button></div><p class="txs muted mt2">Check the selected file' + (files.length > 1 ? 's' : '') + ' before uploading. Nothing is shared until you confirm.</p>' + preview + fileList + '<div class="f g2 mt3"><button type="button" class="btn btn-secondary grow" data-task-preview-cancel>Cancel</button><button type="button" class="btn btn-primary grow" data-task-preview-upload>Upload to task</button></div>');
-    function cleanup() { if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch (_) {} previewUrl = null; } }
-    function cancel() { cleanup(); if (input) input.value = ''; if (modal && modal.isConnected) modal.remove(); }
-    var backdrop = modal.querySelector('.ov-bg'); if (backdrop) backdrop.onclick = cancel;
-    modal.querySelector('[data-task-preview-close]').onclick = cancel;
-    modal.querySelector('[data-task-preview-cancel]').onclick = cancel;
-    modal.querySelector('[data-task-preview-upload]').onclick = function () {
-      if (modal && modal.isConnected) modal.remove();
-      cleanup();
-      window.nbUploadRoomTaskAttachments(roomId, dbId, input);
-    };
-  };
-
-  window.nbUploadRoomTaskAttachments = async function (roomId, dbId, input) {
-    var files = Array.prototype.slice.call(input && input.files || []); if (!files.length) return;
-    var busyKey = String(roomId) + ':' + String(dbId);
-    if (taskAttachmentBusy[busyKey]) return;
-    var bad = files.map(function (file) { return { file: file, error: taskFileCheck(file) }; }).filter(function (item) { return item.error; });
-    if (bad.length) { toast(bad[0].file.name + ': ' + bad[0].error); if (input) input.value = ''; return; }
-    taskAttachmentBusy[busyKey] = true;
-    if (input) input.disabled = true;
-    var uploadedPaths = [];
-    try {
-      var verified = await verifiedRoomTask(roomId, dbId), user = verified.user, row = verified.row, task = verified.task;
-      var filesList = Array.isArray(task.attachments) ? task.attachments.slice() : [];
-      for (var i = 0; i < files.length; i++) {
-        var file = files[i];
-        var path = String(roomId) + '/' + String(user.id) + '/tasks/' + String(task.id) + '/' + Date.now() + '_' + makeId() + '_' + safeFileName(file.name);
-        var upload = await dbClient.storage.from('study-room-files').upload(path, file, { upsert: false, contentType: mimeType(file), cacheControl: '3600' });
-        if (upload.error) throw upload.error;
-        if (!upload.data || String(upload.data.path || '') !== path) throw new Error('Storage did not confirm the uploaded file path.');
-        uploadedPaths.push(path);
-        filesList.push({ id: makeId(), fileName: file.name, path: path, mime: mimeType(file), size: file.size, userId: String(user.id), addedAt: new Date().toISOString() });
-      }
-      var updatedData = Object.assign({}, task, { attachments: filesList, editedAt: new Date().toISOString() });
-      var body = sharedPayload('shared-task', updatedData);
-      var update = await dbClient.from('study_room_messages').update({ body: body }).eq('id', String(dbId)).eq('room_id', String(roomId)).eq('user_id', String(user.id)).eq('body', String(row.body || '')).select('id,room_id,user_id,body,created_at').maybeSingle();
-      var saved = update.data || null;
-      if (update.error) throw update.error;
-      if (!saved) {
-        var check = await dbClient.from('study_room_messages').select('id,room_id,user_id,body,created_at').eq('id', String(dbId)).eq('room_id', String(roomId)).eq('user_id', String(user.id)).maybeSingle();
-        if (check.error) throw check.error;
-        var checkTask = check.data ? parsePayload(check.data.body || '') : null;
-        var allSaved = checkTask && Array.isArray(checkTask.attachments) && uploadedPaths.every(function (path) { return checkTask.attachments.some(function (file) { return String(file.path) === path; }); });
-        if (!allSaved) throw new Error('The task attachment metadata was not confirmed. Refresh the room and try again.');
-        saved = check.data;
-      }
-      var savedTask = parsePayload(saved.body || '');
-      if (String(saved.user_id) !== String(user.id) || savedTask.kind !== 'shared-task' || !uploadedPaths.every(function (path) { return (savedTask.attachments || []).some(function (file) { return String(file.path) === path; }); })) throw new Error('The database did not confirm all task attachments.');
-      uploadedPaths = []; // All uploaded objects are now referenced by the verified task row.
-      var room = currentRoom(roomId);
-      upsertLocalMessage(room, saved.id, user.id, saved.body, saved.created_at);
-      await refreshMessages(room);
-      if (window.render) window.render();
-      toast(files.length + ' task attachment(s) uploaded successfully.');
-    } catch (error) {
-      console.error('Room task attachment upload failed:', error);
-      for (var cleanupIndex = 0; cleanupIndex < uploadedPaths.length; cleanupIndex++) {
-        var candidatePath = uploadedPaths[cleanupIndex];
-        try {
-          var referenceCheck = await dbClient.from('study_room_messages').select('user_id,body').eq('id', String(dbId)).eq('room_id', String(roomId)).maybeSingle();
-          if (referenceCheck.error || !referenceCheck.data) { console.warn('Task upload cleanup skipped because the database reference state could not be verified:', candidatePath); continue; }
-          var currentPayload = parsePayload(referenceCheck.data.body || '');
-          var alreadyLinked = String(referenceCheck.data.user_id) === String(currentUserId()) && currentPayload.kind === 'shared-task' && Array.isArray(currentPayload.attachments) && currentPayload.attachments.some(function (file) { return String(file.path) === candidatePath; });
-          if (alreadyLinked) { console.info('Retained task attachment because the database references it:', candidatePath); continue; }
-          var cleanup = await dbClient.storage.from('study-room-files').remove([candidatePath]);
-          if (cleanup.error) console.warn('Task attachment cleanup failed:', cleanup.error);
-        } catch (cleanupError) { console.warn('Task attachment cleanup skipped because the reference state is uncertain:', cleanupError); }
-      }
-      toast('Could not attach the selected file: ' + (error && error.message ? error.message : 'Unknown error'));
-    } finally { delete taskAttachmentBusy[busyKey]; if (input) { input.disabled = false; input.value = ''; } }
-  };
-  window.nbRemoveRoomTaskAttachment = async function (roomId, dbId, attachmentId) {
-    var key = String(roomId) + ':' + String(dbId) + ':' + String(attachmentId);
-    if (taskAttachmentBusy[key]) return;
-    taskAttachmentBusy[key] = true;
-    try {
-      var verified = await verifiedRoomTask(roomId, dbId), user = verified.user, row = verified.row, task = verified.task;
-      var current = Array.isArray(task.attachments) ? task.attachments : [];
-      var file = current.filter(function (item) { return String(item.id || item.path) === String(attachmentId); })[0];
-      if (!file || !file.path) throw new Error('This task attachment could not be found.');
-      var parts = String(file.path).split('/');
-      if (parts[0] !== String(roomId) || parts[1] !== String(user.id) || parts[2] !== 'tasks' || parts[3] !== String(task.id)) throw new Error('The attachment path does not match this task and creator.');
-      var keep = current.filter(function (item) { return String(item.id || item.path) !== String(attachmentId); });
-      var body = sharedPayload('shared-task', Object.assign({}, task, { attachments: keep, editedAt: new Date().toISOString() }));
-      var update = await dbClient.from('study_room_messages').update({ body: body }).eq('id', String(dbId)).eq('room_id', String(roomId)).eq('user_id', String(user.id)).eq('body', String(row.body || '')).select('id,room_id,user_id,body,created_at').maybeSingle();
-      if (update.error) throw update.error;
-      var saved = update.data || null;
-      if (!saved) {
-        var check = await dbClient.from('study_room_messages').select('id,room_id,user_id,body,created_at').eq('id', String(dbId)).eq('room_id', String(roomId)).eq('user_id', String(user.id)).maybeSingle();
-        if (check.error) throw check.error;
-        var checkTask = check.data ? parsePayload(check.data.body || '') : null;
-        if (!check.data || (checkTask.attachments || []).some(function (item) { return String(item.id || item.path) === String(attachmentId); })) throw new Error('The attachment removal was not confirmed. The existing file was left untouched.');
-        saved = check.data;
-      }
-      var liveRoom = currentRoom(roomId); upsertLocalMessage(liveRoom, saved.id, user.id, saved.body, saved.created_at);
-      var remove = await dbClient.storage.from('study-room-files').remove([file.path]);
-      if (remove.error) console.warn('Task no longer references this file, but Storage cleanup failed:', remove.error);
-      await refreshMessages(liveRoom); if (window.render) window.render();
-      toast(remove.error ? 'The attachment was removed from the task, but its unused Storage object needs cleanup.' : 'Task attachment removed.');
-    } catch (error) { console.error('Task attachment removal failed:', error); toast('Could not remove the task attachment: ' + (error && error.message ? error.message : 'Unknown error')); }
-    finally { delete taskAttachmentBusy[key]; }
-  };
-  window.nbEditRoomTask = async function (roomId, dbId) {
-    try {
-      var verified = await verifiedRoomTask(roomId, dbId), task = verified.task, user = verified.user;
-      var title = prompt('Task title:', task.title || ''); if (title === null) return; title = title.trim(); if (!title) { toast('Task title cannot be empty.'); return; }
-      var category = prompt('Task category:', task.category || 'General'); if (category === null) return;
-      var due = prompt('Due date (YYYY-MM-DD, blank for none):', task.due || ''); if (due === null) return; due = due.trim();
-      if (due && !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(due)) { toast('Enter a valid date in YYYY-MM-DD format.'); return; }
-      var details = prompt('Detailed instructions:', task.details || ''); if (details === null) return;
-      var expected = prompt('Expected result:', task.expectedResult || ''); if (expected === null) return;
-      var updatedTask = Object.assign({}, task, { title: title, category: category.trim() || 'General', due: due, details: details, expectedResult: expected, editedAt: new Date().toISOString() });
-      var body = sharedPayload('shared-task', updatedTask);
-      var update = await dbClient.from('study_room_messages').update({ body: body }).eq('id', String(dbId)).eq('room_id', String(roomId)).eq('user_id', String(user.id)).eq('body', String(verified.row.body || '')).select('id,room_id,user_id,body,created_at').maybeSingle();
-      if (update.error) throw update.error; if (!update.data) throw new Error('The task changed during editing. Refresh it and try again.');
-      var liveRoom = currentRoom(roomId); upsertLocalMessage(liveRoom, update.data.id, user.id, body, update.data.created_at); await refreshMessages(liveRoom); if (window.render) window.render(); toast('Task updated.');
-    } catch (error) { console.error('Task edit failed:', error); toast('Could not update task: ' + (error && error.message ? error.message : 'Unknown error')); }
-  };
 
   window.nbCreateRoomTask = async function (roomId) {
     var key = String(roomId || '');
@@ -10819,13 +10578,11 @@ async function deleteRoomAny(id){
     var categoryInput = document.getElementById('sharedTaskCategory');
     var dueInput = document.getElementById('sharedTaskDue');
     var detailsInput = document.getElementById('sharedTaskDetails');
-    var expectedInput = document.getElementById('sharedTaskExpected');
     var button = document.getElementById('nbPublishRoomTaskButton');
     var title = String(titleInput && titleInput.value || '').trim();
     var category = String(categoryInput && categoryInput.value || 'General').trim();
     var due = String(dueInput && dueInput.value || '').trim();
     var details = String(detailsInput && detailsInput.value || '').trim();
-    var expectedResult = String(expectedInput && expectedInput.value || '').trim();
     if (!title) { toast('Enter a task title first.'); if (titleInput) titleInput.focus(); return; }
     if (title.length > 160 || details.length > 20000) { toast('The task title or instructions are too long.'); return; }
     if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) { toast('Choose a valid due date.'); return; }
@@ -10838,7 +10595,7 @@ async function deleteRoomAny(id){
       var now = new Date().toISOString();
       var payload = sharedPayload('shared-task', {
         id: makeId(), title: title, category: category || 'General', due: due,
-        details: details, expectedResult: expectedResult, done: false, from: profileName(), createdAt: now
+        details: details, done: false, from: profileName(), createdAt: now
       });
       var inserted = await dbClient.from('study_room_messages')
         .insert({ room_id: key, user_id: user.id, body: payload })
@@ -10849,13 +10606,9 @@ async function deleteRoomAny(id){
       if (detailsInput) detailsInput.value = '';
       if (dueInput) dueInput.value = '';
       if (categoryInput) categoryInput.value = 'General';
-      if (expectedInput) expectedInput.value = '';
-      clearTaskDraft(key);
-      taskComposerOpen[key] = false;
       statusMessage('nbRoomTaskSubmitStatus', 'Your task has been published to the room.', false);
       await refreshMessages(room);
-      if (window.render) window.render();
-      toast('Task published to the room. The form has been minimized.');
+      toast('Task published to the room.');
     } catch (error) {
       console.error('Room task could not be created:', error);
       var message = error && error.message ? error.message : 'An unexpected error occurred.';
@@ -10942,7 +10695,6 @@ async function deleteRoomAny(id){
   var styles = document.createElement('style');
   styles.id = 'nextbyte-study-room-notes-tasks-fix';
   styles.textContent = `
-    .nb-task-local-preview{display:block;width:100%;max-height:42vh;object-fit:contain;border:1px solid var(--border);border-radius:12px;background:var(--bg);margin-top:14px}.nb-task-local-pdf{height:42vh}.nb-task-selected-files{display:flex;flex-direction:column;gap:8px;margin-top:12px;max-height:25vh;overflow:auto}.nb-task-selected-file{min-width:0;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg)}.nb-task-selected-file strong,.nb-task-selected-file small{display:block;overflow-wrap:anywhere}.nb-task-selected-file small{font-size:11px;color:var(--muted-fg);margin-top:3px}
     .nb-room-content{display:flex!important;flex-direction:column!important;flex:1 1 auto!important;min-height:0!important;overflow:hidden!important;max-height:none!important}
     .nb-room-scroll-page{box-sizing:border-box;width:100%;height:100%;max-height:none;min-height:0;flex:1 1 0%;display:flex;flex-direction:column;align-items:stretch;gap:14px;overflow-y:auto;overflow-x:hidden;padding:14px 14px calc(22px + env(safe-area-inset-bottom,0px));-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
     .nb-room-record-list{width:100%;min-width:0;min-height:auto;max-height:none;flex:0 0 auto;display:flex;flex-direction:column;gap:12px;overflow:visible;padding:0}
@@ -10988,11 +10740,6 @@ async function deleteRoomAny(id){
     .nb-room-file-actions .btn:focus-visible,.nb-room-record-actions .btn:focus-visible,.nb-room-no-attachment .btn:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
     .nb-room-file-actions .btn{width:100%}
     .nb-room-file-actions .btn span:last-child,.nb-room-record-actions .btn span:last-child{min-width:0}
-    .nb-room-file-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
-    .nb-room-file-actions .btn{min-height:50px;white-space:normal;overflow-wrap:anywhere;word-break:normal;padding:10px 8px}
-    .nb-room-attachment{align-items:flex-start;flex-wrap:wrap}
-    .nb-room-file-heading{flex:1 1 100%;min-width:0}
-    .nb-room-file-meta{min-width:0;overflow-wrap:anywhere;word-break:break-word}
     .nb-room-record-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,360px)}
     .nb-room-meta-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
     .nb-room-meta-chip{display:inline-flex;align-items:center;padding:4px 8px;border-radius:999px;background:var(--secondary);color:var(--muted-fg);font-size:11px;font-weight:600}
@@ -11003,18 +10750,6 @@ async function deleteRoomAny(id){
     .nb-room-response-controls .nb-room-form-field{flex:1 1 150px}
     .nb-room-response-controls>.btn{flex:0 1 auto;min-height:42px}
     .nb-room-task-progress{margin-top:14px;min-width:0}
-    .nb-room-tasks-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 0 4px}
-    .nb-room-tasks-header .btn{min-height:44px;white-space:nowrap}
-    .nb-room-task-compose{border:1px solid var(--primary);box-shadow:0 10px 30px rgba(37,99,235,.08)}
-    .nb-room-task-owner-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-    .nb-room-task-attachments{margin-top:14px;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--secondary);display:flex;flex-direction:column;gap:9px}
-    .nb-room-task-file{display:flex;align-items:center;gap:10px;min-width:0;padding:9px;border-radius:10px;background:var(--card);border:1px solid var(--border)}
-    .nb-room-task-file strong{display:block;font-size:12px;overflow-wrap:anywhere}
-    .nb-room-task-file small{display:block;color:var(--muted-fg);font-size:10px;overflow-wrap:anywhere;margin-top:3px}
-    .nb-room-task-file-actions{display:flex;gap:5px;flex-wrap:wrap;flex:0 0 auto}
-    .nb-room-task-file-actions .btn{min-height:36px;height:auto;padding:6px 9px;font-size:11px}
-    .nb-room-task-file-input{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-    @media(max-width:480px){.nb-room-tasks-header{align-items:flex-start}.nb-room-task-owner-actions{width:100%;justify-content:flex-start}.nb-room-task-file{align-items:flex-start;flex-wrap:wrap}.nb-room-task-file-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.nb-room-task-file-actions .btn{width:100%;min-height:42px}}
     .nb-room-progress-details{margin-top:10px;border-top:1px solid var(--border);padding-top:10px}
     .nb-room-progress-details summary{cursor:pointer;font-size:13px;font-weight:600;padding:6px 0}
     .nb-room-progress-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
@@ -11082,7 +10817,7 @@ async function deleteRoomAny(id){
     @media(min-width:700px){.nb-room-scroll-page{padding:18px;gap:16px}.nb-room-compose,.nb-room-record-card{padding:18px}}
   `;
   if (!document.getElementById(styles.id)) document.head.appendChild(styles);
-  window.NEXTBYTE_STUDY_ROOM_NOTES_TASKS_FIX = '1.6.0-v40-collapsible-tasks-and-task-attachments';
+  window.NEXTBYTE_STUDY_ROOM_NOTES_TASKS_FIX = '1.5.0-post-save-note-attachment-workflow-and-mobile-actions';
 })();
 
 </script>
@@ -11753,107 +11488,6 @@ async function deleteRoomAny(id){
       }
     });
   };
-})();
-</script>
-
-
-<!-- NEXTBYTE V40: Pulse private file library with category folders and member-profile synchronization -->
-<script>
-(function () {
-  'use strict';
-  var BUCKET = 'user-study-files';
-  var MAX_BYTES = 20 * 1024 * 1024;
-  var state = window.NB_PULSE_STATE || (window.NB_PULSE_STATE = { userId: null, files: [], loading: false, loaded: false, category: 'all', search: '', busy: false, error: '' });
-  var categories = [
-    ['all','All Files','Every file in your Pulse library'],['pdf','PDF Documents','PDF reviewers and handouts'],['documents','Documents','Word and text documents'],
-    ['images','Images','Photos, diagrams and screenshots'],['videos','Videos','Video files'],['audio','Audio','Music and recordings'],
-    ['spreadsheets','Spreadsheets','Excel and CSV files'],['presentations','Presentations','PowerPoint files'],['links','Links','Saved web links'],['other','Other Files','Other supported file types']
-  ];
-  var allowed = ['pdf','doc','docx','ppt','pptx','xls','xlsx','txt','md','csv','png','jpg','jpeg','webp','gif','mp4','webm','mov','m4v','mp3','wav','m4a','ogg','zip','7z','rar','json','xml'];
-  function h(v) { return typeof esc === 'function' ? esc(v == null ? '' : String(v)) : String(v == null ? '' : v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
-  function ext(name) { var parts=String(name||'').toLowerCase().split('.'); return parts.length>1?parts.pop():''; }
-  function safeName(name) { return String(name||'file').normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g,'_').replace(/^\.+/,'').slice(-100)||'file'; }
-  function size(n) { if(typeof nbFileSize==='function')return nbFileSize(n||0);n=Number(n)||0;return n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB'; }
-  function categoryFor(file) {
-    var e=ext(file.name||file.file_name),m=String(file.type||file.mime_type||'').toLowerCase();
-    if(e==='pdf'||m==='application/pdf')return 'pdf';
-    if(['xls','xlsx','csv'].indexOf(e)>=0||/spreadsheet|excel|text\/csv/.test(m))return 'spreadsheets';
-    if(['doc','docx','txt','md'].indexOf(e)>=0||/msword|wordprocessingml|text\/plain|text\/markdown/.test(m))return 'documents';
-    if(['png','jpg','jpeg','webp','gif'].indexOf(e)>=0||m.indexOf('image/')===0)return 'images';
-    if(['mp4','webm','mov','m4v'].indexOf(e)>=0||m.indexOf('video/')===0)return 'videos';
-    if(['mp3','wav','m4a','ogg'].indexOf(e)>=0||m.indexOf('audio/')===0)return 'audio';
-    if(['ppt','pptx'].indexOf(e)>=0||/presentation|powerpoint/.test(m))return 'presentations';
-    return 'other';
-  }
-  function mimeFor(file) {
-    if(file.type)return file.type;
-    var map={pdf:'application/pdf',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',ppt:'application/vnd.ms-powerpoint',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',txt:'text/plain',md:'text/markdown',csv:'text/csv',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime',m4v:'video/x-m4v',mp3:'audio/mpeg',wav:'audio/wav',m4a:'audio/mp4',ogg:'audio/ogg',zip:'application/zip','7z':'application/x-7z-compressed',rar:'application/vnd.rar',json:'application/json',xml:'application/xml'};
-    return map[ext(file.name)]||'application/octet-stream';
-  }
-  function validate(file) {
-    if(!file||!file.name)return 'Choose a file first.';
-    if(!file.size)return 'The selected file is empty.';
-    if(file.size>MAX_BYTES)return 'Files must be 20 MB or smaller.';
-    var e=ext(file.name);if(allowed.indexOf(e)<0)return 'Unsupported file type.';
-    var expectedMap={pdf:'application/pdf',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',ppt:'application/vnd.ms-powerpoint',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',txt:'text/plain',md:'text/markdown',csv:'text/csv',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime',m4v:'video/x-m4v',mp3:'audio/mpeg',wav:'audio/wav',m4a:'audio/mp4',ogg:'audio/ogg',zip:'application/zip','7z':'application/x-7z-compressed',rar:'application/vnd.rar',json:'application/json',xml:'application/xml'};
-    var actual=String(file.type||'').toLowerCase(),expected=expectedMap[e]||'';
-    if(actual&&actual!=='application/octet-stream'&&expected&&actual!==expected)return 'The selected file type does not match its extension.';
-    return '';
-  }
-  function currentUserId(){return state.userId||((window.S&&S.auth&&S.auth.user&&S.auth.user.id)||'');}
-  function catLabel(key){var row=categories.filter(function(x){return x[0]===key;})[0];return row?row[1]:'Other Files';}
-  function filesForCategory(){var list=state.files||[];if(state.category!=='all')list=list.filter(function(file){return file.category===state.category;});var q=String(state.search||'').trim().toLowerCase();if(q)list=list.filter(function(file){return [file.file_name,file.category,file.mime_type].join(' ').toLowerCase().indexOf(q)>=0;});return list;}
-  window.nbPulseLoadFiles=async function(silent){
-    if(!window.dbClient){state.error='Supabase is not available. Check your existing project configuration.';state.loading=false;state.loaded=true;if(window.render)render();return;}
-    state.loading=true;state.error='';if(!silent&&window.render)render();
-    try{var user=await nbRequireSupabaseUser();state.userId=String(user.id);var result=await dbClient.from('pulse_files').select('id,user_id,bucket_id,storage_path,file_name,mime_type,size_bytes,category,kind,source_url,created_at').eq('user_id',String(user.id)).order('created_at',{ascending:false}).limit(1000);if(result.error)throw result.error;state.files=result.data||[];state.loaded=true;}
-    catch(error){state.error=error&&error.message?error.message:'Could not load Pulse files.';state.loaded=true;console.error('Pulse file list load failed:',error);}
-    finally{state.loading=false;if(window.resolve&&resolve().view==='pulse'&&window.render)render();}
-  };
-  window.nbPulseSetCategory=function(key){state.category=categories.some(function(item){return item[0]===key;})?key:'all';state.search='';if(window.render)render();};
-  window.nbPulseSearch=function(value){state.search=String(value||'');var query=state.search.toLowerCase();Array.prototype.forEach.call(document.querySelectorAll('[data-pulse-file-card]'),function(card){card.hidden=query&&String(card.getAttribute('data-search')||'').toLowerCase().indexOf(query)<0;});};
-  function setPulseUploadStatus(message){var node=document.getElementById('nbPulseUploadStatus');if(node)node.textContent=message||'';}
-  window.nbPulseUploadFiles=async function(input){
-    var files=Array.prototype.slice.call(input&&input.files||[]);if(!files.length)return;if(state.busy){toast('An upload is already in progress.');return;}
-    for(var v=0;v<files.length;v++){var error=validate(files[v]);if(error){toast(files[v].name+': '+error);if(input)input.value='';return;}}
-    state.busy=true;if(input)input.disabled=true;setPulseUploadStatus('Preparing ' + files.length + ' file(s)…');var firstCategory=categoryFor(files[0]);var uploadedPaths=[];
-    try{
-      var user=await nbRequireSupabaseUser();state.userId=String(user.id);
-      for(var i=0;i<files.length;i++){
-        var file=files[i],category=categoryFor(file),path=String(user.id)+'/pulse/'+category+'/'+Date.now()+'_'+uid()+'_'+safeName(file.name);setPulseUploadStatus('Uploading ' + (i+1) + ' of ' + files.length + ': ' + file.name);
-        var uploaded=await dbClient.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:mimeFor(file),cacheControl:'3600'});
-        if(uploaded.error)throw uploaded.error;if(!uploaded.data||String(uploaded.data.path||'')!==path)throw new Error('Storage did not confirm the uploaded file path.');uploadedPaths.push(path);
-        var record={user_id:String(user.id),bucket_id:BUCKET,storage_path:path,file_name:file.name,mime_type:mimeFor(file),size_bytes:file.size,category:category,kind:'file'};
-        var saved=await dbClient.from('pulse_files').insert(record).select('id,user_id,bucket_id,storage_path,file_name,mime_type,size_bytes,category,kind,source_url,created_at').single();
-        if(saved.error)throw saved.error;if(!saved.data||String(saved.data.user_id)!==String(user.id)||String(saved.data.storage_path)!==path)throw new Error('The file metadata could not be verified.');
-        state.files.unshift(saved.data);uploadedPaths=uploadedPaths.filter(function(value){return value!==path;});
-      }
-      state.category=files.length===1?firstCategory:'all';state.search='';setPulseUploadStatus('Upload complete.');toast(files.length+' file(s) uploaded to Pulse.');
-    }catch(error){console.error('Pulse upload failed:',error);for(var j=0;j<uploadedPaths.length;j++){try{var candidate=uploadedPaths[j];var reference=await dbClient.from('pulse_files').select('id').eq('user_id',String(state.userId||'')).eq('bucket_id',BUCKET).eq('storage_path',candidate).maybeSingle();if(reference.error||reference.data){console.warn('Pulse cleanup skipped because a metadata reference exists or could not be checked:',candidate);continue;}var cleanup=await dbClient.storage.from(BUCKET).remove([candidate]);if(cleanup.error)console.warn('Pulse upload cleanup failed:',cleanup.error);}catch(cleanupError){console.warn('Pulse cleanup skipped because the metadata state is uncertain:',cleanupError);}}setPulseUploadStatus('Upload failed. Please check the error and retry.');toast('Could not upload file(s): '+(error&&error.message?error.message:'Unknown error'));}
-    finally{state.busy=false;if(input){input.disabled=false;input.value='';}setTimeout(function(){setPulseUploadStatus('');},2200);if(window.resolve&&resolve().view==='pulse'&&window.render)render();}
-  };
-  window.nbPulseAddLink=async function(){
-    try{var user=await nbRequireSupabaseUser();var title=prompt('Link title:','Saved link');if(title===null)return;var raw=prompt('Paste an HTTPS or HTTP link:','https://');if(raw===null)return;var url=new URL(raw.trim());if(['https:','http:'].indexOf(url.protocol)<0||url.username||url.password)throw new Error('Enter a valid HTTP or HTTPS link without embedded credentials.');var saved=await dbClient.from('pulse_files').insert({user_id:String(user.id),bucket_id:null,storage_path:null,file_name:title.trim()||url.hostname,mime_type:'text/uri-list',size_bytes:0,category:'links',kind:'link',source_url:url.href}).select('id,user_id,bucket_id,storage_path,file_name,mime_type,size_bytes,category,kind,source_url,created_at').single();if(saved.error)throw saved.error;state.userId=String(user.id);state.files.unshift(saved.data);state.category='links';state.search='';if(window.render)render();toast('Link saved to Pulse.');}catch(error){console.error('Pulse link save failed:',error);toast('Could not save the link: '+(error&&error.message?error.message:'Invalid link'));}
-  };
-  window.nbPulseOpenFile=function(id){var file=state.files.filter(function(item){return String(item.id)===String(id);})[0];if(!file)return;if(file.kind==='link'){var url;try{url=new URL(file.source_url);}catch(_){toast('This saved link is invalid.');return;}if(['https:','http:'].indexOf(url.protocol)<0||url.username||url.password){toast('This saved link is not allowed.');return;}window.open(url.href,'_blank','noopener,noreferrer');return;}if(!file.storage_path||file.bucket_id!==BUCKET){toast('The file reference is invalid.');return;}window.nbOpenSignedFilePublic(BUCKET,file.storage_path,file.file_name,false);};
-  window.nbPulseDownloadFile=function(id){var file=state.files.filter(function(item){return String(item.id)===String(id);})[0];if(!file||file.kind==='link'||!file.storage_path)return;window.nbOpenSignedFilePublic(BUCKET,file.storage_path,file.file_name,true);};
-  window.nbPulseRenameFile=async function(id){var file=state.files.filter(function(item){return String(item.id)===String(id);})[0];if(!file)return;var name=prompt('Rename this file:',file.file_name);if(name===null)return;name=name.trim();if(!name){toast('A filename is required.');return;}if(file.kind==='file'&&ext(name)!==ext(file.file_name)){toast('Keep the original file extension so its type and folder stay accurate.');return;}try{var user=await nbRequireSupabaseUser();var result=await dbClient.from('pulse_files').update({file_name:name}).eq('id',String(id)).eq('user_id',String(user.id)).select('id,file_name').maybeSingle();if(result.error)throw result.error;if(!result.data)throw new Error('File rename was not confirmed.');file.file_name=name;if(window.render)render();toast('File renamed.');}catch(error){toast('Could not rename file: '+(error&&error.message?error.message:'Unknown error'));}};
-  window.nbPulseDeleteFile=function(id){var file=state.files.filter(function(item){return String(item.id)===String(id);})[0];if(!file)return;confirmSheet({title:'Delete this Pulse item?',message:'This removes the file or saved link from your Pulse library.',confirmLabel:'Delete',danger:true,onConfirm:async function(){try{var user=await nbRequireSupabaseUser();if(file.storage_path){var storage=await dbClient.storage.from(BUCKET).remove([file.storage_path]);if(storage.error)throw storage.error;}var removed=await dbClient.from('pulse_files').delete().eq('id',String(id)).eq('user_id',String(user.id)).select('id').maybeSingle();if(removed.error)throw removed.error;if(!removed.data)throw new Error('The file was removed from Storage, but its library record still needs cleanup. Refresh and retry.');state.files=state.files.filter(function(item){return String(item.id)!==String(id);});if(window.render)render();toast('Item deleted from Pulse.');}catch(error){console.error('Pulse delete failed:',error);toast('Could not delete this item: '+(error&&error.message?error.message:'Unknown error'));}}});};
-  function pulseCategoryCard(item){var count=item[0]==='all'?state.files.length:state.files.filter(function(file){return file.category===item[0];}).length;return '<button type="button" class="nb-pulse-folder'+(state.category===item[0]?' is-active':'')+'" onclick="nbPulseSetCategory('+h(JSON.stringify(item[0]))+')"><span class="nb-pulse-folder-icon">'+(item[0]==='images'?'▧':item[0]==='videos'?'▶':item[0]==='audio'?'♫':item[0]==='links'?'↗':'▤')+'</span><span class="nb-pulse-folder-name">'+h(item[1])+'</span><span class="nb-pulse-folder-count">'+count+'</span></button>';}
-  function pulseFileCard(file){var isLink=file.kind==='link',name=file.file_name||'File';var search=[name,file.category,file.mime_type].join(' ');var action=isLink?'<button type="button" class="btn btn-primary btn-sm" onclick="nbPulseOpenFile('+h(JSON.stringify(file.id))+')">Open link</button>':'<button type="button" class="btn btn-secondary btn-sm" onclick="nbPulseOpenFile('+h(JSON.stringify(file.id))+')">Preview</button><button type="button" class="btn btn-primary btn-sm" onclick="nbPulseDownloadFile('+h(JSON.stringify(file.id))+')">Download</button>';
-    return '<article class="card padc nb-pulse-file-card" data-pulse-file-card data-search="'+h(search)+'"><div class="f aic g2"><span class="nb-pulse-file-icon">'+(isLink?'↗':file.category==='images'?'▧':file.category==='videos'?'▶':file.category==='audio'?'♫':'▤')+'</span><div class="grow minw"><p class="txm semi nb-pulse-file-name" title="'+h(name)+'">'+h(name)+'</p><p class="txs muted mt1">'+h(catLabel(file.category))+' · '+h(isLink?'Saved link':size(file.size_bytes||0))+'</p><p class="txs muted">'+h(file.created_at?new Date(file.created_at).toLocaleDateString():'Date unavailable')+'</p></div></div><div class="nb-pulse-file-actions">'+action+'<button type="button" class="btn btn-secondary btn-sm" onclick="nbPulseRenameFile('+h(JSON.stringify(file.id))+')">Rename</button><button type="button" class="btn btn-danger btn-sm" onclick="nbPulseDeleteFile('+h(JSON.stringify(file.id))+')">Delete</button></div></article>';
-  }
-  window.vPulse=function(){
-    var userId=(S&&S.auth&&S.auth.user&&S.auth.user.id)||'';
-    if(!state.loaded||state.userId!==String(userId)){if(!state.loading){state.loading=true;setTimeout(function(){window.nbPulseLoadFiles(true);},0);}}
-    var folder=categories.filter(function(item){return item[0]===state.category;})[0]||categories[0];
-    var files=filesForCategory();
-    var listing=state.loading&&!state.loaded?'<div class="empty"><p class="txm muted">Loading your Pulse library…</p></div>':(files.length?files.map(pulseFileCard).join(''):'<div class="empty"><div class="em">▤</div><h3 class="txm semi">No files in this folder yet</h3><p class="txs muted mt1">Upload a file or save a link to start building your Pulse library.</p></div>');
-    return '<div class="pad pt nb-pulse-page"><header class="nb-pulse-header"><div><h1 class="tx2 bold">Pulse</h1><p class="txm muted">Your private file library</p></div><div class="nb-pulse-header-actions"><label class="btn btn-primary" for="nbPulseUploadInput">'+ic('upload',16)+' Upload files</label><input id="nbPulseUploadInput" type="file" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov,.m4v,.mp3,.wav,.m4a,.ogg,.zip,.7z,.rar,.json,.xml" onchange="nbPulseUploadFiles(this)"/><button type="button" class="btn btn-secondary" onclick="nbPulseAddLink()">'+ic('link',15)+' Add link</button></div><p id="nbPulseUploadStatus" class="txs muted mt1" role="status" aria-live="polite"></p></header><section class="nb-pulse-intro card padc"><strong>'+state.files.length+' item(s)</strong><p class="txs muted mt1">Files are stored privately in your existing NEXTBYTE account storage. Categories organize metadata without duplicating physical files.</p></section><section class="nb-pulse-folders" aria-label="File categories">'+categories.map(pulseCategoryCard).join('')+'</section><section class="nb-pulse-library"><div class="nb-pulse-library-head"><div><h2 class="txl semi">'+h(folder[1])+'</h2><p class="txs muted mt1">'+files.length+' item(s)</p></div><button type="button" class="iconbtn" title="Refresh files" aria-label="Refresh files" onclick="nbPulseLoadFiles(false)">'+ic('reset',17)+'</button></div><div class="searchbar nb-pulse-search">'+ic('search',17)+'<input id="nbPulseSearchInput" placeholder="Search your files…" value="'+h(state.search)+'" oninput="nbPulseSearch(this.value)"/></div><div id="nbPulseFileList" class="fc g2 mt3">'+listing+'</div></section>'+(state.error?'<p class="nb-room-status is-error mt2" role="alert">'+h(state.error)+'</p>':'')+'</div>';
-  };
-  var css=document.createElement('style');css.id='nextbyte-v40-pulse-styles';css.textContent=`
-    .nb-pulse-page{padding-bottom:26px}.nb-pulse-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.nb-pulse-header-actions{display:flex;gap:8px;flex-wrap:wrap}.nb-pulse-header-actions .btn{min-height:42px}.nb-pulse-header-actions input[type=file]{position:absolute!important;width:1px;height:1px;opacity:0;pointer-events:none}.nb-pulse-intro{margin-top:14px}.nb-pulse-folders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:14px}.nb-pulse-folder{display:flex;align-items:center;gap:8px;min-width:0;min-height:58px;padding:10px;border:1px solid var(--border);border-radius:14px;background:var(--card);text-align:left}.nb-pulse-folder.is-active{border-color:var(--primary);background:var(--primary-soft);color:var(--primary-text)}.nb-pulse-folder-icon{width:29px;height:29px;display:flex;align-items:center;justify-content:center;flex:0 0 29px;border-radius:9px;background:var(--secondary);font-weight:700}.nb-pulse-folder-name{font-size:11px;font-weight:650;min-width:0;overflow-wrap:anywhere}.nb-pulse-folder-count{margin-left:auto;font-size:11px;font-weight:700;color:var(--muted-fg)}.nb-pulse-library{margin-top:20px}.nb-pulse-library-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.nb-pulse-search{margin-top:12px}.nb-pulse-file-card[hidden]{display:none!important}.nb-pulse-file-icon{width:36px;height:36px;display:flex;align-items:center;justify-content:center;flex:0 0 36px;background:var(--primary-soft);color:var(--primary-text);border-radius:11px;font-weight:700}.nb-pulse-file-name{overflow-wrap:anywhere;word-break:break-word}.nb-pulse-file-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:12px}.nb-pulse-file-actions .btn{width:100%;min-width:0;min-height:42px;height:auto;white-space:normal;padding:8px 6px}.nb-pulse-file-actions .btn:last-child:nth-child(odd){grid-column:1/-1}@media(max-width:360px){.nb-pulse-header-actions{width:100%}.nb-pulse-header-actions .btn{flex:1 1 0}.nb-pulse-folder{padding:8px;gap:6px}.nb-pulse-folder-name{font-size:10px}}
-  `;if(!document.getElementById(css.id))document.head.appendChild(css);
 })();
 </script>
 

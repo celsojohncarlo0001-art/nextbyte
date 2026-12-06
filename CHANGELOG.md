@@ -1,23 +1,3 @@
-# V40 — Collapsible Study Room Tasks, Task Attachments, Pulse Library, and Member Profiles
-
-- Made the Study Room task composer collapsed by default with saved per-room drafts; publishing now persists the expected-result field, closes the composer, and places the new task at the top of the list.
-- Added creator-verified task attachments with a local selection-review step, PDF/image preview where supported, multiple file upload, private room/user/task paths, preview/download, compare-and-swap metadata updates, and cautious cleanup.
-- Retained the V39 Shared Notes attachment authorization repair and ensured Preview, Download, Replace file, and Remove file controls remain visible in a responsive two-column mobile layout.
-- Added Pulse as a primary navigation destination with private category folders, an All Files view, upload validation/progress, saved links, preview/download, rename, and delete. Categories organize metadata only; physical Storage objects are not duplicated.
-- Added an RLS-protected `user_profiles` directory and Auth metadata synchronization triggers; Study Room member names now come from profile display names/usernames instead of UUID fragments.
-- Reused the existing private `user-study-files` bucket, retained its 20 MiB limit and user-folder RLS, and extended the allow-list for Pulse media and common archive/data types.
-- Bumped the PWA cache to `nextbyte-pwa-v40-pulse-task-attachment-member-profiles`.
-- Applied the additive `NEXTBYTE_V40_PULSE_PROFILES_MIGRATION.sql` changes to the connected NEXTBYTE Supabase project and verified RLS, profile backfill counts, triggers, and bucket settings.
-- Added `TESTING_REPORT_V40_TASKS_PULSE_PROFILES.md` with source, mock test, live database checks, and real-device/deployment limitations.
-
-## Verification
-
-- All 13 inline JavaScript blocks, `sw.js`, and the manifest JSON passed syntax/parse checks; HTML structure passed parser checks and no duplicate IDs were found.
-- Mocked application-code tests passed task composer collapse, draft preservation, expected-result persistence, task publication, creator-only task attachment upload, rejection of another member's upload before Storage, and visibility of all four Shared Notes attachment buttons.
-- Mocked Pulse upload tests passed category assignment for PDF, image, video, audio, spreadsheets, presentations, and other/ZIP formats, plus authenticated user-folder path generation and file-input reset.
-- Live Supabase checks confirmed the new tables, RLS policies, profile synchronization triggers, profile backfill (2 profiles with 2 nonblank display names), private Storage bucket, MIME allow-list, and existing owner-folder Storage policies.
-- Real Android/PWA uploads, two-account production authorization tests, full visual browser QA, and Vercel deployment remain to be run after deployment. The local headless Chromium navigation did not complete in this environment.
-
 # V39 — Shared Notes attachment ownership and Study Room security repair
 
 - Replaced the stale in-memory note ownership gate with a verified Supabase user check and an authoritative lookup of the saved note row by room ID and message ID.
