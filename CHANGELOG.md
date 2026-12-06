@@ -1,3 +1,22 @@
+# V39 — Shared Notes attachment ownership and Study Room security repair
+
+- Replaced the stale in-memory note ownership gate with a verified Supabase user check and an authoritative lookup of the saved note row by room ID and message ID.
+- Recheck the author and membership after Android's native file picker returns. Attachment replacement uses a compare-and-swap note-body update and verifies the database metadata before cleaning up the previous Storage object.
+- Added an authoritative, creator-only attachment removal path that keeps the note intact and removes the file only after its metadata update is confirmed.
+- Kept the `study-room-files` bucket private and retained the 20 MiB limit while allowing Markdown, CSV, and WEBP MIME types.
+- Removed permissive legacy Storage upload/delete policies and the broad room-member message UPDATE policy; retained author and room-membership checks.
+- Raised the `study_room_messages.body` limit to 50,000 characters to accommodate the existing note editor's 20,000-character content limit plus serialized payload overhead.
+- Bumped the PWA cache to `nextbyte-pwa-v39-shared-note-verified-owner-attachment-repair`.
+- Applied and verified the SQL changes on the connected NEXTBYTE Supabase project. The SQL is included as `NEXTBYTE_SHARED_NOTE_ATTACHMENT_SECURITY_REPAIR.sql`.
+- Added `TESTING_REPORT_SHARED_NOTE_ATTACHMENT_SECURITY_FIX_V39.md` with source, mock-test, live database verification, and remaining real-device test status.
+
+## Verification
+
+- HTML parsing, all 12 inline JavaScript syntax checks, `sw.js`, and `manifest.webmanifest` passed.
+- A mocked test of the actual extracted auth/ownership helpers passed creator access and rejection cases for different/missing owners and non-note messages.
+- Read-only Supabase checks confirmed the private bucket, allowed MIME types, creator-only message UPDATE, uploader-folder Storage INSERT, removal of the broad policies, the 50,000-character limit, and RLS enabled on the main room/Storage tables.
+- Real signed-in browser uploads, two-account access, Android device behavior, and Vercel deployment were not executable in this environment and remain to be confirmed after deployment.
+
 # V38 — YouTube automatic queue transition repair
 
 - Fixed a race where the page render/player-restore hook could cue a queued video while the queue transition was also issuing its autoplay load. Pending play requests are now established before rendering, and ready players load the next item directly before the UI refresh.

@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const CACHE_VERSION = 'nextbyte-pwa-v38-youtube-autoplay-queue-transition';
+const CACHE_VERSION = 'nextbyte-pwa-v39-shared-note-verified-owner-attachment-repair';
 const PDFJS_ASSET_CACHE = 'nexbyte-pdfjs-assets-6-5-438';
 const PDFJS_ASSET_PREFIX = '/npm/pdfjs-dist@6.5.438/';
 const APP_SHELL = [

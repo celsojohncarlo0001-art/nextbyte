@@ -3125,19 +3125,14 @@ function nbCurrentUserId(){return S&&S.auth&&S.auth.user&&S.auth.user.id?S.auth.
 /* Resolve the identity from Supabase itself, not only from the UI workspace.
    The workspace can render before its auth state has finished restoring. */
 async function nbRequireSupabaseUser(){
- if(!dbClient) throw new Error('Supabase is not configured. Check the project URL and anon key.');
- var result=await dbClient.auth.getSession();
+ if(!dbClient||!dbClient.auth||typeof dbClient.auth.getUser!=='function') throw new Error('Supabase authentication is unavailable. Refresh the app and sign in again.');
+ /* getUser() validates the current access token with Supabase Auth. Do not
+    authorize room actions from the user object cached in getSession/local UI. */
+ var result=await dbClient.auth.getUser();
  if(result.error) throw result.error;
- var session=result.data&&result.data.session;
- if(!session||!session.user){
-  var userResult=await dbClient.auth.getUser();
-  if(userResult.error) throw userResult.error;
-  if(!userResult.data||!userResult.data.user) throw new Error('Your sign-in session has expired. Sign in again, then reopen this room.');
-  session={user:userResult.data.user};
- }
- var user=session.user;
- if(!S.auth) S.auth={isAuthenticated:true,user:profileFromUser(user)};
- else S.auth={isAuthenticated:true,user:profileFromUser(user)};
+ var user=result.data&&result.data.user;
+ if(!user||!user.id) throw new Error('Your sign-in session has expired. Sign in again, then reopen this room.');
+ S.auth={isAuthenticated:true,user:profileFromUser(user)};
  return user;
 }
 function nbRoomFromRow(row,members){
@@ -10435,7 +10430,7 @@ async function deleteRoomAny(id){
     var found = findRoomNote(roomId, dbId);
     var room = found.room, note = found.note;
     var userId = window.S && S.auth && S.auth.user && S.auth.user.id ? String(S.auth.user.id) : '';
-    if (!room || !note || !note.me || !userId || String(note.userId) !== userId) {
+    if (!room || !note || !userId || !note.userId || String(note.userId) !== userId) {
       toast('Only the member who created this note can edit it.');
       return;
     }
@@ -11001,10 +10996,14 @@ async function deleteRoomAny(id){
   };
   function noteItemFromRow(row, user, isLocalCommit) {
     var item = parse(row.body || '');
+    var authorId = row && row.user_id != null ? String(row.user_id) : '';
+    var authenticatedId = user && user.id != null ? String(user.id) : '';
     item = Object.assign({}, item, {
       dbId: row.id,
-      userId: row.user_id || user.id,
-      me: String(row.user_id || user.id) === String(user.id),
+      /* Never substitute the viewing user's ID when the database author is
+         missing. Ownership must always come from study_room_messages.user_id. */
+      userId: authorId,
+      me: !!(authorId && authenticatedId && authorId === authenticatedId),
       from: item.from || currentUserName(),
       createdAt: row.created_at || item.createdAt || new Date().toISOString()
     });
@@ -11095,6 +11094,29 @@ async function deleteRoomAny(id){
       if (retry.error || !retry.data) throw new Error('Could not restore verified room-owner membership: ' + repair.error.message);
     }
     return user;
+  }
+  /* Fetch the persisted note row after verifying the live Supabase identity
+     and room membership. This is the authorization source of truth; cached
+     note.me / note.userId flags are presentation hints only. */
+  async function verifiedSavedNote(roomId, dbId, room) {
+    var id = String(roomId || '');
+    if (!id || !String(dbId || '')) throw new Error('The saved note reference is incomplete. Reopen the note and try again.');
+    var user = await verifiedMembership(id, room);
+    var result = await dbClient.from('study_room_messages')
+      .select('id,room_id,user_id,body,created_at')
+      .eq('id', String(dbId)).eq('room_id', id).maybeSingle();
+    if (result.error) throw new Error('Could not verify the saved note: ' + result.error.message);
+    if (!result.data) throw new Error('This saved note could not be found in this room. Refresh the room and try again.');
+    var row = result.data;
+    if (String(row.room_id) !== id) throw new Error('This note belongs to a different room.');
+    var parsed = parse(row.body || '');
+    if (!parsed || parsed.kind !== 'shared-note') throw new Error('The selected record is not a valid shared note.');
+    if (!row.user_id || String(row.user_id) !== String(user.id)) {
+      throw new Error('Only the member who originally created this note can manage its attachment.');
+    }
+    var item = noteItemFromRow(row, user, false);
+    item.me = true;
+    return { user: user, row: row, note: item };
   }
   async function queryCommittedNote(roomId, userId, body) {
     return await dbClient.from('study_room_messages').select('id,room_id,user_id,body,created_at')
@@ -11197,18 +11219,20 @@ async function deleteRoomAny(id){
   /* File uploads now happen only after a note record exists. The modal below is
      tied to one saved note ID, and creator + room membership are checked again
      before Storage upload and before updating the note's attachment metadata. */
-  window.nbManageRoomNoteAttachment = function (roomId, dbId) {
+  window.nbManageRoomNoteAttachment = async function (roomId, dbId) {
     function escapeMarkup(value) { return String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
     var id = String(roomId || '');
     var room = roomFor(id);
-    var note = room && (room.messages || []).find(function (item) {
-      return item.kind === 'shared-note' && String(item.dbId) === String(dbId);
-    });
-    var userId = window.S && S.auth && S.auth.user && S.auth.user.id ? String(S.auth.user.id) : '';
-    if (!room || !note || !note.me || !userId || String(note.userId) !== userId) {
-      notify('Only the member who created this note can add or replace its attachment.');
+    if (!room || !dbId) { notify('Open the saved note again before managing its attachment.'); return; }
+    var verified;
+    try {
+      verified = await verifiedSavedNote(id, dbId, room);
+    } catch (verifyError) {
+      console.error('Saved-note ownership verification failed:', verifyError);
+      notify('Could not open attachment management: ' + (verifyError && verifyError.message ? verifyError.message : 'Please refresh the room and try again.'));
       return;
     }
+    var note = verified.note;
 
     var modal = document.createElement('div');
     modal.className = 'nb-room-note-modal nb-room-attachment-modal';
@@ -11302,11 +11326,15 @@ async function deleteRoomAny(id){
       var uploadConfirmed = false;
       var commitUnknown = false;
       try {
-        var latestRoom = roomFor(id);
-        var latestNote = latestRoom && (latestRoom.messages || []).find(function (item) { return item.kind === 'shared-note' && String(item.dbId) === String(dbId); });
-        if (!latestNote || !latestNote.me || String(latestNote.userId) !== String(window.S && S.auth && S.auth.user && S.auth.user.id || '')) throw new Error('The note owner could not be verified. Reopen this note and try again.');
-        var user = await verifiedMembership(id, latestRoom);
-        if (String(user.id) !== String(latestNote.userId)) throw new Error('Only the original note creator can add or replace this attachment.');
+        setStatus('Verifying your sign-in, room access, and note ownership…', false);
+        var latestRoom = roomFor(id) || room;
+        /* Re-read the database row after file selection. Android/PWA navigation
+           can redraw room state while the native file picker is open, so no
+           authorization decision is made from the cached note.me flag. */
+        var verifiedLatest = await verifiedSavedNote(id, dbId, latestRoom);
+        var user = verifiedLatest.user;
+        var latestRow = verifiedLatest.row;
+        var latestNote = verifiedLatest.note;
         previousPath = latestNote.filePath || null;
         newPath = id + '/' + user.id + '/notes/' + String(latestNote.id || dbId) + '_' + Date.now() + '_' + uniqueToken() + '_' + safeName(selectedFile.name);
         setStatus('Uploading ' + selectedFile.name + ' to private room storage…', false);
@@ -11327,6 +11355,7 @@ async function deleteRoomAny(id){
         try {
           updateResult = await dbClient.from('study_room_messages').update({ body: updatedBody })
             .eq('id', String(dbId)).eq('room_id', id).eq('user_id', String(user.id))
+            .eq('body', String(latestRow.body || ''))
             .select('id,room_id,user_id,body,created_at').maybeSingle();
         } catch (updateError) { updateResult = { error: updateError }; }
         var savedRow = updateResult && updateResult.data && updateResult.data.id && !updateResult.error ? updateResult.data : null;
@@ -11383,6 +11412,81 @@ async function deleteRoomAny(id){
     });
     var firstControl = modal.querySelector('#nbManageRoomNoteFile');
     if (firstControl && firstControl.focus) firstControl.focus();
+  };
+
+  /* Attachment removal follows the same authoritative ownership check as
+     upload/replace. The database reference is cleared and verified before the
+     old private Storage object is deleted. */
+  window.nbRemoveRoomNoteAttachment = async function (roomId, dbId) {
+    var id = String(roomId || '');
+    var room = roomFor(id);
+    if (!room || !dbId) { notify('Open the saved note again before removing its attachment.'); return; }
+    var verified;
+    try { verified = await verifiedSavedNote(id, dbId, room); }
+    catch (error) {
+      console.error('Saved-note removal ownership verification failed:', error);
+      notify('Could not verify note ownership: ' + (error && error.message ? error.message : 'Refresh the room and try again.'));
+      return;
+    }
+    if (!verified.note.filePath) { notify('This note does not have an attachment to remove.'); return; }
+    if (typeof window.confirmSheet !== 'function') { notify('The confirmation dialog is unavailable. Refresh NEXTBYTE and try again.'); return; }
+    window.confirmSheet({
+      title: 'Remove this attachment?',
+      message: 'The note itself will remain in the room. The attached file will no longer be available to room members.',
+      confirmLabel: 'Remove attachment', danger: true,
+      onConfirm: async function () {
+        var newVerified;
+        try {
+          newVerified = await verifiedSavedNote(id, dbId, roomFor(id) || room);
+          var user = newVerified.user;
+          var row = newVerified.row;
+          var note = newVerified.note;
+          var oldPath = note.filePath;
+          if (!oldPath) { notify('The attachment has already been removed.'); return; }
+          var updatedBody = payload('shared-note', {
+            id: note.id, title: note.title || 'Shared study note', text: note.text || '',
+            filePath: null, fileName: null, fileSize: null, fileType: null,
+            from: note.from || currentUserName(), createdAt: note.createdAt || row.created_at || new Date().toISOString(),
+            editedAt: new Date().toISOString()
+          });
+          var updated = await dbClient.from('study_room_messages').update({ body: updatedBody })
+            .eq('id', String(dbId)).eq('room_id', id).eq('user_id', String(user.id))
+            .eq('body', String(row.body || ''))
+            .select('id,room_id,user_id,body,created_at').maybeSingle();
+          if (updated.error) throw updated.error;
+          var savedRow = updated.data || null;
+          if (!savedRow) {
+            var verifyUpdate = await dbClient.from('study_room_messages').select('id,room_id,user_id,body,created_at')
+              .eq('id', String(dbId)).eq('room_id', id).eq('user_id', String(user.id)).maybeSingle();
+            if (verifyUpdate.error) throw verifyUpdate.error;
+            var persisted = verifyUpdate.data ? parse(verifyUpdate.data.body || '') : null;
+            if (!verifyUpdate.data || persisted.filePath) throw new Error('The attachment change was not confirmed by the database. The existing file was left untouched.');
+            savedRow = verifyUpdate.data;
+          }
+          var savedPayload = parse(savedRow.body || '');
+          if (String(savedRow.user_id) !== String(user.id) || savedPayload.kind !== 'shared-note' || savedPayload.filePath) {
+            throw new Error('The database did not confirm that the attachment was removed.');
+          }
+          var targetRoom = roomFor(id) || room;
+          appendCommittedNote(targetRoom, savedRow, user);
+          var cleanupError = null;
+          var pathParts = String(oldPath).split('/');
+          if (pathParts[0] === id && pathParts[1] === String(user.id)) {
+            var cleanup = await dbClient.storage.from(BUCKET).remove([oldPath]);
+            if (cleanup && cleanup.error) cleanupError = cleanup.error;
+          } else {
+            cleanupError = new Error('The previous file path did not match this room and creator. It was not deleted.');
+          }
+          if (window.nbLoadMessages) await window.nbLoadMessages(targetRoom, true);
+          reconcileCommittedNotes(roomFor(id) || targetRoom);
+          if (window.render) window.render();
+          notify(cleanupError ? 'The attachment was removed from the note, but storage cleanup needs attention: ' + cleanupError.message : 'The attachment was removed. Your note remains saved.');
+        } catch (error) {
+          console.error('Shared-note attachment removal failed:', error);
+          notify('Could not remove the attachment: ' + (error && error.message ? error.message : 'Unknown error'));
+        }
+      }
+    });
   };
 })();
 </script>
