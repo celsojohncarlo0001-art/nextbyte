@@ -10,7 +10,8 @@ begin;
 insert into storage.buckets (id, name, public, file_size_limit)
 values
   ('user-study-files', 'user-study-files', false, 20971520),
-  ('user-music', 'user-music', false, 52428800)
+  ('user-music', 'user-music', false, 52428800),
+  ('user-avatars', 'user-avatars', true, 5242880)
 on conflict (id) do update
 set public = excluded.public,
     file_size_limit = excluded.file_size_limit;
@@ -87,6 +88,41 @@ create policy "NEXBYTE v42 delete own music"
   on storage.objects for delete to authenticated
   using (
     bucket_id = 'user-music'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+-- Public profile avatars. Objects remain scoped to the authenticated user's
+-- UUID folder; only that user can upload, replace, or delete an avatar.
+drop policy if exists "NEXTBYTE read public profile avatars" on storage.objects;
+create policy "NEXTBYTE read public profile avatars"
+  on storage.objects for select
+  using (bucket_id = 'user-avatars');
+
+drop policy if exists "NEXTBYTE upload own profile avatar" on storage.objects;
+create policy "NEXTBYTE upload own profile avatar"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'user-avatars'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "NEXTBYTE update own profile avatar" on storage.objects;
+create policy "NEXTBYTE update own profile avatar"
+  on storage.objects for update to authenticated
+  using (
+    bucket_id = 'user-avatars'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  )
+  with check (
+    bucket_id = 'user-avatars'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "NEXTBYTE delete own profile avatar" on storage.objects;
+create policy "NEXTBYTE delete own profile avatar"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'user-avatars'
     and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 

@@ -32,7 +32,9 @@
   function uid(){var s=state(),u=s&&s.auth&&s.auth.user;return u&&u.id?String(u.id):'';}
   function client(){return window.dbClient||window.supabaseClient||null;}
   function room(id){var s=state();return s&&Array.isArray(s.rooms)?s.rooms.find(function(r){return String(r.id)===String(id);})||null:null;}
+  function roomById(id){return room(id);}
   function route(){try{return typeof window.resolve==='function'?window.resolve():null;}catch(_){return null;}}
+  function routeNow(){return route();}
   function rk(a,r){return String(a)+':'+String(r);}
   function bk(a,r,b){return rk(a,r)+':'+String(b);}
   function clone(v){try{return JSON.parse(JSON.stringify(v));}catch(_){return v;}}
@@ -224,6 +226,27 @@
   }
   function restoreOnRoute(){var rt=routeNow();if(rt&&rt.view==='room'&&rt.id&&navigator.onLine===false&&!room(rt.id))restoreCachedRoom(rt.id).then(renderStatus);}
 
+  function installOfflineGuards(){
+    [
+      'nbPublishRoomNote','nbCreateRoomTask','nbSubmitRoomTaskResponse','nbEditRoomNote',
+      'nbRemoveRoomNoteAttachment','nbRemoveSelectedRoomNoteFile','nbDeleteSharedRecord',
+      'nbEditStudyRoom','nbDeleteStudyRoom','leaveRoom','joinRoom','saveRoomNote',
+      'toggleRoomTask','addRoomTask','nbToggleRoomTask'
+    ].forEach(function(name){
+      var original=window[name];
+      if(typeof original!=='function'||original.__nbOfflineGuarded)return;
+      var guarded=function(){
+        var rt=routeNow(),active=roomById(arguments[0])||(rt&&rt.view==='room'?roomById(rt.id):null);
+        if(navigator.onLine===false&&active){
+          notify('This room action needs an internet connection. Your cached room and supported offline changes are preserved.');
+          return;
+        }
+        return original.apply(this,arguments);
+      };
+      guarded.__nbOfflineGuarded=true;window[name]=guarded;
+    });
+  }
+
   function installWrappers(){
     if(typeof window.afterRender==='function'&&!window.afterRender.__nbOfflineWrapped){
       var original=window.afterRender,wrapped=function(rt){var out=original.apply(this,arguments);setTimeout(function(){var active=rt||routeNow(),r=active&&active.view==='room'?room(active.id):null;if(r)cacheRoom(r);restoreOnRoute();ensureBanner();addFileSaveButtons();},0);return out;};
@@ -272,27 +295,6 @@
         if(typeof window.render==='function')window.render();notify('Shared link updated.');
       }catch(error){notify('Could not edit link: '+(error.message||'Unknown error'));}
     };
-
-    function installOfflineGuards(){
-      [
-        'nbPublishRoomNote','nbCreateRoomTask','nbSubmitRoomTaskResponse','nbEditRoomNote',
-        'nbRemoveRoomNoteAttachment','nbRemoveSelectedRoomNoteFile','nbDeleteSharedRecord',
-        'nbEditStudyRoom','nbDeleteStudyRoom','leaveRoom','joinRoom','saveRoomNote',
-        'toggleRoomTask','addRoomTask','nbToggleRoomTask'
-      ].forEach(function(name){
-        var original=window[name];
-        if(typeof original!=='function'||original.__nbOfflineGuarded)return;
-        var guarded=function(){
-          var rt=routeNow(),active=roomById(arguments[0])||(rt&&rt.view==='room'?roomById(rt.id):null);
-          if(navigator.onLine===false&&active){
-            notify('This room action needs an internet connection. Your cached room and supported offline changes are preserved.');
-            return;
-          }
-          return original.apply(this,arguments);
-        };
-        guarded.__nbOfflineGuarded=true;window[name]=guarded;
-      });
-    }
 
     window.nbCopyRoomLink=function(value){
       var text=String(value||'');

@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const CACHE_VERSION = 'nextbyte-pwa-v43-room-offline-sync';
+const CACHE_VERSION = 'nextbyte-pwa-v44-profile-music-offline';
 const PDFJS_ASSET_CACHE = 'nexbyte-pdfjs-assets-6-5-438';
 const PDFJS_ASSET_PREFIX = '/npm/pdfjs-dist@6.5.438/';
 const APP_SHELL = [

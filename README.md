@@ -27,6 +27,14 @@ NEXTBYTE is a mobile-first academic workspace built with HTML, CSS, JavaScript, 
 
 Deploy the contents of this folder as the project root on Vercel or another static host that supports the included `/api/link-preview` serverless route. Keep `index.html`, `api/`, `supabase-config.js`, `manifest.webmanifest`, `sw.js`, both icon files, and both background images at their current relative paths. See `README_SETUP.txt` for deployment and database steps.
 
+## V44 repair
+
+- Profile editing now includes real image upload, preview, validation, and account metadata synchronization.
+- The `NEXTBYTE_UPLOAD_STORAGE_FIX.sql` migration creates private study/music buckets and a public, user-owned `user-avatars` bucket.
+- Local music additions remain playable and are queued for automatic cloud upload when connectivity returns.
+- Pending profile pictures are cached locally and retry automatically after reconnect.
+- The room-offline runtime has corrected route and offline guard initialization for reliable PWA startup.
+
 ## Supabase and security notes
 
 - `supabase-config.js` contains the project URL and public publishable/anon key. Keep the same values for the existing Supabase project. Never place a service-role or secret key in browser files.

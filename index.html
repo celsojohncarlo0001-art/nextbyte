@@ -1347,7 +1347,7 @@ function normalizeYoutubeMusicState(){
 /* FIX 1: track unsaved notes globally so logout/clear can reset it */
 var NOTE_DIRTY=false;
 
-function profileFromUser(user){var md=user.user_metadata||{},name=md.full_name||user.email||'Student';var ini=name.split(/\s+/).map(function(p){return p[0]||'';}).join('').slice(0,2).toUpperCase()||'U';return {id:user.id,name:name,email:user.email||'',school:md.school||'',grade:md.grade||'',track:md.track||'',initials:ini,color:'#2563EB',avatar:ini,bio:md.bio||''};}
+function profileFromUser(user){var md=user.user_metadata||{},name=md.full_name||md.display_name||md.name||user.email||'Student';var ini=name.split(/\s+/).map(function(p){return p[0]||'';}).join('').slice(0,2).toUpperCase()||'U';return {id:user.id,name:name,email:user.email||'',school:md.school||'',grade:md.grade||'',track:md.track||'',initials:ini,color:'#2563EB',avatar:md.avatar_url||md.picture||'',avatarUrl:md.avatar_url||md.picture||'',bio:md.bio||''};}
 
 function workspaceCacheKey(userId){return 'nexbyte_workspace_cache_'+String(userId||'guest');}
 function cacheWorkspaceSnapshot(){
@@ -1455,6 +1455,8 @@ async function loadWorkspace(user){
     var _todayISO=new Date().toISOString().slice(0,10);
     S.sessions=S.sessions.map(function(s){if(!s.date)s.date=_todayISO;return s;});
   }
+  if(navigator.onLine!==false)syncOfflineMusicTracks().catch(function(error){console.warn('Pending offline music could not sync:',error);});
+  if(navigator.onLine!==false)syncPendingProfileAvatar().catch(function(error){console.warn('Pending profile picture could not sync:',error);});
   applyTheme();restoreIframes();render();
 }
 
@@ -1565,7 +1567,12 @@ async function downloadCloudFile(path,bucketName,name,mime,key,kind,metadata){
 }
 window.addEventListener('online',function(){
   if(!dbClient||!S.auth.user||!S.auth.user.id)return;
-  setTimeout(async function(){var result=await saveWorkspaceNow();if(result.ok)toast('NEXTBYTE is back online. Your workspace is synced.');},700);
+  setTimeout(async function(){
+    var result=await saveWorkspaceNow();
+    try{await syncOfflineMusicTracks();}catch(error){console.warn('Offline music upload retry failed:',error);}
+    try{await syncPendingProfileAvatar();}catch(error){console.warn('Pending profile picture retry failed:',error);}
+    if(result.ok)toast('NEXTBYTE is back online. Your workspace is synced.');
+  },700);
 });
 
 function getAudio(){return document.getElementById('nbAudio');}
@@ -1662,6 +1669,51 @@ async function migrateLegacyMusicTrack(track){
   try{await dbDelete(track.id);}catch(_){}
   return track;
 }
+async function syncOfflineMusicTracks(){
+  if(!navigator.onLine||!dbClient||!S.auth.user||!S.auth.user.id)return 0;
+  var pending=(S.offlineMusic||[]).filter(function(track){return !track.path;});
+  if(!pending.length)return 0;
+  var user=await requireMusicUser(),synced=0;
+  for(var i=0;i<pending.length;i++){
+    var track=pending[i];
+    var cached=await dbGet(offlineMusicKey(track.id)).catch(function(){return null;});
+    if(!cached||!cached.blob)continue;
+    var uploaded=await uploadMusicBlob(cached.blob,track.name,track.mime,track.id);
+    if(String(uploaded.userId)!==String(user.id))throw new Error('The pending music track belongs to another account.');
+    track.path=uploaded.path;
+    track.userId=uploaded.userId;
+    track.cloud=true;
+    synced++;
+  }
+  if(synced){
+    await persistMusicState();
+    if(typeof render==='function')render();
+    toast(synced+' offline track'+(synced===1?'':'s')+' uploaded to your NEXTBYTE account.');
+  }
+  return synced;
+}
+async function syncPendingProfileAvatar(){
+  if(!navigator.onLine||!dbClient||!S.auth.user||!S.auth.user.id)return false;
+  var pending=await dbGet('pending_profile_avatar_'+S.auth.user.id).catch(function(){return null;});
+  if(!pending||!pending.blob)return false;
+  var ext=(pending.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+  if(ext==='jpeg')ext='jpg';
+  var path=S.auth.user.id+'/avatar.'+ext;
+  var bucket=dbClient.storage.from('user-avatars');
+  var uploaded=await bucket.upload(path,pending.blob,{upsert:true,contentType:pending.mime,cacheControl:'3600'});
+  if(uploaded.error)throw uploaded.error;
+  var publicUrl=bucket.getPublicUrl(path);
+  var url=publicUrl&&publicUrl.data&&publicUrl.data.publicUrl;
+  if(!url)throw new Error('The profile picture URL was not available after upload.');
+  var md=Object.assign({},S.auth.user||{},{avatarUrl:url,avatar:url});
+  var result=await dbClient.auth.updateUser({data:{full_name:md.name,display_name:md.name,school:md.school,grade:md.grade,track:md.track,bio:md.bio,avatar_url:url}});
+  if(result.error)throw result.error;
+  S.auth.user=Object.assign({},S.auth.user,{avatar:url,avatarUrl:url});
+  save();render();
+  await dbDelete('pending_profile_avatar_'+S.auth.user.id).catch(function(){});
+  toast('Pending profile picture uploaded.');
+  return true;
+}
 async function playLocalMusic(id,fromList){
   var track=musicTrackById(id);if(!track){toast('Track not found in your library.');return;}
   try{
@@ -1756,7 +1808,7 @@ async function addOfflineFiles(input){
   var files=Array.prototype.slice.call((input&&input.files)||[]);if(!files.length)return;
   var added=[],uploadedPaths=[];
   try{
-    var user=await requireMusicUser();
+    var user=navigator.onLine===false&&S.auth.user&&S.auth.user.id?S.auth.user:await requireMusicUser();
     for(var i=0;i<files.length;i++){
       var file=files[i],ext=(file.name.split('.').pop()||'').toLowerCase();
       var allowed=/^audio\//i.test(file.type)||['mp3','m4a','aac','wav','ogg','oga','opus','flac','weba','webm','aif','aiff','3gp'].indexOf(ext)>=0;
@@ -1764,11 +1816,18 @@ async function addOfflineFiles(input){
       if(file.size>NB_MUSIC_MAX_BYTES){toast('Skipped '+file.name+': maximum size is 50 MB.');continue;}
       if(S.offlineMusic.some(function(t){return t.name===file.name&&Number(t.size)===file.size;})){toast('Skipped duplicate: '+file.name);continue;}
       var id='m_'+Date.now().toString(36)+'_'+uid();
-      toast('Uploading '+file.name+'…');
-      var uploaded=await uploadMusicBlob(file,file.name,file.type,id);uploadedPaths.push(uploaded.path);
       var base=file.name.replace(/\.[^.]+$/,'').replace(/_+/g,' ').trim(),artist='Unknown artist',title=base,parts=base.split(' - ');
       if(parts.length>1){artist=parts.shift().trim();title=parts.join(' - ').trim();}
-      added.push({id:id,name:file.name,title:title||base,artist:artist,mime:file.type||'application/octet-stream',size:file.size,addedAt:Date.now()+i,path:uploaded.path,userId:user.id,cloud:true});
+      await saveOfflineBlob(offlineMusicKey(id),file,file.name,file.type,'music',{fileId:id,userId:user.id});
+      var track={id:id,name:file.name,title:title||base,artist:artist,mime:file.type||'application/octet-stream',size:file.size,addedAt:Date.now()+i,userId:user.id,cloud:false};
+      if(navigator.onLine!==false){
+        toast('Uploading '+file.name+'…');
+        var uploaded=await uploadMusicBlob(file,file.name,file.type,id);uploadedPaths.push(uploaded.path);
+        track.path=uploaded.path;track.cloud=true;
+      }else{
+        toast(file.name+' saved locally. It will upload when you reconnect.');
+      }
+      added.push(track);
     }
     if(!added.length){if(input)input.value='';return;}
     S.offlineMusic=S.offlineMusic.concat(added);
@@ -2142,7 +2201,7 @@ function topBar(active){
     '<button class="iconbtn" onclick="openSearch()" aria-label="Search workspace" title="Search (Ctrl+K)">'+ic('search',18)+'</button>'+
     '<button class="iconbtn" onclick="openNotifications()" aria-label="Notifications" title="Notifications">'+ic('bell',18)+'</button>'+
     '<button class="iconbtn theme-toggle" onclick="toggleTheme()" aria-label="Switch to '+(dark?'light':'dark')+' mode" aria-pressed="'+dark+'" title="Switch to '+(dark?'light':'dark')+' mode">'+ic(dark?'sun':'moon',18)+'</button>'+
-    '<button class="iconbtn" onclick="go(\'/profile\')" aria-label="Open profile">'+avatar(u.initials||'U',u.color||'#2563EB',28)+'</button>';
+    '<button class="iconbtn" onclick="go(\'/profile\')" aria-label="Open profile">'+profileAvatarImage(u,28)+'</button>';
 }
 function viewFor(R){
   switch(R.view){
@@ -2383,7 +2442,7 @@ function vDashboard(){
   var hour=new Date().getHours();var greet=hour<12?'Good morning':hour<18?'Good afternoon':'Good evening';
   var upcoming=S.tasks.filter(function(t){return t.status!=='done';}).sort(function(a,b){return a.dueDate<b.dueDate?-1:1;}).slice(0,4);
   var h='';
-  h+='<div class="hero"><div class="f jb aic"><div class="f g3 aic">'+avatar(u.initials||'U',u.color||'#2563EB',44)+'<div><p class="txs muted">'+greet+',</p><h1 class="txl bold">'+esc((u.name||'Student').split(' ')[0])+' 👋</h1></div></div><button class="iconbtn" style="background:var(--card);border:1px solid var(--border)" onclick="openQuickLock()">'+ic('zap',17)+'</button></div></div>';
+  h+='<div class="hero"><div class="f jb aic"><div class="f g3 aic">'+profileAvatarImage(u,44)+'<div><p class="txs muted">'+greet+',</p><h1 class="txl bold">'+esc((u.name||'Student').split(' ')[0])+' 👋</h1></div></div><button class="iconbtn" style="background:var(--card);border:1px solid var(--border)" onclick="openQuickLock()">'+ic('zap',17)+'</button></div></div>';
   h+='<div class="pad mt3"><div class="grid3">'+quickAction('calendar','#2563EB','Plan Day','openPlanDay()')+quickAction('users','#A78BFA','Join Room','go(\'/rooms\')')+quickAction('zap','#FF7A7A','Quick Lock-In','openQuickLock()')+'</div></div>';
   h+='<div class="pad mt4"><div class="card padc"><div class="f jb aic mb3"><div><p class="txs muted">Today\'s focus</p><p class="txxl bold">'+todayMin+' <span class="txm muted" style="font-weight:400">/ '+goal+' min</span></p></div><div class="f g1 aic" style="color:#2DD4BF">'+ic('clock',16)+'<span class="txs semi">'+pct+'%</span></div></div><div class="bar"><div style="width:'+pct+'%;background:linear-gradient(90deg,#2563EB,#2DD4BF)"></div></div><div class="f jb aic mt3"><span class="txs muted">'+joined.length+' active room'+(joined.length===1?'':'s')+'</span><button class="seeall" onclick="go(\'/study\')">Start a lock-in '+ic('chevR',14)+'</button></div></div></div>';
   h+='<div class="pad mt4"><div style="border-radius:22px;padding:18px;background:linear-gradient(90deg,#FF7A7A,#FBBF24);color:#fff;box-shadow:0 14px 30px rgba(251,191,36,.28)"><div class="f jb aic"><div><p class="txs" style="color:rgba(255,255,255,.88)">Study streak</p><p class="tx2 bold mt1">'+S.focus.streak+' days 🔥</p><p class="txs mt1" style="color:rgba(255,255,255,.88)">Best: '+S.focus.bestStreak+' days</p></div><span style="color:rgba(255,255,255,.9)">'+ic('flame',48)+'</span></div><div class="heat mt3">'+heatCells(84)+'</div></div></div>';
@@ -2922,9 +2981,15 @@ function openTaskSheet(editId,presetSubject){
   el.querySelector('[data-save]').onclick=function(){var title=el.querySelector('#tTitle').value.trim();var due=el.querySelector('#tDue').value;if(!title){toast('Please enter a task title');return;}if(!due){toast('Please choose a due date');return;}var data={title:title,description:el.querySelector('#tDesc').value,subjectId:el.querySelector('#tSubject').value,type:el.querySelector('#tType').value,dueDate:due,priority:chosen.p,status:chosen.status};if(t){Object.assign(t,data);toast('Task updated');}else{S.tasks.unshift(Object.assign({id:uid()},data));toast('Task added');logActivity('Created "'+title+'"','#2563EB');}save();closeTop();render();};
 }
 
+function profileAvatarImage(user,size){
+  var url=user&&(user.avatarUrl||user.avatar)||'';
+  if(!/^https?:\/\//i.test(url))return avatar(user&&user.initials||'U',user&&user.color||'#2563EB',size);
+  return '<span class="avatar" style="width:'+size+'px;height:'+size+'px;overflow:hidden;background:var(--secondary)"><img src="'+esc(url)+'" alt="'+esc((user&&user.name)||'Profile')+'" style="width:100%;height:100%;object-fit:cover" onerror="this.style.display=\'none\'"></span>';
+}
 function vProfile(){
   var u=S.auth.user||{};
-  var h='<div style="padding:28px 20px 20px;background:linear-gradient(180deg,rgba(167,139,250,.15),transparent)"><div class="fc aic center">'+avatar(u.initials||'U',u.color||'#2563EB',84)+'<h1 class="txxl bold mt3">'+esc(u.name)+'</h1><p class="txm muted">'+esc(u.email)+'</p><div class="f g2 mt2 wrapf jc"><span class="txs med pill" style="padding:4px 10px;background:rgba(91,141,239,.15);color:#2563EB">'+esc(u.track)+'</span><span class="txs med pill" style="padding:4px 10px;background:rgba(167,139,250,.15);color:#A78BFA">'+esc(u.grade)+'</span></div><button class="btn btn-sm mt4" style="background:var(--card);border:1px solid var(--border);height:40px;border-radius:999px" onclick="openEditProfile()">'+ic('edit',15)+' Edit profile</button></div></div>';
+  var picture=profileAvatarImage(u,84);
+  var h='<div style="padding:28px 20px 20px;background:linear-gradient(180deg,rgba(167,139,250,.15),transparent)"><div class="fc aic center">'+picture+'<h1 class="txxl bold mt3">'+esc(u.name)+'</h1><p class="txm muted">'+esc(u.email)+'</p><div class="f g2 mt2 wrapf jc"><span class="txs med pill" style="padding:4px 10px;background:rgba(91,141,239,.15);color:#2563EB">'+esc(u.track)+'</span><span class="txs med pill" style="padding:4px 10px;background:rgba(167,139,250,.15);color:#A78BFA">'+esc(u.grade)+'</span></div><button class="btn btn-sm mt4" style="background:var(--card);border:1px solid var(--border);height:40px;border-radius:999px" onclick="openEditProfile()">'+ic('edit',15)+' Edit profile</button></div></div>';
   h+='<div class="pad"><div class="seg"><button class="'+(UI.profileTab==='overview'?'on':'')+'" onclick="setProfileTab(\'overview\')">'+ic('trending',14)+' Overview & Stats</button><button class="'+(UI.profileTab==='settings'?'on':'')+'" onclick="setProfileTab(\'settings\')">'+ic('help',14)+' Settings</button></div></div>';
   h+=(UI.profileTab==='overview')?profileOverview():profileSettings();
   return h;
@@ -2993,8 +3058,19 @@ function deleteAccount(){confirmSheet({title:'Sign out of this account?',message
 /* FIX 2: openEditProfile now persists to Supabase auth metadata */
 function openEditProfile(){
   var u=S.auth.user;
-  var el=sheet('<div class="f jb aic mb4"><h3 class="txl semi">Edit profile</h3><button class="iconbtn" data-cancel>'+ic('x',18)+'</button></div><div class="fc g4"><div><label class="field-label">Full name</label><input id="pfName" class="input" value="'+esc(u.name)+'"/></div><div><label class="field-label">School</label><input id="pfSchool" class="input" value="'+esc(u.school)+'"/></div><div class="f g3"><div class="grow"><label class="field-label">Grade</label><input id="pfGrade" class="input" value="'+esc(u.grade)+'"/></div><div class="grow"><label class="field-label">Track</label><input id="pfTrack" class="input" value="'+esc(u.track)+'"/></div></div><div><label class="field-label">Bio</label><textarea id="pfBio" class="input" rows="3">'+esc(u.bio)+'</textarea></div><button class="btn btn-primary btn-block" data-save>Save changes</button></div>');
+  var el=sheet('<div class="f jb aic mb4"><h3 class="txl semi">Edit profile</h3><button class="iconbtn" data-cancel>'+ic('x',18)+'</button></div><div class="fc g4"><div class="f aic g3"><span id="pfAvatarPreview">'+profileAvatarImage(u,64)+'</span><div class="grow"><label class="field-label" for="pfAvatar">Profile picture</label><input id="pfAvatar" class="input" type="file" accept="image/jpeg,image/png,image/webp,image/gif"/></div></div><div><label class="field-label">Full name</label><input id="pfName" class="input" value="'+esc(u.name)+'"/></div><div><label class="field-label">School</label><input id="pfSchool" class="input" value="'+esc(u.school)+'"/></div><div class="f g3"><div class="grow"><label class="field-label">Grade</label><input id="pfGrade" class="input" value="'+esc(u.grade)+'"/></div><div class="grow"><label class="field-label">Track</label><input id="pfTrack" class="input" value="'+esc(u.track)+'"/></div></div><div><label class="field-label">Bio</label><textarea id="pfBio" class="input" rows="3">'+esc(u.bio)+'</textarea></div><button class="btn btn-primary btn-block" data-save>Save changes</button></div>');
   el.querySelector('[data-cancel]').onclick=closeTop;
+  var avatarFile=null,avatarPreviewUrl='';
+  el.querySelector('#pfAvatar').onchange=function(){
+    var file=el.querySelector('#pfAvatar').files&&el.querySelector('#pfAvatar').files[0];
+    if(!file)return;
+    if(!/^image\/(jpeg|png|webp|gif)$/i.test(file.type)){toast('Choose a JPG, PNG, WebP, or GIF image.');el.querySelector('#pfAvatar').value='';return;}
+    if(file.size>5*1024*1024){toast('Profile pictures must be 5 MB or smaller.');el.querySelector('#pfAvatar').value='';return;}
+    avatarFile=file;
+    if(avatarPreviewUrl)URL.revokeObjectURL(avatarPreviewUrl);
+    avatarPreviewUrl=URL.createObjectURL(file);
+    el.querySelector('#pfAvatarPreview').innerHTML='<span class="avatar" style="width:64px;height:64px;overflow:hidden;background:var(--secondary)"><img src="'+esc(avatarPreviewUrl)+'" alt="Profile preview" style="width:100%;height:100%;object-fit:cover"></span>';
+  };
   el.querySelector('[data-save]').onclick=async function(){
     var btn=el.querySelector('[data-save]');
     var name=el.querySelector('#pfName').value.trim()||u.name;
@@ -3004,13 +3080,33 @@ function openEditProfile(){
     var bio=el.querySelector('#pfBio').value.trim();
     var initials=name.split(/\s+/).map(function(p){return p[0]||'';}).join('').slice(0,2).toUpperCase();
     btn.disabled=true;btn.textContent='Saving…';
+    var avatarUrl=u.avatarUrl||u.avatar||'';
     if(dbClient){
       try{
-        var r=await dbClient.auth.updateUser({data:{full_name:name,school:school,grade:grade,track:track,bio:bio}});
+        if(navigator.onLine===false){
+          if(avatarFile){
+            await saveOfflineBlob('pending_profile_avatar_'+u.id,avatarFile,avatarFile.name,avatarFile.type,'profile-avatar',{userId:u.id});
+            toast('Profile text saved locally. The picture will upload after you reconnect.');
+          }
+        }else{
+        if(avatarFile){
+          var ext=(avatarFile.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+          if(ext==='jpeg')ext='jpg';
+          var avatarPath=u.id+'/avatar.'+ext;
+          var bucket=dbClient.storage.from('user-avatars');
+          var upload=await bucket.upload(avatarPath,avatarFile,{upsert:true,contentType:avatarFile.type,cacheControl:'3600'});
+          if(upload.error)throw upload.error;
+          var publicUrl=bucket.getPublicUrl(avatarPath);
+          avatarUrl=publicUrl&&publicUrl.data&&publicUrl.data.publicUrl||avatarUrl;
+          if(!avatarUrl)throw new Error('The uploaded profile picture URL was not available.');
+        }
+        var r=await dbClient.auth.updateUser({data:{full_name:name,display_name:name,school:school,grade:grade,track:track,bio:bio,avatar_url:avatarUrl}});
         if(r.error){btn.disabled=false;btn.textContent='Save changes';toast('Could not save profile: '+r.error.message);return;}
+        }
       }catch(e){btn.disabled=false;btn.textContent='Save changes';toast('Profile save failed: '+(e&&e.message?e.message:'network error'));return;}
     }
-    S.auth.user=Object.assign({},S.auth.user,{name:name,school:school,grade:grade,track:track,bio:bio,initials:initials});
+    S.auth.user=Object.assign({},S.auth.user,{name:name,school:school,grade:grade,track:track,bio:bio,initials:initials,avatar:avatarUrl,avatarUrl:avatarUrl});
+    if(avatarPreviewUrl){URL.revokeObjectURL(avatarPreviewUrl);avatarPreviewUrl='';}
     save();closeTop();toast('Profile updated');render();
   };
 }
@@ -8441,7 +8537,7 @@ async function deleteRoomAny(id){
   /* Load both discoverable public rooms and this account's joined rooms. RLS
      intentionally prevents another user's private room from entering this result. */
   window.nbLoadSharedRooms = async function (silent) {
-    if (!dbClient) return;
+    if (!dbClient || !S.auth.isAuthenticated || !S.auth.user || !S.auth.user.id) return;
     try {
       var user = await nbRequireSupabaseUser();
       var serial = ++NB_ROOM_DIRECTORY_LOAD_SERIAL;
