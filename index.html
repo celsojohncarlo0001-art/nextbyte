@@ -11321,7 +11321,7 @@ async function deleteRoomAny(id){
 
 
 <script>
-/* NEXTBYTE V41 best-effort rebuild patch. See README_V41_REBUILD_NOTES.md. */
+/* NEXTBYTE V41 corrected profile, Room Files, and append-only whiteboard layer. */
 /* NEXTBYTE V41 rebuild patch.
  * Replaces mutable image_data writes with append-only board events, adds room-file
  * category folders, and resolves room-member names from public.user_profiles.id.
@@ -11391,7 +11391,7 @@ async function deleteRoomAny(id){
         var profile = profiles[String(member.userId)] || {};
         var displayName = String(profile.display_name || profile.username || '').trim();
         if (!displayName && String(member.userId) === String(me)) displayName = 'You';
-        if (!displayName) displayName = 'Member ' + String(member.userId || '').slice(0, 8);
+        if (!displayName) displayName = 'Member';
         member.name = displayName;
         member.username = profile.username || '';
         member.avatarUrl = profile.avatar_url || '';

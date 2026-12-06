@@ -139,11 +139,7 @@ begin
     nullif(btrim(new.raw_user_meta_data ->> 'full_name'), ''),
     nullif(btrim(new.raw_user_meta_data ->> 'name'), '')
   );
-  v_display_name := coalesce(
-    v_metadata_display_name,
-    nullif(btrim(split_part(coalesce(new.email, ''), '@', 1)), ''),
-    'Member'
-  );
+  v_display_name := coalesce(v_metadata_display_name, 'Member');
   v_avatar_url := coalesce(
     nullif(btrim(new.raw_user_meta_data ->> 'avatar_url'), ''),
     nullif(btrim(new.raw_user_meta_data ->> 'picture'), '')
@@ -164,7 +160,7 @@ revoke all on function public.nb_sync_user_profile_from_auth() from public, anon
 
 drop trigger if exists nb_sync_user_profile_from_auth on auth.users;
 create trigger nb_sync_user_profile_from_auth
-  after insert or update of raw_user_meta_data, email on auth.users
+  after insert or update of raw_user_meta_data on auth.users
   for each row execute function public.nb_sync_user_profile_from_auth();
 
 -- Backfill existing Auth users without replacing an existing name, username,
@@ -176,7 +172,6 @@ select
     nullif(btrim(u.raw_user_meta_data ->> 'display_name'), ''),
     nullif(btrim(u.raw_user_meta_data ->> 'full_name'), ''),
     nullif(btrim(u.raw_user_meta_data ->> 'name'), ''),
-    nullif(btrim(split_part(coalesce(u.email, ''), '@', 1)), ''),
     'Member'
   ),
   coalesce(
