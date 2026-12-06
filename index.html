@@ -4510,7 +4510,6 @@ async function deleteRoomAny(id){
     finally { NB_ROOM_TASK_CREATE_BUSY = false; if (button) { button.disabled = false; button.textContent = 'Publish task to room'; } }
   };
 
-  /* 6) Shared room tasks: each member stores their own response/status row. */
   window.nbSubmitRoomTaskResponse = async function (roomId, taskId) {
     var room = (S.rooms || []).filter(function (item) { return String(item.id) === String(roomId); })[0];
     var task = room && (room.messages || []).filter(function (item) { return item.kind === 'shared-task' && String(item.id) === String(taskId); })[0];
@@ -5201,7 +5200,7 @@ async function deleteRoomAny(id){
   'use strict';
 
   var NB42_MAX_FILE = 20 * 1024 * 1024;
-  var NB42_EXT = ['pdf','doc','docx','ppt','pptx','xls','xlsx','txt','md','csv','png','jpg','jpeg','webp'];
+  var NB42_EXT = ['pdf','doc','docx','ppt','pptx','xls','xlsx','txt','md','csv','png','jpg','jpeg','webp','gif','mp4','webm','mov','m4v','mp3','wav','m4a','ogg','aac','flac','zip','rar','7z','json','xml','rtf','epub','odt','ods','odp'];
   var NB42_UPLOADS = Object.create(null);
   var NB42_ROOM_LOAD = null;
   var NB42_ROOM_LOAD_USER = null;
@@ -5233,7 +5232,7 @@ async function deleteRoomAny(id){
     if (!file.size) return { ok: false, message: 'The selected file is empty.' };
     if (file.size > (maxBytes || NB42_MAX_FILE)) return { ok: false, message: 'The file is too large. Maximum size is ' + nb42Size(maxBytes || NB42_MAX_FILE) + '.' };
     if (NB42_EXT.indexOf(nb42Ext(file.name)) < 0) {
-      return { ok: false, message: 'Unsupported file type. Accepted: PDF, Word, PowerPoint, Excel, TXT, Markdown, CSV, PNG, JPG, and WEBP.' };
+      return { ok: false, message: 'Unsupported file type. Accepted: documents, images, video, audio, common archives, and text/data files.' };
     }
     return { ok: true };
   }
@@ -5247,10 +5246,26 @@ async function deleteRoomAny(id){
       pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',
       xls:'application/vnd.ms-excel',
       xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      txt:'text/plain', md:'text/markdown', csv:'text/csv',
-      png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp'
+      txt:'text/plain', md:'text/markdown', csv:'text/csv', json:'application/json', xml:'application/xml', rtf:'application/rtf',
+      png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp', gif:'image/gif',
+      mp4:'video/mp4', webm:'video/webm', mov:'video/quicktime', m4v:'video/x-m4v',
+      mp3:'audio/mpeg', wav:'audio/wav', m4a:'audio/mp4', ogg:'audio/ogg', aac:'audio/aac', flac:'audio/flac',
+      zip:'application/zip', rar:'application/vnd.rar', '7z':'application/x-7z-compressed', epub:'application/epub+zip',
+      odt:'application/vnd.oasis.opendocument.text', ods:'application/vnd.oasis.opendocument.spreadsheet', odp:'application/vnd.oasis.opendocument.presentation'
     };
     return map[ext] || 'application/octet-stream';
+  }
+  function nb42RoomFileCategory(name, mime) {
+    var ext = nb42Ext(name);
+    var type = String(mime || '').toLowerCase();
+    if (type.indexOf('image/') === 0 || ['png','jpg','jpeg','webp','gif'].indexOf(ext) >= 0) return 'Images';
+    if (type.indexOf('video/') === 0 || ['mp4','webm','mov','m4v'].indexOf(ext) >= 0) return 'Videos';
+    if (type.indexOf('audio/') === 0 || ['mp3','wav','m4a','ogg','aac','flac'].indexOf(ext) >= 0) return 'Audio Files';
+    if (ext === 'pdf' || type === 'application/pdf') return 'PDF Documents';
+    if (['doc','docx','odt','rtf'].indexOf(ext) >= 0 || type.indexOf('wordprocessing') >= 0 || type === 'application/msword') return 'Word Documents';
+    if (['xls','xlsx','csv','ods'].indexOf(ext) >= 0 || type.indexOf('spreadsheet') >= 0 || type === 'text/csv') return 'Spreadsheets';
+    if (['txt','md','json','xml'].indexOf(ext) >= 0 || type.indexOf('text/') === 0 || type === 'application/json' || type === 'application/xml') return 'Text Files';
+    return 'Other Files';
   }
   function nb42Status(input, id) {
     if (!input || !input.parentNode) return null;
@@ -5596,6 +5611,7 @@ async function deleteRoomAny(id){
 
       var body = nbSharedPayload('shared-file', {
         id: uid(), filePath: path, fileName: file.name, fileType: nb42Mime(file),
+        category: nb42RoomFileCategory(file.name, nb42Mime(file)),
         fileSize: file.size, from: nbProfileName(), createdAt: new Date().toISOString()
       });
       var inserted = await dbClient.from('study_room_messages')
@@ -10546,9 +10562,14 @@ async function deleteRoomAny(id){
     }).join('');
     var due = task.due ? '<span class="nb-room-meta-chip">Due ' + html(task.due) + '</span>' : '';
     var category = task.category ? '<span class="nb-room-meta-chip">' + html(task.category) + '</span>' : '';
+    var priority = ['high','medium','low'].indexOf(String(task.priority || 'medium').toLowerCase()) >= 0 ? String(task.priority || 'medium').toLowerCase() : 'medium';
+    var priorityLabel = priority.charAt(0).toUpperCase() + priority.slice(1) + ' priority';
+    var priorityChip = '<span class="nb-room-task-priority priority-' + priority + '">' + html(priorityLabel) + '</span>';
     var created = formatDate(task.createdAt || task.time);
-    var creatorActions = task.me ? '<button type="button" class="btn btn-danger btn-sm" onclick="nbDeleteSharedRecord(' + inlineArg(room.id) + ',' + inlineArg(task.dbId) + ')">Delete task</button>' : '';
-    return '<article class="card padc nb-room-record-card nb-room-task-card"><div class="nb-room-card-heading"><div class="grow minw"><h3 class="txm semi nb-room-record-title">' + html(task.title || 'Room task') + '</h3><p class="txs muted mt1">Created by ' + html(task.from || 'Room member') + ' · ' + html(created) + '</p><div class="nb-room-meta-row">' + category + due + '</div></div>' + creatorActions + '</div>' +
+    var mineStatus = mine ? (mine.status || 'todo') : 'todo';
+    var mineStatusChip = '<span class="nb-room-status-pill status-' + html(mineStatus) + '">Your status: ' + html(responseStatusLabel(mineStatus)) + '</span>';
+    var creatorActions = task.me ? '<div class="nb-room-task-owner-actions"><button type="button" class="btn btn-secondary btn-sm" onclick="nbEditRoomTask(' + inlineArg(room.id) + ',' + inlineArg(task.dbId) + ')">Edit task</button><button type="button" class="btn btn-danger btn-sm" onclick="nbDeleteSharedRecord(' + inlineArg(room.id) + ',' + inlineArg(task.dbId) + ')">Delete task</button></div>' : '';
+    return '<article class="card padc nb-room-record-card nb-room-task-card"><div class="nb-room-card-heading"><div class="grow minw"><h3 class="txm semi nb-room-record-title">' + html(task.title || 'Room task') + '</h3><p class="txs muted mt1">Created by ' + html(task.from || 'Room member') + ' · ' + html(created) + '</p><div class="nb-room-meta-row">' + priorityChip + category + due + mineStatusChip + '</div></div>' + creatorActions + '</div>' +
       (task.details ? '<div class="nb-room-task-instructions"><p class="field-label">Instructions and expected result</p><p class="txm nb-room-preserve-text mt1">' + html(task.details) + '</p></div>' : '') +
       '<section class="nb-room-response-panel"><div><h4 class="txm semi">Your individual response</h4><p class="txs muted mt1">Your response and progress are saved separately from other members.</p></div>' +
       '<label class="field-label" for="nbTaskResponse_' + attr(task.id) + '">Describe your work or progress</label><textarea id="nbTaskResponse_' + attr(task.id) + '" class="input" rows="4" maxlength="8000" placeholder="Write your response or describe your progress…">' + html(mine ? mine.response || '' : '') + '</textarea>' +
@@ -10558,15 +10579,23 @@ async function deleteRoomAny(id){
   }
   function renderTasks(room) {
     var tasks = (room.messages || []).filter(function (item) { return item.kind === 'shared-task'; });
-    tasks.sort(function (a, b) { return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime(); });
+    var priorityOrder = { high: 0, medium: 1, low: 2 };
+    tasks.sort(function (a, b) {
+      var ap = String(a.priority || 'medium').toLowerCase();
+      var bp = String(b.priority || 'medium').toLowerCase();
+      var rank = (priorityOrder[ap] == null ? 1 : priorityOrder[ap]) - (priorityOrder[bp] == null ? 1 : priorityOrder[bp]);
+      return rank || (new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+    });
     var cards = tasks.length ? tasks.map(function (task) { return renderTask(room, task); }).join('') : '<div class="empty nb-room-empty"><div class="em">✓</div><h3 class="txm semi">No room tasks yet</h3><p class="txs muted mt1">Create a task for the room. Every member can publish tasks and track their own progress.</p></div>';
     return '<div class="nb-room-scroll-page"><section class="nb-room-record-list" aria-label="Room tasks">' + cards + '</section>' +
-      '<section class="card padc nb-room-compose"><div><h2 class="txl semi">Create a room task</h2><p class="txs muted mt1">All authorized room members can publish tasks. Every member’s response and status are stored independently.</p></div>' +
+      '<details class="card padc nb-room-create-task-details"><summary class="nb-room-create-task-summary"><span><strong>Create a room task</strong><small>Open the compact form to add a task</small></span><span class="nb-room-create-task-plus" aria-hidden="true">+</span></summary>' +
+      '<section class="nb-room-compose nb-room-task-create-form"><div><p class="txs muted">All authorized room members can publish tasks. Each member’s response and status are saved independently.</p></div>' +
       '<div class="nb-room-form-field"><label class="field-label" for="sharedTaskTitle">Task title</label><input id="sharedTaskTitle" class="input" maxlength="160" placeholder="e.g. Review Chapter 3" autocomplete="off"/></div>' +
       '<div class="nb-room-form-field"><label class="field-label" for="sharedTaskCategory">Task category</label><select id="sharedTaskCategory" class="input"><option value="General">General</option><option value="Reading">Reading</option><option value="Research">Research</option><option value="Practice">Practice</option><option value="Group discussion">Group discussion</option><option value="Project / Presentation">Project / Presentation</option><option value="Review">Review</option></select></div>' +
+      '<div class="nb-room-form-field"><label class="field-label" for="sharedTaskPriority">Priority</label><select id="sharedTaskPriority" class="input"><option value="high">High Priority</option><option value="medium" selected>Medium Priority</option><option value="low">Low Priority</option></select></div>' +
       '<div class="nb-room-form-field"><label class="field-label" for="sharedTaskDue">Due date (optional)</label><input id="sharedTaskDue" class="input" type="date"/></div>' +
       '<div class="nb-room-form-field"><label class="field-label" for="sharedTaskDetails">Detailed instructions and expected result</label><textarea id="sharedTaskDetails" class="input" rows="5" maxlength="20000" placeholder="Describe what needs to be completed and the expected result…"></textarea></div>' +
-      '<button type="button" class="btn btn-primary btn-block" id="nbPublishRoomTaskButton" onclick="nbCreateRoomTask(\'' + attr(room.id) + '\')">Publish task to room</button><p id="nbRoomTaskSubmitStatus" class="nb-room-status" role="status" aria-live="polite"></p></section></div>';
+      '<button type="button" class="btn btn-primary btn-block" id="nbPublishRoomTaskButton" onclick="nbCreateRoomTask(\'' + attr(room.id) + '\')">Publish task to room</button><p id="nbRoomTaskSubmitStatus" class="nb-room-status" role="status" aria-live="polite"></p></section></details></div>';
   }
 
   window.nbCreateRoomTask = async function (roomId) {
@@ -10576,14 +10605,17 @@ async function deleteRoomAny(id){
     if (!room || !room.isJoined) { toast('Open a room that you have joined before publishing tasks.'); return; }
     var titleInput = document.getElementById('sharedTaskTitle');
     var categoryInput = document.getElementById('sharedTaskCategory');
+    var priorityInput = document.getElementById('sharedTaskPriority');
     var dueInput = document.getElementById('sharedTaskDue');
     var detailsInput = document.getElementById('sharedTaskDetails');
     var button = document.getElementById('nbPublishRoomTaskButton');
     var title = String(titleInput && titleInput.value || '').trim();
     var category = String(categoryInput && categoryInput.value || 'General').trim();
+    var priority = String(priorityInput && priorityInput.value || 'medium').toLowerCase();
     var due = String(dueInput && dueInput.value || '').trim();
     var details = String(detailsInput && detailsInput.value || '').trim();
     if (!title) { toast('Enter a task title first.'); if (titleInput) titleInput.focus(); return; }
+    if (['high','medium','low'].indexOf(priority) < 0) { toast('Choose a valid task priority.'); return; }
     if (title.length > 160 || details.length > 20000) { toast('The task title or instructions are too long.'); return; }
     if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) { toast('Choose a valid due date.'); return; }
 
@@ -10594,7 +10626,7 @@ async function deleteRoomAny(id){
       var user = await requireUserAndMembership(key);
       var now = new Date().toISOString();
       var payload = sharedPayload('shared-task', {
-        id: makeId(), title: title, category: category || 'General', due: due,
+        id: makeId(), title: title, category: category || 'General', priority: priority, due: due,
         details: details, done: false, from: profileName(), createdAt: now
       });
       var inserted = await dbClient.from('study_room_messages')
@@ -10606,6 +10638,9 @@ async function deleteRoomAny(id){
       if (detailsInput) detailsInput.value = '';
       if (dueInput) dueInput.value = '';
       if (categoryInput) categoryInput.value = 'General';
+      if (priorityInput) priorityInput.value = 'medium';
+      var taskDetails = document.querySelector('.nb-room-create-task-details');
+      if (taskDetails) taskDetails.open = false;
       statusMessage('nbRoomTaskSubmitStatus', 'Your task has been published to the room.', false);
       await refreshMessages(room);
       toast('Task published to the room.');
@@ -10617,6 +10652,72 @@ async function deleteRoomAny(id){
     } finally {
       taskBusy[key] = false;
       if (button && button.isConnected) { button.disabled = false; button.textContent = 'Publish task to room'; }
+    }
+  };
+
+  /* Creator-only editor: update the task message without changing member responses. */
+  window.nbEditRoomTask = async function (roomId, dbId) {
+    var key = String(roomId || '');
+    var room = currentRoom(key);
+    if (!room || !room.isJoined || !dbId) { toast('Open the joined room and select your task again.'); return; }
+    try {
+      var user = await requireUserAndMembership(key);
+      var selected = await dbClient.from('study_room_messages')
+        .select('id,room_id,user_id,body,created_at').eq('id', String(dbId)).eq('room_id', key).maybeSingle();
+      if (selected.error) throw selected.error;
+      if (!selected.data || String(selected.data.user_id) !== String(user.id)) throw new Error('Only the task creator can edit this task.');
+      var original = parsePayload(selected.data.body || '');
+      if (original.kind !== 'shared-task') throw new Error('The selected item is not a room task. Refresh the room and try again.');
+      var priority = ['high','medium','low'].indexOf(String(original.priority || 'medium').toLowerCase()) >= 0 ? String(original.priority || 'medium').toLowerCase() : 'medium';
+      var content = '<div class="f jb aic mb3"><div><h3 class="txl semi">Edit room task</h3><p class="txs muted mt1">Only the task creator can change these details.</p></div><button type="button" class="iconbtn" data-cancel aria-label="Close">' + ic('x',18) + '</button></div>' +
+        '<form id="nbEditRoomTaskForm" class="fc g3">' +
+        '<div class="nb-room-form-field"><label class="field-label" for="nbEditRoomTaskTitle">Task title</label><input id="nbEditRoomTaskTitle" class="input" maxlength="160" required value="' + html(original.title || '') + '" /></div>' +
+        '<div class="nb-room-form-field"><label class="field-label" for="nbEditRoomTaskCategory">Category</label><select id="nbEditRoomTaskCategory" class="input">' + ['General','Reading','Research','Practice','Group discussion','Project / Presentation','Review'].map(function (value) { return '<option value="' + attr(value) + '"' + (String(original.category || 'General') === value ? ' selected' : '') + '>' + html(value) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="nb-room-form-field"><label class="field-label" for="nbEditRoomTaskPriority">Priority</label><select id="nbEditRoomTaskPriority" class="input"><option value="high"' + (priority === 'high' ? ' selected' : '') + '>High Priority</option><option value="medium"' + (priority === 'medium' ? ' selected' : '') + '>Medium Priority</option><option value="low"' + (priority === 'low' ? ' selected' : '') + '>Low Priority</option></select></div>' +
+        '<div class="nb-room-form-field"><label class="field-label" for="nbEditRoomTaskDue">Due date (optional)</label><input id="nbEditRoomTaskDue" class="input" type="date" value="' + attr(original.due || '') + '" /></div>' +
+        '<div class="nb-room-form-field"><label class="field-label" for="nbEditRoomTaskDetails">Instructions</label><textarea id="nbEditRoomTaskDetails" class="input" rows="5" maxlength="20000">' + html(original.details || '') + '</textarea></div>' +
+        '<p id="nbEditRoomTaskError" class="nb-room-status" role="alert"></p><div class="f g2"><button type="button" class="btn btn-secondary grow" data-cancel>Cancel</button><button type="submit" class="btn btn-primary grow" id="nbEditRoomTaskSave">Save changes</button></div></form>';
+      var panel = sheet(content);
+      panel.querySelectorAll('[data-cancel]').forEach(function (node) { node.onclick = closeTop; });
+      panel.querySelector('#nbEditRoomTaskForm').onsubmit = async function (event) {
+        event.preventDefault();
+        var title = String(panel.querySelector('#nbEditRoomTaskTitle').value || '').trim();
+        var category = String(panel.querySelector('#nbEditRoomTaskCategory').value || 'General');
+        var selectedPriority = String(panel.querySelector('#nbEditRoomTaskPriority').value || 'medium').toLowerCase();
+        var due = String(panel.querySelector('#nbEditRoomTaskDue').value || '').trim();
+        var details = String(panel.querySelector('#nbEditRoomTaskDetails').value || '').trim();
+        var errorNode = panel.querySelector('#nbEditRoomTaskError');
+        var saveButton = panel.querySelector('#nbEditRoomTaskSave');
+        if (!title) { errorNode.textContent = 'Enter a task title.'; return; }
+        if (title.length > 160 || details.length > 20000) { errorNode.textContent = 'The title or instructions are too long.'; return; }
+        if (['high','medium','low'].indexOf(selectedPriority) < 0) { errorNode.textContent = 'Choose a valid priority.'; return; }
+        if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) { errorNode.textContent = 'Choose a valid due date.'; return; }
+        saveButton.disabled = true; saveButton.textContent = 'Saving…'; errorNode.textContent = '';
+        try {
+          var updatedPayload = sharedPayload('shared-task', Object.assign({}, original, {
+            title: title, category: category, priority: selectedPriority, due: due,
+            details: details, editedAt: new Date().toISOString()
+          }));
+          var updated = await dbClient.from('study_room_messages').update({ body: updatedPayload })
+            .eq('id', String(dbId)).eq('room_id', key).eq('user_id', String(user.id))
+            .eq('body', String(selected.data.body || ''))
+            .select('id,room_id,user_id,body,created_at').maybeSingle();
+          if (updated.error) throw updated.error;
+          if (!updated.data) throw new Error('The task changed before this edit was saved. Refresh the room and try again.');
+          upsertLocalMessage(room, updated.data.id, user.id, updatedPayload, updated.data.created_at);
+          await refreshMessages(room);
+          closeTop();
+          render();
+          toast('Room task updated.');
+        } catch (saveError) {
+          console.error('Room task update failed:', saveError);
+          errorNode.textContent = 'Could not save changes: ' + (saveError && saveError.message ? saveError.message : 'Unexpected error.');
+          saveButton.disabled = false; saveButton.textContent = 'Save changes';
+        }
+      };
+    } catch (error) {
+      console.error('Room task could not be loaded for editing:', error);
+      toast('Could not open task editing: ' + (error && error.message ? error.message : 'Unexpected error.'));
     }
   };
 
@@ -10670,6 +10771,143 @@ async function deleteRoomAny(id){
     }
   };
 
+  var NB_ROOM_FILE_CATEGORIES = [
+    { name: 'All Files', icon: '📁', description: 'Every file and shared link in this room' },
+    { name: 'PDF Documents', icon: '📕', description: 'PDF study materials' },
+    { name: 'Images', icon: '🖼️', description: 'Photos, diagrams, and screenshots' },
+    { name: 'Videos', icon: '🎬', description: 'Video lessons and recordings' },
+    { name: 'Links', icon: '🔗', description: 'Shared websites and external file links' },
+    { name: 'Word Documents', icon: '📘', description: 'DOC and DOCX documents' },
+    { name: 'Spreadsheets', icon: '📊', description: 'Excel and CSV files' },
+    { name: 'Audio Files', icon: '🎧', description: 'Audio recordings and sound files' },
+    { name: 'Text Files', icon: '📝', description: 'TXT, Markdown, and data text files' },
+    { name: 'Other Files', icon: '🗂️', description: 'Other supported file types' }
+  ];
+  window.__NB_ROOM_FILE_SELECTION = window.__NB_ROOM_FILE_SELECTION || Object.create(null);
+
+  function safeRoomLink(value) {
+    try {
+      var parsed = new URL(String(value || '').trim());
+      if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password) return null;
+      return parsed;
+    } catch (_) { return null; }
+  }
+  function roomFileCategory(item) {
+    if (item && !item.filePath && (item.kind === 'link' || item.kind === 'file') && item.url) return 'Links';
+    var name = String(item && item.fileName || '').toLowerCase();
+    var ext = name.indexOf('.') >= 0 ? name.split('.').pop() : '';
+    var mime = String(item && item.fileType || '').toLowerCase();
+    if (mime.indexOf('image/') === 0 || ['png','jpg','jpeg','webp','gif'].indexOf(ext) >= 0) return 'Images';
+    if (mime.indexOf('video/') === 0 || ['mp4','webm','mov','m4v'].indexOf(ext) >= 0) return 'Videos';
+    if (mime.indexOf('audio/') === 0 || ['mp3','wav','m4a','ogg','aac','flac'].indexOf(ext) >= 0) return 'Audio Files';
+    if (ext === 'pdf' || mime === 'application/pdf') return 'PDF Documents';
+    if (['doc','docx','odt','rtf'].indexOf(ext) >= 0 || mime.indexOf('wordprocessing') >= 0 || mime === 'application/msword') return 'Word Documents';
+    if (['xls','xlsx','csv','ods'].indexOf(ext) >= 0 || mime.indexOf('spreadsheet') >= 0 || mime === 'text/csv') return 'Spreadsheets';
+    if (['txt','md','json','xml'].indexOf(ext) >= 0 || mime.indexOf('text/') === 0 || mime === 'application/json' || mime === 'application/xml') return 'Text Files';
+    return 'Other Files';
+  }
+  function roomFileItems(room) {
+    var entries = [], seen = Object.create(null);
+    (room.messages || []).forEach(function (item) {
+      if (!item) return;
+      var isStored = !!(item.filePath && ['shared-file','shared-note'].indexOf(item.kind) >= 0);
+      var isLink = !item.filePath && ['link','file'].indexOf(item.kind) >= 0 && !!safeRoomLink(item.url);
+      if (!isStored && !isLink) return;
+      var key = isStored ? 'storage:' + String(item.filePath) : 'url:' + String(safeRoomLink(item.url).href);
+      if (seen[key] != null) {
+        if (item.kind === 'shared-file' && entries[seen[key]].kind === 'shared-note') entries[seen[key]] = item;
+        return;
+      }
+      seen[key] = entries.length;
+      entries.push(Object.assign({}, item, { category: isLink ? 'Links' : roomFileCategory(item) }));
+    });
+    entries.sort(function (a, b) {
+      var at = new Date(a.createdAt || a.time || 0).getTime() || 0;
+      var bt = new Date(b.createdAt || b.time || 0).getTime() || 0;
+      return bt - at;
+    });
+    return entries;
+  }
+  function roomFileIcon(item) {
+    var category = roomFileCategory(item);
+    var icons = { 'PDF Documents':'📕','Images':'🖼️','Videos':'🎬','Links':'🔗','Word Documents':'📘','Spreadsheets':'📊','Audio Files':'🎧','Text Files':'📝','Other Files':'📄' };
+    return icons[category] || '📄';
+  }
+  function renderRoomFileCard(room, item) {
+    var name = item.fileName || item.title || item.text || (item.url ? (safeRoomLink(item.url).hostname) : 'Shared file');
+    var category = roomFileCategory(item);
+    var details = item.filePath
+      ? html((String(item.fileType || '').split('/').pop() || fileExtension(name) || 'file').toUpperCase()) + ' · ' + html(formatBytes(item.fileSize || 0))
+      : 'External link';
+    var when = formatDate(item.createdAt || item.time);
+    var actions = '';
+    if (item.filePath) {
+      actions = '<div class="nb-room-files-actions"><button type="button" class="btn btn-secondary btn-sm" onclick="nbOpenRoomFile(' + inlineArg(room.id) + ',' + inlineArg(item.filePath) + ',false,' + inlineArg(name) + ',' + inlineArg(item.fileType || '') + ')">Preview</button><button type="button" class="btn btn-primary btn-sm" onclick="nbOpenRoomFile(' + inlineArg(room.id) + ',' + inlineArg(item.filePath) + ',true,' + inlineArg(name) + ',' + inlineArg(item.fileType || '') + ')">Download</button>' + (item.kind === 'shared-file' && item.me ? '<button type="button" class="btn btn-danger btn-sm" onclick="nbDeleteSharedRecord(' + inlineArg(room.id) + ',' + inlineArg(item.dbId) + ')">Delete</button>' : '') + '</div>';
+    } else {
+      var parsed = safeRoomLink(item.url);
+      if (parsed) actions = '<div class="nb-room-files-actions"><a class="btn btn-primary btn-sm" href="' + attr(parsed.href) + '" target="_blank" rel="noopener noreferrer">Open link ↗</a></div>';
+    }
+    return '<article class="card padc nb-room-file-card"><div class="nb-room-file-card-main"><span class="nb-room-file-card-icon" aria-hidden="true">' + roomFileIcon(item) + '</span><div class="grow minw"><h3 class="txm semi nb-room-file-card-title">' + html(name) + '</h3><p class="txs muted mt1">' + details + '</p><p class="txs muted mt1">' + html(item.from || 'Room member') + ' · ' + html(when) + '</p></div></div>' + actions + '</article>';
+  }
+  function renderRoomFiles(room) {
+    var entries = roomFileItems(room);
+    var selected = window.__NB_ROOM_FILE_SELECTION[String(room.id)] || 'All Files';
+    if (!NB_ROOM_FILE_CATEGORIES.some(function (item) { return item.name === selected; })) selected = 'All Files';
+    window.__NB_ROOM_FILE_SELECTION[String(room.id)] = selected;
+    var filtered = selected === 'All Files' ? entries : entries.filter(function (item) { return roomFileCategory(item) === selected; });
+    var categoryCards = NB_ROOM_FILE_CATEGORIES.map(function (category) {
+      var count = category.name === 'All Files' ? entries.length : entries.filter(function (item) { return roomFileCategory(item) === category.name; }).length;
+      return '<button type="button" class="nb-room-folder-card' + (selected === category.name ? ' is-active' : '') + '" aria-pressed="' + (selected === category.name ? 'true' : 'false') + '" onclick="nbSetRoomFileCategory(' + inlineArg(room.id) + ',' + inlineArg(category.name) + ')"><span class="nb-room-folder-icon" aria-hidden="true">' + category.icon + '</span><span class="nb-room-folder-copy"><strong>' + html(category.name) + '</strong><small>' + html(category.description) + '</small></span><span class="nb-room-folder-count">' + count + '</span></button>';
+    }).join('');
+    var cards = filtered.length ? filtered.map(function (item) { return renderRoomFileCard(room, item); }).join('') : '<div class="empty nb-room-files-empty"><div class="em">' + (selected === 'All Files' ? '📁' : '🗂️') + '</div><h3 class="txm semi">' + (selected === 'All Files' ? 'No files yet' : 'This folder is empty') + '</h3><p class="txs muted mt1">' + (selected === 'All Files' ? 'Upload a file or add a link to start organizing this room.' : 'Files added to this room in this category will appear here automatically.') + '</p></div>';
+    return '<div class="nb-room-scroll-page nb-room-files-page"><header class="nb-room-files-header"><div><h2 class="txl semi">Room files</h2><p class="txs muted mt1">Files are organized automatically and stored once in the room’s private storage.</p></div><div class="nb-room-files-header-actions"><button type="button" class="btn btn-secondary" onclick="nbAddRoomFileLink(' + inlineArg(room.id) + ')">＋ Add link</button></div></header>' +
+      '<section class="nb-room-folder-grid" aria-label="File categories">' + categoryCards + '</section>' +
+      '<section class="nb-room-files-section"><div class="nb-room-files-list-heading"><div><h3 class="txm semi">' + html(selected) + '</h3><p class="txs muted mt1">' + filtered.length + (filtered.length === 1 ? ' item' : ' items') + '</p></div><label class="btn btn-primary nb-room-upload-label" for="roomFileInput">＋ Upload file</label></div>' +
+      '<div class="nb-room-upload-panel"><p class="txs muted">Maximum 20 MB per file. Supported: PDF, Word, Excel, PowerPoint, images, video, audio, text, and common archives/data files.</p><input id="roomFileInput" type="file" class="input" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov,.m4v,.mp3,.wav,.m4a,.ogg,.aac,.flac,.zip,.rar,.7z,.json,.xml,.rtf,.epub,.odt,.ods,.odp" /><button type="button" class="btn btn-primary btn-block" onclick="nbUploadRoomFile(' + inlineArg(room.id) + ')">Upload and share</button></div>' +
+      '<div class="nb-room-files-list" aria-live="polite">' + cards + '</div></section></div>';
+  }
+  window.nbSetRoomFileCategory = function (roomId, category) {
+    var allowed = NB_ROOM_FILE_CATEGORIES.some(function (item) { return item.name === String(category); });
+    if (!allowed) return;
+    window.__NB_ROOM_FILE_SELECTION[String(roomId)] = String(category);
+    if (typeof window.render === 'function') window.render();
+  };
+  window.nbAddRoomFileLink = function (roomId) {
+    var room = currentRoom(roomId);
+    if (!room || !room.isShared || !room.isJoined) { toast('Open a joined room before adding a link.'); return; }
+    var markup = '<div class="f jb aic mb3"><div><h3 class="txl semi">Add a room link</h3><p class="txs muted mt1">Share a website or learning resource with room members.</p></div><button type="button" class="iconbtn" data-close aria-label="Close">' + ic('x',18) + '</button></div>' +
+      '<form id="nbRoomFileLinkForm" class="fc g3"><label class="field-label" for="nbRoomFileLinkUrl">Website URL</label><input id="nbRoomFileLinkUrl" class="input" type="url" inputmode="url" placeholder="https://example.com/resource" required /><label class="field-label" for="nbRoomFileLinkTitle">Link title (optional)</label><input id="nbRoomFileLinkTitle" class="input" maxlength="120" placeholder="e.g. Biology review guide"/><p class="txs muted">Only HTTP and HTTPS links are accepted. Room access rules still apply.</p><p id="nbRoomFileLinkError" class="nb-room-status" role="alert"></p><div class="f g2"><button type="button" class="btn btn-secondary grow" data-close>Cancel</button><button type="submit" class="btn btn-primary grow" id="nbRoomFileLinkSubmit">Add link</button></div></form>';
+    var panel = sheet(markup);
+    panel.querySelectorAll('[data-close]').forEach(function (button) { button.onclick = closeTop; });
+    panel.querySelector('#nbRoomFileLinkForm').onsubmit = async function (event) {
+      event.preventDefault();
+      var parsed = safeRoomLink(panel.querySelector('#nbRoomFileLinkUrl').value);
+      var title = String(panel.querySelector('#nbRoomFileLinkTitle').value || '').trim();
+      var errorNode = panel.querySelector('#nbRoomFileLinkError');
+      var button = panel.querySelector('#nbRoomFileLinkSubmit');
+      if (!parsed) { errorNode.textContent = 'Enter a valid HTTP or HTTPS URL.'; return; }
+      if (title.length > 120) { errorNode.textContent = 'The title must be 120 characters or fewer.'; return; }
+      button.disabled = true; button.textContent = 'Adding…'; errorNode.textContent = '';
+      try {
+        var user = await requireUserAndMembership(room.id);
+        var displayTitle = title || parsed.hostname;
+        var payload = sharedPayload('link', { id: makeId(), url: parsed.href, title: displayTitle, text: displayTitle, from: profileName(), createdAt: new Date().toISOString() });
+        var inserted = await dbClient.from('study_room_messages').insert({ room_id: String(room.id), user_id: user.id, body: payload }).select('id,room_id,user_id,body,created_at').single();
+        if (inserted.error) throw inserted.error;
+        upsertLocalMessage(room, inserted.data.id, user.id, payload, inserted.data.created_at);
+        await refreshMessages(room);
+        window.__NB_ROOM_FILE_SELECTION[String(room.id)] = 'Links';
+        closeTop();
+        render();
+        toast('Link added to the room Files folder.');
+      } catch (error) {
+        console.error('Room link could not be added:', error);
+        errorNode.textContent = 'Could not add link: ' + (error && error.message ? error.message : 'Unexpected error.');
+        button.disabled = false; button.textContent = 'Add link';
+      }
+    };
+  };
+
   /* Pass original file metadata into the existing private Storage preview pipeline. */
   var previousOpenRoomFile = window.nbOpenRoomFile;
   window.nbOpenRoomFile = function (roomId, path, download, fileName, fileType) {
@@ -10688,6 +10926,7 @@ async function deleteRoomAny(id){
   window.roomTabBody = function (room) {
     if (room && room.isShared && room.isJoined && window.UI && UI.roomTab === 'notes') return renderNotes(room);
     if (room && room.isShared && room.isJoined && window.UI && UI.roomTab === 'tasks') return renderTasks(room);
+    if (room && room.isShared && room.isJoined && window.UI && UI.roomTab === 'files') return renderRoomFiles(room);
     return previousRoomTabBody ? previousRoomTabBody(room) : '<div class="empty"><p class="txm muted">This room section is unavailable.</p></div>';
   };
   try { roomTabBody = window.roomTabBody; } catch (error) { /* window renderer is used by the router */ }
@@ -10815,6 +11054,78 @@ async function deleteRoomAny(id){
     }
     @media(max-width:340px){.nb-room-file-actions,.nb-room-record-actions{grid-template-columns:1fr}}
     @media(min-width:700px){.nb-room-scroll-page{padding:18px;gap:16px}.nb-room-compose,.nb-room-record-card{padding:18px}}
+    /* Shared Notes: keep attachment actions in their own full-width area. */
+    .nb-room-attachment{display:block!important;box-sizing:border-box;width:100%;max-width:100%;min-width:0;overflow:visible}
+    .nb-room-attachment .nb-room-file-heading{display:flex;box-sizing:border-box;width:100%;min-width:0}
+    .nb-room-attachment .nb-room-file-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow:visible}
+    .nb-room-attachment .nb-room-file-actions .btn{display:flex!important;width:100%;max-width:100%;min-width:0;min-height:46px;height:auto;margin:0;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
+    /* Task priorities, compact composer, and mobile-safe creator controls. */
+    .nb-room-task-priority{display:inline-flex;align-items:center;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:750;white-space:nowrap;background:var(--secondary);color:var(--fg)}
+    .nb-room-task-priority.priority-high{background:rgba(220,38,38,.12);color:#dc2626}
+    .nb-room-task-priority.priority-medium{background:rgba(217,119,6,.13);color:#b45309}
+    .nb-room-task-priority.priority-low{background:rgba(22,163,74,.12);color:#15803d}
+    .nb-room-task-owner-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap;flex:0 1 auto}
+    .nb-room-task-owner-actions .btn{min-height:40px;white-space:normal}
+    .nb-room-create-task-details{width:100%;box-sizing:border-box;flex:0 0 auto}
+    .nb-room-create-task-details>summary{list-style:none}
+    .nb-room-create-task-details>summary::-webkit-details-marker{display:none}
+    .nb-room-create-task-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;cursor:pointer}
+    .nb-room-create-task-summary>span:first-child{display:flex;flex-direction:column;gap:3px;min-width:0}
+    .nb-room-create-task-summary strong{font-size:14px}
+    .nb-room-create-task-summary small{font-size:11px;color:var(--muted-fg)}
+    .nb-room-create-task-plus{display:flex;align-items:center;justify-content:center;width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:var(--secondary);font-size:23px;line-height:1;transition:transform .18s ease}
+    .nb-room-create-task-details[open] .nb-room-create-task-plus{transform:rotate(45deg)}
+    .nb-room-task-create-form{margin-top:14px}
+    /* Categorized room file manager. */
+    .nb-room-files-page{gap:14px}
+    .nb-room-files-header,.nb-room-files-list-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+    .nb-room-files-header-actions{display:flex;gap:8px;flex-wrap:wrap}
+    .nb-room-files-header-actions .btn,.nb-room-upload-label{min-height:42px;white-space:nowrap}
+    .nb-room-folder-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:9px;width:100%;min-width:0}
+    .nb-room-folder-card{display:flex;align-items:center;gap:10px;min-width:0;min-height:82px;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--card);color:var(--fg);text-align:left;cursor:pointer;box-sizing:border-box;transition:border-color .16s ease,background .16s ease}
+    .nb-room-folder-card.is-active{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 8%,var(--card))}
+    .nb-room-folder-card:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+    .nb-room-folder-icon{display:flex;align-items:center;justify-content:center;flex:0 0 38px;width:38px;height:38px;border-radius:11px;background:var(--secondary);font-size:20px}
+    .nb-room-folder-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+    .nb-room-folder-copy strong{font-size:12px;overflow-wrap:anywhere}
+    .nb-room-folder-copy small{font-size:10px;line-height:1.35;color:var(--muted-fg);overflow-wrap:anywhere}
+    .nb-room-folder-count{display:flex;align-items:center;justify-content:center;min-width:25px;height:25px;padding:0 6px;border-radius:999px;background:var(--secondary);font-size:11px;font-weight:750}
+    .nb-room-files-section{display:flex;flex-direction:column;gap:12px;min-width:0}
+    .nb-room-upload-panel{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border:1px dashed var(--border);border-radius:13px;background:var(--secondary)}
+    .nb-room-upload-panel>p{flex:1 1 100%;line-height:1.45}
+    .nb-room-upload-panel input{flex:1 1 220px;min-width:0;height:auto;padding:8px;font-size:12px}
+    .nb-room-upload-panel>.btn{flex:0 1 auto;min-height:42px}
+    .nb-room-files-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;min-width:0}
+    .nb-room-file-card{min-width:0;box-sizing:border-box;overflow:hidden}
+    .nb-room-file-card-main{display:flex;align-items:flex-start;gap:10px;min-width:0}
+    .nb-room-file-card-icon{display:flex;align-items:center;justify-content:center;flex:0 0 38px;width:38px;height:38px;border-radius:11px;background:var(--secondary);font-size:20px}
+    .nb-room-file-card-title{overflow-wrap:anywhere;word-break:break-word}
+    .nb-room-files-actions{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .nb-room-files-actions .btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;flex:1 1 90px;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center}
+    .nb-room-files-empty{grid-column:1/-1;padding:22px 12px}
+    @media(max-width:520px){
+      .nb-room-files-header{align-items:flex-start;flex-direction:column}
+      .nb-room-files-header-actions{width:100%}
+      .nb-room-files-header-actions .btn{width:100%}
+      .nb-room-folder-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+      .nb-room-folder-card{min-height:76px;padding:9px;gap:7px}
+      .nb-room-folder-icon{width:32px;height:32px;flex-basis:32px;font-size:17px}
+      .nb-room-folder-copy strong{font-size:11px}
+      .nb-room-folder-copy small{display:none}
+      .nb-room-folder-count{min-width:22px;height:22px}
+      .nb-room-files-list{grid-template-columns:minmax(0,1fr)}
+      .nb-room-files-list-heading{align-items:flex-start}
+      .nb-room-upload-label{flex:0 0 auto}
+      .nb-room-upload-panel input,.nb-room-upload-panel>.btn{flex:1 1 100%;width:100%}
+      .nb-room-card-heading{flex-wrap:wrap}
+      .nb-room-task-owner-actions{width:100%;justify-content:flex-start}
+      .nb-room-task-owner-actions .btn{flex:1 1 100px}
+      .nb-room-attachment .nb-room-file-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
+    @media(max-width:340px){
+      .nb-room-folder-grid{grid-template-columns:minmax(0,1fr)}
+      .nb-room-attachment .nb-room-file-actions{grid-template-columns:minmax(0,1fr)}
+    }
   `;
   if (!document.getElementById(styles.id)) document.head.appendChild(styles);
   window.NEXTBYTE_STUDY_ROOM_NOTES_TASKS_FIX = '1.5.0-post-save-note-attachment-workflow-and-mobile-actions';

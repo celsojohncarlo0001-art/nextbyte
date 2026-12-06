@@ -1,3 +1,10 @@
+# v40 — Study Rooms Files, Tasks, and Notes upgrade
+
+- Responsive Shared Notes attachment action layout.
+- Compact room task creation with saved High/Medium/Low priority, priority sorting, and creator-only task editing.
+- Categorized room Files view with All Files, automatic classification, shared links, and private-storage reuse.
+- Added Supabase bucket MIME configuration migration and bumped the PWA cache version.
+
 # V39 — Shared Notes attachment ownership and Study Room security repair
 
 - Replaced the stale in-memory note ownership gate with a verified Supabase user check and an authoritative lookup of the saved note row by room ID and message ID.
