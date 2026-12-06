@@ -23,3 +23,13 @@ Node.js syntax checks passed for all inline scripts, the service worker, and the
 
 ---
 
+
+
+## V43 — Study Rooms offline foundation and Files/Links repair (6 December 2026)
+- Added account-scoped IndexedDB room snapshots, saved offline file blobs, queued chat/link/file operations, and whiteboard event outbox support.
+- Added online/offline/pending synchronization status and server-side account/room revalidation before queue flush.
+- Added a Links category and Open/Copy/Edit actions to the active room Files view.
+- Added local-to-server whiteboard event ID reconciliation for queued undo/redo.
+- Bumped the app-shell cache to V43 and added the offline room module to the precache list.
+- Added NEXTBYTE_ROOM_OFFLINE_SYNC_MIGRATION.sql and a static release validation script.
+- Shared Notes and Shared Tasks remain online-only in this release; see NEXTBYTE_STUDY_ROOMS_V43_REPAIR_REPORT.md for test limits and deployment requirements.

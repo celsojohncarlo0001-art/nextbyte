@@ -4689,9 +4689,15 @@ async function deleteRoomAny(id){
   function nbBoardList(roomId) { return NB_ROOM_BOARDS[String(roomId)] || []; }
   async function nbLoadRoomBoards(roomId) {
     if (!dbClient || !roomId) return [];
+    if (navigator.onLine === false && window.NBRoomOffline) {
+      var cachedBoards = await window.NBRoomOffline.getCachedBoards(roomId);
+      NB_ROOM_BOARDS[String(roomId)] = cachedBoards || [];
+      return NB_ROOM_BOARDS[String(roomId)];
+    }
     var response = await dbClient.from('study_room_boards').select('id,room_id,name,image_data,created_by,updated_by,created_at,updated_at').eq('room_id', roomId).order('created_at', { ascending: true });
     if (response.error) throw response.error;
     NB_ROOM_BOARDS[String(roomId)] = response.data || [];
+    if (window.NBRoomOffline) await window.NBRoomOffline.cacheBoardList(roomId, NB_ROOM_BOARDS[String(roomId)]).catch(function (error) { console.warn('Whiteboard list cache failed:', error); });
     return NB_ROOM_BOARDS[String(roomId)];
   }
   function nbRenderBoard(room) {
@@ -11429,6 +11435,7 @@ async function deleteRoomAny(id){
   var roomFileFolder = Object.create(null);
   var fileCategories = [
     { key: 'all', label: 'All Files', hint: 'Every file shared in this room', icon: '▦' },
+    { key: 'links', label: 'Links', hint: 'Websites and external file links', icon: '↗' },
     { key: 'pdf', label: 'PDF Documents', hint: 'PDF files', icon: 'PDF' },
     { key: 'image', label: 'Images', hint: 'PNG, JPG and WebP', icon: 'IMG' },
     { key: 'word', label: 'Word Documents', hint: 'DOC and DOCX', icon: 'DOC' },
@@ -11442,6 +11449,7 @@ async function deleteRoomAny(id){
     return match ? match[1] : '';
   }
   function categoryOf(file) {
+    if ((file.kind === 'link' || file.kind === 'file' || file.kind === 'shared-link') && file.url && !file.filePath) return 'links';
     var ext = extensionOf(file.fileName || file.name || '');
     if (ext === 'pdf') return 'pdf';
     if (['png','jpg','jpeg','webp','gif','avif','heic','heif'].indexOf(ext) >= 0) return 'image';
@@ -11456,7 +11464,10 @@ async function deleteRoomAny(id){
     if (typeof window.render === 'function') window.render();
   };
   function renderRoomFiles(room) {
-    var files = (room.messages || []).filter(function (message) { return message.kind === 'shared-file' && message.filePath; });
+    var files = (room.messages || []).filter(function (message) {
+      return (message.kind === 'shared-file' && (message.filePath || message.offlinePending)) ||
+        ((message.kind === 'link' || message.kind === 'file' || message.kind === 'shared-link') && message.url && !message.filePath);
+    });
     var selected = roomFileFolder[String(room.id)] || 'all';
     var visible = selected === 'all' ? files : files.filter(function (file) { return categoryOf(file) === selected; });
     var folders = fileCategories.map(function (category) {
@@ -11466,19 +11477,40 @@ async function deleteRoomAny(id){
     }).join('');
     var selectedCategory = fileCategories.find(function (item) { return item.key === selected; }) || fileCategories[0];
     var fileCards = visible.map(function (file) {
-      var kind = categoryOf(file).toUpperCase();
+      var category = categoryOf(file);
+      var isLink = category === 'links';
+      var kind = isLink ? 'LINK' : category.toUpperCase();
+      var displayName = file.fileName || file.title || file.text || 'Shared resource';
       var sizeLabel = file.fileSize ? (typeof window.nbFileSize === 'function' ? window.nbFileSize(file.fileSize) : Math.max(1, Math.round(file.fileSize / 1024)) + ' KB') : '';
       var remove = file.me && file.dbId ? '<button type="button" class="btn btn-danger btn-sm" onclick="nbDeleteSharedRecord(' + inlineJsArg(room.id) + ',' + inlineJsArg(file.dbId) + ')">Delete</button>' : '';
-      return '<article class="card padc nbv41-room-file-card"><div class="nbv41-room-file-heading"><span class="nbv41-file-type">' + escHtml(kind) + '</span><div class="grow minw"><strong>' + escHtml(file.fileName || 'Shared file') + '</strong><p class="txs muted mt1">' + escHtml(file.from || 'Room member') + ' · ' + escHtml(file.time || '') + (sizeLabel ? ' · ' + escHtml(sizeLabel) : '') + '</p></div></div>' +
-        '<div class="nbv41-room-file-actions"><button type="button" class="btn btn-secondary btn-sm" onclick="nbOpenRoomFile(' + inlineJsArg(room.id) + ',' + inlineJsArg(file.filePath) + ',false,' + inlineJsArg(file.fileName || 'Shared file') + ',' + inlineJsArg(file.fileType || '') + ')">Preview</button><button type="button" class="btn btn-primary btn-sm" onclick="nbOpenRoomFile(' + inlineJsArg(room.id) + ',' + inlineJsArg(file.filePath) + ',true,' + inlineJsArg(file.fileName || 'Shared file') + ',' + inlineJsArg(file.fileType || '') + ')">Download</button>' + remove + '</div></article>';
+      var actions;
+      if (isLink) {
+        var safeUrl = '';
+        try {
+          var parsedUrl = new URL(String(file.url || ''));
+          if (parsedUrl.protocol === 'https:' || parsedUrl.protocol === 'http:') safeUrl = parsedUrl.href;
+        } catch (_) {}
+        actions = (safeUrl
+          ? '<a class="btn btn-primary btn-sm" href="' + escHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer">Open link</a>' +
+            '<button type="button" class="btn btn-secondary btn-sm" onclick="nbCopyRoomLink(' + inlineJsArg(safeUrl) + ')">Copy link</button>' +
+            (file.me && file.dbId ? '<button type="button" class="btn btn-secondary btn-sm" onclick="nbEditRoomLink(' + inlineJsArg(room.id) + ',' + inlineJsArg(file.dbId) + ')">Edit</button>' : '')
+          : '<span class="txs muted">Invalid or unavailable URL</span>');
+      } else {
+        var offlineActions = file.offlinePending
+          ? '<span class="txs muted">Waiting to upload</span>'
+          : '<button type="button" class="btn btn-secondary btn-sm nb-offline-save-file" onclick="nbSaveRoomFileOffline(' + inlineJsArg(room.id) + ',' + inlineJsArg(file.filePath) + ',' + inlineJsArg(file.fileName || 'Shared file') + ',' + inlineJsArg(file.fileType || '') + ')">Save offline</button>';
+        actions = '<button type="button" class="btn btn-secondary btn-sm" onclick="nbOpenRoomFile(' + inlineJsArg(room.id) + ',' + inlineJsArg(file.filePath) + ',false,' + inlineJsArg(file.fileName || 'Shared file') + ',' + inlineJsArg(file.fileType || '') + ')">Preview</button>' +
+          '<button type="button" class="btn btn-primary btn-sm" onclick="nbOpenRoomFile(' + inlineJsArg(room.id) + ',' + inlineJsArg(file.filePath) + ',true,' + inlineJsArg(file.fileName || 'Shared file') + ',' + inlineJsArg(file.fileType || '') + ')">Download</button>' + offlineActions;
+      }
+      return '<article class="card padc nbv41-room-file-card"><div class="nbv41-room-file-heading"><span class="nbv41-file-type">' + escHtml(kind) + '</span><div class="grow minw"><strong>' + escHtml(displayName) + '</strong><p class="txs muted mt1">' + escHtml(file.from || 'Room member') + ' · ' + escHtml(file.time || '') + (sizeLabel ? ' · ' + escHtml(sizeLabel) : '') + (file.syncState ? ' · ' + escHtml(file.syncState) : '') + '</p></div></div><div class="nbv41-room-file-actions">' + actions + remove + '</div></article>';
     }).join('');
     var content = selected === 'all' && !files.length
       ? '<div class="empty"><p class="txm semi">No files shared yet</p><p class="txs muted mt1">Upload a document or image to make it available to room members.</p></div>'
       : (!visible.length ? '<div class="empty"><p class="txm semi">This folder is empty</p><p class="txs muted mt1">Files shared in this category will appear here.</p></div>' : fileCards);
-    return '<div class="nbv41-room-files nb-room-scroll-page"><section class="card padc"><h2 class="txl semi">Room Files</h2><p class="txs muted mt1">' + files.length + ' shared file(s). Choose a folder to browse room attachments.</p></section>' +
+    return '<div class="nbv41-room-files nb-room-scroll-page"><section class="card padc"><h2 class="txl semi">Room Files</h2><p class="txs muted mt1">' + files.length + ' shared file(s). Choose a folder to browse uploaded files and shared links.</p></section>' +
       '<section class="nbv41-folder-grid" aria-label="Room file categories">' + folders + '</section>' +
       '<section class="nbv41-room-file-list"><header class="nbv41-folder-list-heading"><div><h3 class="txm semi">' + escHtml(selectedCategory.label) + '</h3><p class="txs muted mt1">' + visible.length + ' file(s)</p></div>' + (selected !== 'all' ? '<button type="button" class="btn btn-secondary btn-sm" onclick="nbV41SetRoomFileFolder(' + inlineJsArg(room.id) + ',\'all\')">All Files</button>' : '') + '</header>' + content + '</section>' +
-      '<section class="card padc nbv41-room-upload"><h3 class="txm semi">Share a file</h3><p class="txs muted mt1">Files are stored in the private Supabase room bucket and remain available to room members.</p><input id="roomFileInput" type="file" class="input mt2" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp"><button type="button" class="btn btn-primary btn-block mt2" onclick="nbUploadRoomFile(' + inlineJsArg(room.id) + ')">Upload and share file</button></section></div>';
+      '<section class="card padc nbv41-room-upload"><h3 class="txm semi">Share a file</h3><p class="txs muted mt1">Uploaded files remain in the private Supabase room bucket. External links are listed separately.</p><input id="roomFileInput" type="file" class="input mt2" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp"><button type="button" class="btn btn-primary btn-block mt2" onclick="nbUploadRoomFile(' + inlineJsArg(room.id) + ')">Upload and share file</button></section></div>';
   }
 
   /* Append-only whiteboard event renderer. Existing image_data remains a legacy
@@ -11591,6 +11623,19 @@ async function deleteRoomAny(id){
   async function appendBoardEvent(eventType, eventData) {
     var client = getDb(), board = window.NB_BOARD || {}, user = await getUser();
     if (!client || !board.roomId || !board.activeBoardId) throw new Error('Open a shared whiteboard before saving a drawing.');
+    if (navigator.onLine === false) {
+      if (!window.NBRoomOffline) throw new Error('Offline whiteboard storage is unavailable. Reconnect before drawing.');
+      var localRow = await window.NBRoomOffline.enqueueBoardEvent({
+        roomId: board.roomId, boardId: board.activeBoardId, userId: user.id,
+        eventType: eventType, eventData: eventData || {}
+      });
+      eventRows.push(localRow); eventRows = sortEvents(eventRows);
+      redoEventIds = rebuildRedoStack(eventRows);
+      if (board.canvas) replayEvents(board.canvas, eventRows, board.__nbV41BaseImage || null);
+      window.NBRoomOffline.cacheBoardSnapshot(board.roomId, activeBoardRow || { id: board.activeBoardId, room_id: board.roomId, image_data: '' }, eventRows)
+        .catch(function (error) { console.warn('Offline whiteboard event cache failed:', error); });
+      return localRow;
+    }
     var insert = await client.from('study_room_board_events').insert({
       room_id: String(board.roomId), board_id: String(board.activeBoardId), user_id: user.id,
       event_type: eventType, event_data: eventData || {}
@@ -11638,30 +11683,40 @@ async function deleteRoomAny(id){
     state.undo = []; state.redo = [];
     canvas.style.touchAction = 'none';
     var boardId = state.activeBoardId;
-    var boardQuery = client.from('study_room_boards')
-      .select('id,room_id,name,image_data,created_by,updated_by,created_at,updated_at')
-      .eq('room_id', String(room.id));
-    if (boardId) boardQuery = boardQuery.eq('id', String(boardId));
-    var boardResult = await boardQuery.order('created_at', { ascending: true }).limit(1).maybeSingle();
+    var boardResult, cachedBoard = null;
+    if (navigator.onLine === false && window.NBRoomOffline) {
+      cachedBoard = await window.NBRoomOffline.getCachedBoard(room.id, boardId);
+      boardResult = cachedBoard ? { data: cachedBoard.board, error: null } : { data: null, error: null };
+    } else {
+      var boardQuery = client.from('study_room_boards')
+        .select('id,room_id,name,image_data,created_by,updated_by,created_at,updated_at')
+        .eq('room_id', String(room.id));
+      if (boardId) boardQuery = boardQuery.eq('id', String(boardId));
+      boardResult = await boardQuery.order('created_at', { ascending: true }).limit(1).maybeSingle();
+    }
     if (token !== loadToken || state.canvas !== canvas) return;
     if (boardResult.error) { state.loading = false; notify('Could not load the whiteboard: ' + boardResult.error.message); return; }
     if (!boardResult.data) { state.loading = false; return; }
     activeBoardRow = boardResult.data;
     state.activeBoardId = boardResult.data.id;
     eventRows = []; redoEventIds = []; state.__nbV41BaseImage = null;
-    try { eventRows = await loadBoardEvents(boardResult.data.id); }
-    catch (error) {
+    try {
+      eventRows = cachedBoard ? (cachedBoard.events || []) : await loadBoardEvents(boardResult.data.id);
+    } catch (error) {
       state.loading = false;
       notify('Whiteboard event storage is not ready. Run NEXTBYTE_V41_PROFILE_AND_WHITEBOARD_EVENTS_MIGRATION.sql. ' + (error.message || ''));
       return;
     }
     if (token !== loadToken || state.canvas !== canvas) return;
+    if (!cachedBoard && window.NBRoomOffline) {
+      window.NBRoomOffline.cacheBoardSnapshot(room.id, boardResult.data, eventRows).catch(function (error) { console.warn('Whiteboard cache failed:', error); });
+    }
     state.__nbV41BaseImage = await loadImageSnapshot(boardResult.data.image_data);
     if (token !== loadToken || state.canvas !== canvas) return;
     redoEventIds = rebuildRedoStack(eventRows);
     replayEvents(canvas, eventRows, state.__nbV41BaseImage);
     state.loading = false;
-    await connectBoardEvents(room.id, boardResult.data.id);
+    if (navigator.onLine !== false) await connectBoardEvents(room.id, boardResult.data.id);
 
     function pointerPoint(event) {
       var rect = canvas.getBoundingClientRect();
@@ -11829,5 +11884,6 @@ async function deleteRoomAny(id){
 })();
 
 </script>
+<script src="./room-offline.js"></script>
 </body>
 </html>

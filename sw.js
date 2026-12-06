@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const CACHE_VERSION = 'nextbyte-pwa-v42-cleanup-profile-privacy-whiteboard';
+const CACHE_VERSION = 'nextbyte-pwa-v43-room-offline-sync';
 const PDFJS_ASSET_CACHE = 'nexbyte-pdfjs-assets-6-5-438';
 const PDFJS_ASSET_PREFIX = '/npm/pdfjs-dist@6.5.438/';
 const APP_SHELL = [
@@ -14,7 +14,8 @@ const APP_SHELL = [
   './icon-512.png',
   './nextbyte-background.png',
   './nextbyte-dark-mode-background.png',
-  './supabase-config.js'
+  './supabase-config.js',
+  './room-offline.js'
 ];
 
 self.addEventListener('install', (event) => {
