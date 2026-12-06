@@ -1,5 +1,7 @@
 # NEXTBYTE — Academic Collaboration Environment
 
+> **V41 corrected rebuild note (December 6, 2026):** This package is a best-effort rebuild based on the latest NEXTBYTE project archive available in the current workspace, whose filename is `nextbyte-main-youtube-music-playlist-queue-v37.zip`. A V40/V41 source archive and the original V41 SQL were not present, so this ZIP must not be mistaken for an exact continuation of an unavailable V40/V41 build. The V41 changes in this package are documented in `README_V41_REBUILD_NOTES.md` and `CHANGELOG.md`. The rebuild keeps the available app and assets, adds Study Room file-category folders and profile-backed member names, and switches new whiteboard drawings to append-only event storage. Apply `NEXTBYTE_V41_PROFILE_AND_WHITEBOARD_EVENTS_MIGRATION.sql` before testing those cloud features. A live Supabase migration and Android/browser end-to-end test have **not** been performed here.
+
 NEXTBYTE is a single-page academic workspace built with HTML, CSS, JavaScript, and Supabase. This repair package keeps the existing application architecture and protected navigation areas while addressing offline startup recovery, cloud file handling, shared-room database setup, and deployment documentation.
 
 ## Deployment and Supabase setup
@@ -42,7 +44,7 @@ See `README_SETUP.txt` and `TESTING_REPORT.md` for known limitations, verificati
 - The code has not been deployed to your Vercel project or executed against your live Supabase database from this environment. Apply the SQL in the documented order and verify the real project after deployment.
 - The personal workspace is stored as one JSONB document. Simultaneous edits from different devices can still be last-write-wins.
 - Room quizzes are practice-only because answer keys are included in room-visible message data. Do not use them for secure examinations.
-- Whiteboards save whole-canvas snapshots. Concurrent drawing can cause a newer snapshot to replace another user's latest drawing; stroke-level merging is not implemented.
+- The V41 rebuild stores new whiteboard strokes and clear/undo/redo actions as append-only rows in `study_room_board_events`; older `study_room_boards.image_data` snapshots remain as each board's legacy base image. Existing older app versions still use mutable snapshots and should not be used concurrently with this event-backed version.
 - Room Lock-In shares each member's focus status, not a server-authoritative synchronized countdown timer. Music playback remains device-specific.
 - Notification preferences are stored, but external push/email delivery is not configured by this source package.
 - Account deletion from the authentication provider is not implemented as a client-side operation.

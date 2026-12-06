@@ -1326,7 +1326,7 @@ var LOCK={
   strict:false,chime:true,mode:'solo',roomId:null,interval:null,startedAt:null,_logged:false
 };
 if(!S.music.favorites)S.music.favorites=[];if(!S.music.playlists)S.music.playlists=[];
-var NB_YT_PLAYER=null,NB_YT_PLAYER_READY=false,NB_YT_API_PROMISE=null,NB_YT_LOADED_KEY='',NB_YT_PENDING_AUTOPLAY=false,NB_YT_ERROR_KEY='',NB_YT_LAST_ENDED_KEY='',NB_YT_PLAY_REQUEST_ID=0,NB_YT_ADVANCE_LOCK=false,NB_YT_ADVANCE_TIMER=null;
+var NB_YT_PLAYER=null,NB_YT_PLAYER_READY=false,NB_YT_API_PROMISE=null,NB_YT_LOADED_KEY='',NB_YT_PENDING_AUTOPLAY=false,NB_YT_ERROR_KEY='',NB_YT_LAST_ENDED_KEY='';
 function normalizeYoutubeMusicState(){
   if(!S.music||typeof S.music!=='object')S.music={};
   var m=S.music;
@@ -1633,15 +1633,11 @@ function restoreIframes(){
     if(parsed)S.music.youtubeNowPlaying=Object.assign({id:'yt_legacy_saved',title:'Previously saved YouTube link',author:'YouTube'},parsed);
   }
   if(S.music.active==='youtube'&&S.music.youtubeNowPlaying){
-    var track=youtubeTrackSnapshot(S.music.youtubeNowPlaying),key=youtubeTrackKey(track);
-    /* A pending play request belongs to youtubePlayTrack/onReady. Do not let a
-       render-triggered restore cue the same item and overwrite its autoplay load. */
-    if(NB_YT_PENDING_AUTOPLAY||NB_YT_LOADED_KEY===key)return;
     youtubeEnsurePlayer().then(function(){
       if(!NB_YT_PLAYER_READY||!S.music.youtubeNowPlaying)return;
-      var current=youtubeTrackSnapshot(S.music.youtubeNowPlaying),currentKey=youtubeTrackKey(current);
-      if(currentKey!==key||NB_YT_PENDING_AUTOPLAY||NB_YT_LOADED_KEY===currentKey)return;
-      youtubeLoadIntoPlayer(current,false);
+      var track=S.music.youtubeNowPlaying;
+      var key=youtubeTrackKey(track);
+      if(NB_YT_LOADED_KEY!==key)youtubeLoadIntoPlayer(track,false);
     }).catch(function(error){console.warn('YouTube player API could not be loaded:',error);});
   }
 }
@@ -1649,15 +1645,10 @@ function syncMediaHostPosition(){
   var host=document.getElementById('nbMediaHost');if(!host)return;
   host.classList.remove('visible');
   if(S.music.active!=='youtube'){
-    host.style.top='-9999px';host.style.left='-9999px';host.style.width='320px';host.style.height='180px';return;
+    host.style.top='-9999px';host.style.left='-9999px';host.style.width='1px';host.style.height='1px';return;
   }
   var route=resolve(),holder=document.getElementById('mediaHolder');
-  if(route.view!=='music'||!holder){
-    /* Keep the live iframe at a stable, usable size while the mini-player is
-       shown on other routes. Shrinking an active YouTube iframe to 1x1 can
-       interrupt playback and its next-video transition on mobile browsers. */
-    host.style.top='-9999px';host.style.left='-9999px';host.style.width='320px';host.style.height='180px';return;
-  }
+  if(route.view!=='music'||!holder){host.style.top='-9999px';host.style.left='-9999px';host.style.width='1px';host.style.height='1px';return;}
   var rect=holder.getBoundingClientRect();if(rect.width<20||rect.height<20)return;
   host.style.top=rect.top+'px';host.style.left=rect.left+'px';host.style.width=rect.width+'px';host.style.height=rect.height+'px';host.classList.add('visible');
 }
@@ -1889,24 +1880,10 @@ function youtubeCreatePlayer(){
   var target=document.getElementById('nbYoutube');if(!target)return null;
   try{
     NB_YT_PLAYER=new window.YT.Player(target,{width:320,height:180,playerVars:{playsinline:1,controls:1,rel:0,enablejsapi:1,origin:location.origin},events:{
-      onReady:function(event){
-        NB_YT_PLAYER_READY=true;
-        try{var iframe=event.target.getIframe();if(iframe){iframe.setAttribute('allow','autoplay; encrypted-media; picture-in-picture; fullscreen');iframe.setAttribute('referrerpolicy','strict-origin-when-cross-origin');}}catch(_){}
-        if(S.music.active==='youtube'&&S.music.youtubeNowPlaying){
-          var track=youtubeTrackSnapshot(S.music.youtubeNowPlaying);
-          var key=youtubeTrackKey(track);
-          if(NB_YT_PENDING_AUTOPLAY||NB_YT_LOADED_KEY!==key)youtubeLoadIntoPlayer(track,!!NB_YT_PENDING_AUTOPLAY);
-        }
-        updateYoutubePlayerStatus();updateMusicUI();requestAnimationFrame(syncMediaHostPosition);
-      },
+      onReady:function(event){NB_YT_PLAYER_READY=true;try{var iframe=event.target.getIframe();if(iframe){iframe.setAttribute('allow','autoplay; encrypted-media; picture-in-picture; fullscreen');iframe.setAttribute('referrerpolicy','strict-origin-when-cross-origin');}}catch(_){}if(S.music.active==='youtube'&&S.music.youtubeNowPlaying)youtubeLoadIntoPlayer(S.music.youtubeNowPlaying,NB_YT_PENDING_AUTOPLAY);updateYoutubePlayerStatus();updateMusicUI();},
       onStateChange:youtubeOnPlayerStateChange,
       onError:youtubeOnPlayerError,
-      onAutoplayBlocked:function(){
-        NB_YT_PENDING_AUTOPLAY=false;NB_YT_ADVANCE_LOCK=false;
-        if(NB_YT_ADVANCE_TIMER){clearTimeout(NB_YT_ADVANCE_TIMER);NB_YT_ADVANCE_TIMER=null;}
-        S.music.youtubePlaying=false;S.music.youtubeStatus='autoplay-blocked';save();updateYoutubePlayerStatus();updateMusicUI();
-        toast('Your browser blocked automatic playback. Tap Play in the YouTube player to continue.');
-      }
+      onAutoplayBlocked:function(){S.music.youtubePlaying=false;S.music.youtubeStatus='autoplay-blocked';save();updateYoutubePlayerStatus();toast('Your browser blocked automatic playback. Tap Play in the YouTube player to continue.');}
     }});
   }catch(error){console.error('YouTube player initialization failed',error);NB_YT_PLAYER=null;}
   return NB_YT_PLAYER;
@@ -1915,14 +1892,8 @@ function youtubeLoadIntoPlayer(track,autoplay){
   if(!NB_YT_PLAYER||!NB_YT_PLAYER_READY||!track)return false;
   try{
     var key=youtubeTrackKey(track),same=NB_YT_LOADED_KEY===key;
-    if(same){
-      if(autoplay){NB_YT_PENDING_AUTOPLAY=true;S.music.youtubeStatus='loading';NB_YT_PLAYER.playVideo();updateYoutubePlayerStatus();}
-      return true;
-    }
-    /* Set the loaded key before issuing the API command. afterRender/restoreIframes
-       can then see that this exact track is already being handled. */
-    NB_YT_LOADED_KEY=key;NB_YT_LAST_ENDED_KEY='';NB_YT_ERROR_KEY='';NB_YT_PENDING_AUTOPLAY=!!autoplay;
-    S.music.youtubeStatus=autoplay?'loading':'ready';
+    if(same){if(autoplay)NB_YT_PLAYER.playVideo();return true;}
+    NB_YT_LOADED_KEY=key;NB_YT_LAST_ENDED_KEY='';NB_YT_PENDING_AUTOPLAY=!!autoplay;S.music.youtubeStatus=autoplay?'loading':'ready';
     if(track.listId){
       var options={list:track.listId,listType:'playlist',index:Math.max(0,Number(track.index)||0)};
       if(autoplay)NB_YT_PLAYER.loadPlaylist(options);else NB_YT_PLAYER.cuePlaylist(options);
@@ -1930,12 +1901,11 @@ function youtubeLoadIntoPlayer(track,autoplay){
       if(autoplay)NB_YT_PLAYER.loadVideoById(track.videoId);else NB_YT_PLAYER.cueVideoById(track.videoId);
     }else return false;
     updateYoutubePlayerStatus();return true;
-  }catch(error){console.error('YouTube video load failed',error);NB_YT_PENDING_AUTOPLAY=false;toast('This YouTube link could not be loaded. Try opening it in YouTube.');return false;}
+  }catch(error){console.error('YouTube video load failed',error);toast('This YouTube link could not be loaded. Try opening it in YouTube.');return false;}
 }
 function youtubePlayTrack(track,options){
   if(!track||(!track.videoId&&!track.listId)){toast('This YouTube item is not playable.');return;}
   options=options||{};
-  var requestId=++NB_YT_PLAY_REQUEST_ID,requestedTrack=youtubeTrackSnapshot(track),requestedKey=youtubeTrackKey(requestedTrack);
   /* Stop the local audio element before moving the shared player host to YouTube. */
   var localAudio=getAudio();if(localAudio){try{localAudio.pause();localAudio.removeAttribute('src');localAudio.load();}catch(_){}}
   if(CURRENT_BLOB_URL){try{URL.revokeObjectURL(CURRENT_BLOB_URL);}catch(_){}CURRENT_BLOB_URL=null;}
@@ -1943,35 +1913,29 @@ function youtubePlayTrack(track,options){
   /* If the user starts a song that is already queued, consume that queued
      copy now so it does not immediately play again after the current track. */
   if(options.consumeQueue!==false&&Array.isArray(S.music.youtubeQueue)){
-    var queuedIndex=S.music.youtubeQueue.findIndex(function(item){return youtubeTrackKey(item)===requestedKey;});
+    var queuedIndex=S.music.youtubeQueue.findIndex(function(item){return youtubeTrackKey(item)===youtubeTrackKey(track);});
     if(queuedIndex>=0)S.music.youtubeQueue.splice(queuedIndex,1);
   }
   var current=S.music.youtubeNowPlaying;
-  if(current&&youtubeTrackKey(current)!==requestedKey&&S.music.youtubePlaying&&options.recordHistory!==false){
+  if(current&&youtubeTrackKey(current)!==youtubeTrackKey(track)&&S.music.youtubePlaying&&options.recordHistory!==false){
     S.music.youtubeHistory=(S.music.youtubeHistory||[]).concat([youtubeTrackSnapshot(current)]).slice(-50);
     youtubePushRecent(current);
   }
-  S.music.youtubeNowPlaying=requestedTrack;
+  S.music.youtubeNowPlaying=youtubeTrackSnapshot(track);
   S.music.youtubeUrl=track.url||track.canonicalUrl||'';
   S.music.youtubeEmbed='';
   S.music.active='youtube';S.music.localId=null;S.music.youtubePlaying=false;S.music.youtubeStatus='loading';
-  /* Mark autoplay pending before render: afterRender calls restoreIframes, which
-     must not race this user/queue-initiated load with cueVideoById/cuePlaylist. */
-  NB_YT_PENDING_AUTOPLAY=true;
-  var loadedImmediately=false;
-  if(NB_YT_PLAYER_READY)loadedImmediately=youtubeLoadIntoPlayer(S.music.youtubeNowPlaying,true);
   save();render();
   youtubeEnsurePlayer().then(function(){
-    if(requestId!==NB_YT_PLAY_REQUEST_ID||!S.music.youtubeNowPlaying||youtubeTrackKey(S.music.youtubeNowPlaying)!==requestedKey)return;
-    if(!NB_YT_PLAYER){S.music.youtubeStatus='error';NB_YT_PENDING_AUTOPLAY=false;save();updateYoutubePlayerStatus();toast('The YouTube player could not be initialized.');return;}
-    if(NB_YT_PLAYER_READY&&!loadedImmediately&&NB_YT_LOADED_KEY!==requestedKey){
-      if(!youtubeLoadIntoPlayer(S.music.youtubeNowPlaying,true)){S.music.youtubeStatus='error';NB_YT_PENDING_AUTOPLAY=false;save();updateYoutubePlayerStatus();toast('YouTube could not load this item. Try opening it in YouTube.');}
+    NB_YT_PENDING_AUTOPLAY=true;
+    /* The IFrame API can exist before its player fires onReady. In that case,
+       onReady loads the pending track; do not show a false failure toast. */
+    if(!NB_YT_PLAYER){S.music.youtubeStatus='error';save();updateYoutubePlayerStatus();toast('The YouTube player could not be initialized.');return;}
+    if(NB_YT_PLAYER_READY&&!youtubeLoadIntoPlayer(S.music.youtubeNowPlaying,true)){
+      S.music.youtubeStatus='error';save();updateYoutubePlayerStatus();toast('YouTube could not load this item. Try opening it in YouTube.');
     }
     requestAnimationFrame(syncMediaHostPosition);
-  }).catch(function(error){
-    if(requestId!==NB_YT_PLAY_REQUEST_ID)return;
-    NB_YT_PENDING_AUTOPLAY=false;S.music.youtubeStatus='error';save();updateYoutubePlayerStatus();toast(error.message||'YouTube player unavailable.');
-  });
+  }).catch(function(error){S.music.youtubeStatus='error';save();updateYoutubePlayerStatus();toast(error.message||'YouTube player unavailable.');});
 }
 function playYoutube(){
   var input=document.getElementById('youtubeUrl'),raw=(input&&input.value?input.value:S.music.youtubeUrl||'').trim(),parsed=parseMediaUrl(raw);
@@ -1986,13 +1950,7 @@ function youtubePushRecent(track){
 }
 function youtubeOnPlayerStateChange(event){
   var state=event&&event.data;
-  if(state===1){
-    NB_YT_LAST_ENDED_KEY='';NB_YT_PENDING_AUTOPLAY=false;NB_YT_ADVANCE_LOCK=false;
-    if(NB_YT_ADVANCE_TIMER){clearTimeout(NB_YT_ADVANCE_TIMER);NB_YT_ADVANCE_TIMER=null;}
-    S.music.youtubePlaying=true;S.music.youtubeStatus='playing';
-    try{var data=event.target.getVideoData&&event.target.getVideoData();if(data&&data.video_id&&S.music.youtubeNowPlaying){S.music.youtubeNowPlaying.currentVideoId=data.video_id;if(data.title)S.music.youtubeNowPlaying.currentVideoTitle=data.title;if(data.author)S.music.youtubeNowPlaying.currentVideoAuthor=data.author;}}catch(_){}
-    save();updateYoutubePlayerStatus();updateMusicUI();
-  }
+  if(state===1){NB_YT_LAST_ENDED_KEY='';S.music.youtubePlaying=true;S.music.youtubeStatus='playing';try{var data=event.target.getVideoData&&event.target.getVideoData();if(data&&data.video_id&&S.music.youtubeNowPlaying){S.music.youtubeNowPlaying.currentVideoId=data.video_id;if(data.title)S.music.youtubeNowPlaying.currentVideoTitle=data.title;if(data.author)S.music.youtubeNowPlaying.currentVideoAuthor=data.author;}}catch(_){}save();updateYoutubePlayerStatus();updateMusicUI();}
   else if(state===2){S.music.youtubePlaying=false;S.music.youtubeStatus='paused';save();updateYoutubePlayerStatus();updateMusicUI();}
   else if(state===3){S.music.youtubeStatus='buffering';updateYoutubePlayerStatus();}
   else if(state===0){youtubeOnEnded();}
@@ -2000,53 +1958,27 @@ function youtubeOnPlayerStateChange(event){
 function youtubeOnPlayerError(event){
   var code=Number(event&&event.data)||0,track=S.music.youtubeNowPlaying,key=youtubeTrackKey(track||{});
   if(NB_YT_ERROR_KEY===key)return;NB_YT_ERROR_KEY=key;
-  NB_YT_PENDING_AUTOPLAY=false;NB_YT_ADVANCE_LOCK=false;
-  if(NB_YT_ADVANCE_TIMER){clearTimeout(NB_YT_ADVANCE_TIMER);NB_YT_ADVANCE_TIMER=null;}
   var message=code===100?'This video is private or unavailable.':(code===101||code===150?'The video owner does not allow embedded playback. Open it in YouTube.':(code===153?'YouTube could not verify the embed request. Check the website connection.':'This video cannot be played in the embedded player.'));
-  toast(message);S.music.youtubePlaying=false;S.music.youtubeStatus='unavailable';save();updateYoutubePlayerStatus();updateMusicUI();
-  if((S.music.youtubeQueue||[]).length)setTimeout(function(){if(S.music.active==='youtube'&&!S.music.youtubePlaying)youtubeNext(true);},350);
+  toast(message);S.music.youtubePlaying=false;S.music.youtubeStatus='unavailable';save();updateYoutubePlayerStatus();
+  if((S.music.youtubeQueue||[]).length)setTimeout(function(){youtubeNext(true);},350);
 }
 function youtubeOnEnded(){
-  if(NB_YT_ADVANCE_LOCK)return;
   var endedTrack=S.music.youtubeNowPlaying,endedKey=endedTrack?youtubeTrackKey(endedTrack):'';
-  if(endedKey&&NB_YT_LAST_ENDED_KEY===endedKey)return;
+  if(endedKey&&NB_YT_LAST_ENDED_KEY===endedKey&&S.music.youtubeStatus==='ended')return;
   if(endedKey)NB_YT_LAST_ENDED_KEY=endedKey;
-  if(S.music.youtubeRepeat==='one'&&NB_YT_PLAYER&&NB_YT_PLAYER_READY){
-    try{NB_YT_PLAYER.seekTo(0,true);NB_YT_PENDING_AUTOPLAY=true;NB_YT_PLAYER.playVideo();S.music.youtubePlaying=true;S.music.youtubeStatus='loading';save();updateYoutubePlayerStatus();return;}catch(_){}
-  }
+  if(S.music.youtubeRepeat==='one'&&NB_YT_PLAYER&&NB_YT_PLAYER_READY){try{NB_YT_PLAYER.seekTo(0,true);NB_YT_PLAYER.playVideo();S.music.youtubePlaying=true;S.music.youtubeStatus='playing';save();return;}catch(_){}}
   if(endedTrack){S.music.youtubeHistory=(S.music.youtubeHistory||[]).concat([youtubeTrackSnapshot(endedTrack)]).slice(-50);youtubePushRecent(endedTrack);}
   S.music.youtubePlaying=false;
-  if((S.music.youtubeQueue||[]).length){
-    /* The ended event may fire more than once during a load/transition. Lock
-       advancement until the next item reports PLAYING, or an error/timeout. */
-    NB_YT_ADVANCE_LOCK=true;
-    if(NB_YT_ADVANCE_TIMER)clearTimeout(NB_YT_ADVANCE_TIMER);
-    NB_YT_ADVANCE_TIMER=setTimeout(function(){NB_YT_ADVANCE_LOCK=false;NB_YT_ADVANCE_TIMER=null;},12000);
-    youtubeNext(true);return;
-  }
-  if(S.music.youtubeRepeat==='all'&&(S.music.youtubeSaved||[]).length){
-    var list=S.music.youtubeSaved,idx=list.findIndex(function(t){return youtubeTrackKey(t)===youtubeTrackKey(S.music.youtubeNowPlaying);});
-    var next=list[(idx+1+list.length)%list.length];if(next){youtubePlayTrack(next,{recordHistory:false});return;}
-  }
+  if((S.music.youtubeQueue||[]).length){youtubeNext(true);return;}
+  if(S.music.youtubeRepeat==='all'&&(S.music.youtubeSaved||[]).length){var list=S.music.youtubeSaved,idx=list.findIndex(function(t){return youtubeTrackKey(t)===youtubeTrackKey(S.music.youtubeNowPlaying);});var next=list[(idx+1+list.length)%list.length];if(next){youtubePlayTrack(next,{recordHistory:false});return;}}
   S.music.youtubePlaying=false;S.music.youtubeStatus='ended';save();render();
 }
 function youtubeNext(automatic){
   var queue=S.music.youtubeQueue||[],next=null;
-  if(queue.length){
-    var index=0;if(S.music.youtubeShuffle&&queue.length>1)index=Math.floor(Math.random()*queue.length);
-    next=queue.splice(index,1)[0];S.music.youtubeQueue=queue;save();youtubePlayTrack(next);return;
-  }
+  if(queue.length){var index=0;if(S.music.youtubeShuffle&&queue.length>1)index=Math.floor(Math.random()*queue.length);next=queue.splice(index,1)[0];S.music.youtubeQueue=queue;save();youtubePlayTrack(next);return;}
   var saved=S.music.youtubeSaved||[];
-  if(!automatic&&saved.length){
-    var i=saved.findIndex(function(t){return youtubeTrackKey(t)===youtubeTrackKey(S.music.youtubeNowPlaying);});
-    if(S.music.youtubeShuffle&&saved.length>1){var rand;do{rand=Math.floor(Math.random()*saved.length);}while(rand===i);next=saved[rand];}
-    else next=saved[(i+1+saved.length)%saved.length];
-    if(next)youtubePlayTrack(next);return;
-  }
-  if(automatic&&S.music.youtubeRepeat==='all'&&saved.length){
-    var at=saved.findIndex(function(t){return youtubeTrackKey(t)===youtubeTrackKey(S.music.youtubeNowPlaying);});
-    next=saved[(at+1+saved.length)%saved.length];if(next){youtubePlayTrack(next);return;}
-  }
+  if(!automatic&&saved.length){var i=saved.findIndex(function(t){return youtubeTrackKey(t)===youtubeTrackKey(S.music.youtubeNowPlaying);});if(S.music.youtubeShuffle&&saved.length>1){var rand;do{rand=Math.floor(Math.random()*saved.length);}while(rand===i);next=saved[rand];}else next=saved[(i+1+saved.length)%saved.length];if(next)youtubePlayTrack(next);return;}
+  if(automatic&&S.music.youtubeRepeat==='all'&&saved.length){var at=saved.findIndex(function(t){return youtubeTrackKey(t)===youtubeTrackKey(S.music.youtubeNowPlaying);});youtubePlayTrack(saved[(at+1+saved.length)%saved.length]);return;}
   S.music.youtubePlaying=false;S.music.youtubeStatus='ended';save();render();
 }
 function youtubePrevious(){
@@ -3082,7 +3014,7 @@ function openEditProfile(){
     save();closeTop();toast('Profile updated');render();
   };
 }
-function openAbout(){var el=sheet('<div class="fc aic center">'+logo(64)+'<h3 class="txl bold mt3">NEXTBYTE</h3><p class="txs muted" style="letter-spacing:.2em;text-transform:uppercase">Academic Collaboration Environment</p><p class="txm muted mt4">An all-in-one academic workspace. Subject-bound Lock-In sessions, synchronized study rooms, a Markdown knowledge base, a cloud-backed music library, collaborative whiteboards and quizzes, and task telemetry — all in one place.</p><p class="txs muted mt4">Version 4.1 · Account-based workspace</p></div><button class="btn btn-secondary btn-block mt5" data-close>Close</button>');el.querySelector('[data-close]').onclick=closeTop;}
+function openAbout(){var el=sheet('<div class="fc aic center">'+logo(64)+'<h3 class="txl bold mt3">NEXTBYTE</h3><p class="txs muted" style="letter-spacing:.2em;text-transform:uppercase">Academic Collaboration Environment</p><p class="txm muted mt4">An all-in-one academic workspace. Subject-bound Lock-In sessions, synchronized study rooms, a Markdown knowledge base, a cloud-backed music library, collaborative whiteboards and quizzes, and task telemetry — all in one place.</p><p class="txs muted mt4">Version 3.6 · Account-based workspace</p></div><button class="btn btn-secondary btn-block mt5" data-close>Close</button>');el.querySelector('[data-close]').onclick=closeTop;}
 function downloadAppFile(){var html=document.documentElement.outerHTML;var blob=new Blob([html],{type:'text/html'});var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download='nextbyte_app.html';document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(url);},3000);toast('App file downloaded 📥');}
 function exportWorkspaceData(){
   var data={format:'NEXTBYTE_WORKSPACE',version:1,exportedAt:new Date().toISOString(),subjects:S.subjects,tasks:S.tasks,notes:S.notes,activities:S.activities,sessions:S.sessions,weekly:S.weekly,achievements:S.achievements,focus:S.focus,settings:S.settings,notifications:S.notifications,music:{volume:S.music.volume,shuffle:S.music.shuffle,repeat:S.music.repeat,favorites:S.music.favorites,playlists:S.music.playlists,view:S.music.view},offlineMusic:S.offlineMusic.map(function(t){return {id:t.id,name:t.name,title:t.title,artist:t.artist,mime:t.mime,size:t.size,addedAt:t.addedAt};})};
@@ -3125,14 +3057,19 @@ function nbCurrentUserId(){return S&&S.auth&&S.auth.user&&S.auth.user.id?S.auth.
 /* Resolve the identity from Supabase itself, not only from the UI workspace.
    The workspace can render before its auth state has finished restoring. */
 async function nbRequireSupabaseUser(){
- if(!dbClient||!dbClient.auth||typeof dbClient.auth.getUser!=='function') throw new Error('Supabase authentication is unavailable. Refresh the app and sign in again.');
- /* getUser() validates the current access token with Supabase Auth. Do not
-    authorize room actions from the user object cached in getSession/local UI. */
- var result=await dbClient.auth.getUser();
+ if(!dbClient) throw new Error('Supabase is not configured. Check the project URL and anon key.');
+ var result=await dbClient.auth.getSession();
  if(result.error) throw result.error;
- var user=result.data&&result.data.user;
- if(!user||!user.id) throw new Error('Your sign-in session has expired. Sign in again, then reopen this room.');
- S.auth={isAuthenticated:true,user:profileFromUser(user)};
+ var session=result.data&&result.data.session;
+ if(!session||!session.user){
+  var userResult=await dbClient.auth.getUser();
+  if(userResult.error) throw userResult.error;
+  if(!userResult.data||!userResult.data.user) throw new Error('Your sign-in session has expired. Sign in again, then reopen this room.');
+  session={user:userResult.data.user};
+ }
+ var user=session.user;
+ if(!S.auth) S.auth={isAuthenticated:true,user:profileFromUser(user)};
+ else S.auth={isAuthenticated:true,user:profileFromUser(user)};
  return user;
 }
 function nbRoomFromRow(row,members){
@@ -4510,6 +4447,7 @@ async function deleteRoomAny(id){
     finally { NB_ROOM_TASK_CREATE_BUSY = false; if (button) { button.disabled = false; button.textContent = 'Publish task to room'; } }
   };
 
+  /* 6) Shared room tasks: each member stores their own response/status row. */
   window.nbSubmitRoomTaskResponse = async function (roomId, taskId) {
     var room = (S.rooms || []).filter(function (item) { return String(item.id) === String(roomId); })[0];
     var task = room && (room.messages || []).filter(function (item) { return item.kind === 'shared-task' && String(item.id) === String(taskId); })[0];
@@ -4916,7 +4854,7 @@ async function deleteRoomAny(id){
             return;
           }
           if (!NB_BOARD.activeBoardId || !boards.some(function (board) { return String(board.id) === String(NB_BOARD.activeBoardId); })) NB_BOARD.activeBoardId = boards[0].id;
-          requestAnimationFrame(nbMountRoomBoard);
+          requestAnimationFrame(function () { if (typeof window.nbV41MountAppendOnlyBoard === 'function') window.nbV41MountAppendOnlyBoard().catch(function (error) { console.error('V41 append-only whiteboard mount failed:', error); toast('Could not open whiteboard: ' + ((error && error.message) || 'Unknown error')); }); else nbMountRoomBoard(); });
         } catch (error) {
           console.error('Room whiteboard load failed', error);
           var host = document.getElementById('nbBoardFullscreenHost');
@@ -5153,7 +5091,7 @@ async function deleteRoomAny(id){
             var currentRoute = resolve();
             if (currentRoute.view === 'room' && currentRoute.id === roomId && UI.roomTab === 'board') render();
           } else if (NB_BOARD.roomId === roomId && !NB_BOARD.saving) {
-            requestAnimationFrame(nbMountRoomBoard);
+            requestAnimationFrame(function () { if (typeof window.nbV41MountAppendOnlyBoard === 'function') window.nbV41MountAppendOnlyBoard().catch(function (error) { console.error('V41 append-only whiteboard mount failed:', error); toast('Could not open whiteboard: ' + ((error && error.message) || 'Unknown error')); }); else nbMountRoomBoard(); });
           }
         } catch (error) { console.warn('Realtime whiteboard update failed', error); }
       }).subscribe();
@@ -5167,312 +5105,6 @@ async function deleteRoomAny(id){
       NB_BOARD_CHANNEL = null; NB_BOARD_CHANNEL_ROOM = null;
     }
   };
-
-  /* V41 Whiteboard repair: append-only drawing operations prevent stale canvas
-     snapshots from overwriting concurrent strokes and preserve strokes on remount. */
-  Object.assign(NB_BOARD, {
-    pendingLocalOps: Array.isArray(NB_BOARD.pendingLocalOps) ? NB_BOARD.pendingLocalOps : [],
-    seenEventIds: NB_BOARD.seenEventIds || Object.create(null),
-    pendingRemoteReload: false,
-    currentStroke: null,
-    mountToken: 0,
-    eventSavePromise: Promise.resolve(),
-    eventSaveError: null,
-    lastAppliedEventKey: null
-  });
-  var NB_BOARD_EVENT_CHANNEL = null;
-  var NB_BOARD_EVENT_CHANNEL_ROOM = null;
-  var NB_BOARD_EVENT_BUSY = false;
-  function nbV41PointFromEvent(event, canvas) {
-    var rect = canvas.getBoundingClientRect();
-    var width = Math.max(1, rect.width), height = Math.max(1, rect.height);
-    return { x: Math.max(0, Math.min(1, (event.clientX - rect.left) / width)), y: Math.max(0, Math.min(1, (event.clientY - rect.top) / height)) };
-  }
-  function nbV41CanvasPoint(point, canvas) {
-    return { x: Math.max(0, Math.min(1, Number(point.x) || 0)) * canvas.width, y: Math.max(0, Math.min(1, Number(point.y) || 0)) * canvas.height };
-  }
-  function nbV41RenderOperation(operation, canvas, ctx) {
-    if (!operation || !canvas || !ctx) return Promise.resolve();
-    if (operation.type === 'clear') {
-      ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore();
-      return Promise.resolve();
-    }
-    if (operation.type === 'snapshot' && typeof operation.data === 'string') {
-      return new Promise(function (resolveSnapshot) {
-        var image = new Image();
-        image.onload = function () { ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.drawImage(image, 0, 0, canvas.width, canvas.height); ctx.restore(); resolveSnapshot(); };
-        image.onerror = resolveSnapshot;
-        image.src = operation.data;
-      });
-    }
-    if (operation.type !== 'stroke') return Promise.resolve();
-    var points = Array.isArray(operation.points) ? operation.points : [];
-    if (!points.length) return Promise.resolve();
-    var mapped = points.map(function (point) { return nbV41CanvasPoint(point, canvas); });
-    var widthScale = canvas.width / 1200;
-    ctx.save();
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.lineWidth = Math.max(1, Number(operation.size) || 4) * Math.max(.45, widthScale);
-    ctx.strokeStyle = operation.color || '#2563EB';
-    ctx.fillStyle = operation.color || '#2563EB';
-    ctx.globalCompositeOperation = operation.tool === 'eraser' ? 'destination-out' : 'source-over';
-    ctx.beginPath();
-    if (operation.tool === 'line' || operation.tool === 'rect' || operation.tool === 'circle') {
-      var first = mapped[0], last = mapped[mapped.length - 1];
-      if (operation.tool === 'line') { ctx.moveTo(first.x, first.y); ctx.lineTo(last.x, last.y); }
-      else if (operation.tool === 'rect') ctx.rect(first.x, first.y, last.x - first.x, last.y - first.y);
-      else { var dx = last.x - first.x, dy = last.y - first.y; ctx.ellipse(first.x + dx / 2, first.y + dy / 2, Math.max(.5, Math.abs(dx / 2)), Math.max(.5, Math.abs(dy / 2)), 0, 0, Math.PI * 2); }
-      ctx.stroke();
-    } else {
-      ctx.lineWidth *= operation.tool === 'eraser' ? 4 : 1;
-      if (mapped.length === 1) { ctx.moveTo(mapped[0].x, mapped[0].y); ctx.lineTo(mapped[0].x + .1, mapped[0].y + .1); }
-      else { ctx.moveTo(mapped[0].x, mapped[0].y); for (var i = 1; i < mapped.length; i++) ctx.lineTo(mapped[i].x, mapped[i].y); }
-      ctx.stroke();
-    }
-    ctx.restore();
-    return Promise.resolve();
-  }
-  async function nbV41LoadBoardEvents(roomId, boardId) {
-    var collected = [], offset = 0, pageSize = 500;
-    while (true) {
-      var query = await dbClient.from('study_room_board_events')
-        .select('id,room_id,board_id,created_by,client_id,operation,created_at')
-        .eq('room_id', roomId).eq('board_id', boardId)
-        .order('created_at', { ascending: true }).order('id', { ascending: true })
-        .range(offset, offset + pageSize - 1);
-      if (query.error) throw query.error;
-      var rows = query.data || [];
-      collected = collected.concat(rows);
-      if (rows.length < pageSize) break;
-      offset += pageSize;
-    }
-    return collected;
-  }
-  function nbV41RememberEvent(row) {
-    if (!row || !row.id) return;
-    NB_BOARD.seenEventIds[String(row.id)] = true;
-    var key = [String(row.created_at || ''), String(row.id)];
-    var current = NB_BOARD.lastAppliedEventKey;
-    if (!current || key[0] > current[0] || (key[0] === current[0] && key[1] > current[1])) NB_BOARD.lastAppliedEventKey = key;
-  }
-  function nbV41EventKeyIsOlder(row) {
-    var current = NB_BOARD.lastAppliedEventKey;
-    if (!current || !row) return false;
-    var time = String(row.created_at || ''), id = String(row.id || '');
-    return time < current[0] || (time === current[0] && id < current[1]);
-  }
-  async function nbV41ReplayBoard(room, board, token) {
-    var canvas = NB_BOARD.canvas, ctx = NB_BOARD.ctx;
-    if (!canvas || !ctx || !board) return;
-    ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore();
-    if (board.image_data) await new Promise(function (resolveImage) {
-      var image = new Image();
-      image.onload = function () { if (NB_BOARD.canvas === canvas && NB_BOARD.mountToken === token) ctx.drawImage(image, 0, 0, canvas.width, canvas.height); resolveImage(); };
-      image.onerror = resolveImage; image.src = board.image_data;
-    });
-    var rows = await nbV41LoadBoardEvents(room.id, board.id);
-    if (NB_BOARD.canvas !== canvas || NB_BOARD.mountToken !== token) return;
-    NB_BOARD.lastAppliedEventKey = null;
-    NB_BOARD.events = rows;
-    for (var i = 0; i < rows.length; i++) {
-      if (NB_BOARD.canvas !== canvas || NB_BOARD.mountToken !== token) return;
-      nbV41RememberEvent(rows[i]);
-      await nbV41RenderOperation(rows[i].operation, canvas, ctx);
-    }
-    var pending = NB_BOARD.pendingLocalOps.filter(function (entry) { return String(entry.roomId) === String(room.id) && String(entry.boardId) === String(board.id); });
-    for (var j = 0; j < pending.length; j++) await nbV41RenderOperation(pending[j].operation, canvas, ctx);
-    nbBoardSnapshot();
-  }
-  async function nbV41PumpBoardEvents() {
-    if (NB_BOARD_EVENT_BUSY) return NB_BOARD.eventSavePromise;
-    NB_BOARD_EVENT_BUSY = true;
-    NB_BOARD.eventSavePromise = (async function () {
-      while (NB_BOARD.pendingLocalOps.length) {
-        var entry = NB_BOARD.pendingLocalOps[0];
-        try {
-          var user = await nbRequireSupabaseUser();
-          var inserted = await dbClient.from('study_room_board_events').insert({
-            room_id: entry.roomId, board_id: entry.boardId, created_by: user.id,
-            client_id: entry.clientId, operation: entry.operation
-          }).select('id,room_id,board_id,created_by,client_id,operation,created_at').single();
-          if (inserted.error && inserted.error.code === '23505') {
-            inserted = await dbClient.from('study_room_board_events')
-              .select('id,room_id,board_id,created_by,client_id,operation,created_at')
-              .eq('client_id', entry.clientId).single();
-          }
-          if (inserted.error) throw inserted.error;
-          nbV41RememberEvent(inserted.data);
-          NB_BOARD.pendingLocalOps.shift();
-          NB_BOARD.eventSaveError = null;
-        } catch (error) {
-          NB_BOARD.eventSaveError = error;
-          console.error('Whiteboard operation could not be saved:', error);
-          throw error;
-        }
-      }
-    })();
-    try { await NB_BOARD.eventSavePromise; }
-    finally { NB_BOARD_EVENT_BUSY = false; }
-    return NB_BOARD.eventSavePromise;
-  }
-  function nbV41QueueBoardOperation(roomId, boardId, operation) {
-    var entry = { roomId: String(roomId), boardId: String(boardId), clientId: String(uid()) + '-' + Date.now(), operation: operation };
-    NB_BOARD.pendingLocalOps.push(entry);
-    nbV41PumpBoardEvents().catch(function (error) {
-      var host = document.getElementById('nbBoardFullscreenHost');
-      if (host && !host.querySelector('.nb-v41-board-save-warning')) host.insertAdjacentHTML('beforeend', '<p class="nb-v41-board-save-warning" role="alert">Whiteboard changes are visible here but are not yet synced. Run the NEXTBYTE V41 Supabase migration, then use Save to retry.</p>');
-      if (window.toast) toast('Whiteboard sync failed. Your pending changes are retained on this screen; check the V41 Supabase migration and retry Save.');
-    });
-  }
-  function nbV41SnapshotOperation() {
-    if (!NB_BOARD.canvas) return null;
-    var data;
-    try { data = NB_BOARD.canvas.toDataURL('image/jpeg', 0.58); } catch (_) { return null; }
-    if (data.length > 1200000) { toast('This undo/redo snapshot is too large to sync. Try a simpler board or split the work across boards.'); return null; }
-    return { type: 'snapshot', data: data };
-  }
-  function nbV41FinishActiveStroke() {
-    if (!NB_BOARD.drawing || !NB_BOARD.currentStroke || !NB_BOARD.canvas || !NB_BOARD.ctx) return;
-    var stroke = NB_BOARD.currentStroke;
-    NB_BOARD.drawing = false;
-    NB_BOARD.currentStroke = null;
-    if (!stroke.points.length) return;
-    if (stroke.tool === 'line' || stroke.tool === 'rect' || stroke.tool === 'circle') {
-      if (NB_BOARD.base) NB_BOARD.ctx.putImageData(NB_BOARD.base, 0, 0);
-      nbV41RenderOperation(stroke, NB_BOARD.canvas, NB_BOARD.ctx);
-    }
-    nbBoardSnapshot();
-    nbV41QueueBoardOperation(NB_BOARD.roomId, NB_BOARD.activeBoardId, stroke);
-    if (NB_BOARD.pendingBoardReload) {
-      NB_BOARD.pendingBoardReload = false;
-      setTimeout(function () { if (resolve().view === 'room' && resolve().id === NB_BOARD.roomId && UI.roomTab === 'board') nbMountRoomBoard(); }, 250);
-    }
-  }
-  NB_BOARD.finishActiveStroke = nbV41FinishActiveStroke;
-  nbSaveBoard = async function (roomId, silent) {
-    if (!NB_BOARD.canvas || String(NB_BOARD.roomId) !== String(roomId) || !NB_BOARD.activeBoardId) return;
-    if (NB_BOARD.drawing) nbV41FinishActiveStroke();
-    try {
-      await nbV41PumpBoardEvents();
-      if (!silent) toast('Whiteboard changes are saved and synchronized for room members.');
-      var warning = document.querySelector('.nb-v41-board-save-warning'); if (warning) warning.remove();
-      return true;
-    } catch (error) {
-      console.error('Whiteboard save retry failed:', error);
-      if (!silent) toast('Could not sync whiteboard changes: ' + ((error && error.message) || 'Run the V41 migration and retry.'));
-      return false;
-    }
-  };
-  nbMountRoomBoard = async function () {
-    var canvas = document.getElementById('nbRoomBoard'); if (!canvas) return;
-    var roomId = resolve().id, room = (S.rooms || []).filter(function (item) { return String(item.id) === String(roomId); })[0];
-    if (!room || !room.isShared) return;
-    if (NB_BOARD.drawing) nbV41FinishActiveStroke();
-    var token = ++NB_BOARD.mountToken;
-    NB_BOARD.canvas = canvas; NB_BOARD.ctx = canvas.getContext('2d'); NB_BOARD.roomId = room.id; NB_BOARD.loading = true; NB_BOARD.drawing = false; NB_BOARD.undo = []; NB_BOARD.redo = [];
-    var board = nbBoardList(room.id).filter(function (item) { return String(item.id) === String(NB_BOARD.activeBoardId); })[0] || nbBoardList(room.id)[0];
-    if (board) NB_BOARD.activeBoardId = board.id;
-    if (!board) { NB_BOARD.loading = false; return; }
-    try {
-      await nbV41ReplayBoard(room, board, token);
-      if (NB_BOARD.canvas !== canvas || NB_BOARD.mountToken !== token) return;
-      NB_BOARD.loading = false;
-      function point(event) { return nbV41PointFromEvent(event, canvas); }
-      canvas.onpointerdown = function (event) {
-        if (NB_BOARD.loading) return;
-        event.preventDefault();
-        try { canvas.setPointerCapture(event.pointerId); } catch (_) {}
-        var start = point(event);
-        NB_BOARD.base = NB_BOARD.ctx.getImageData(0, 0, canvas.width, canvas.height);
-        NB_BOARD.currentStroke = { type: 'stroke', tool: NB_BOARD.tool, color: NB_BOARD.color || '#2563EB', size: Number(NB_BOARD.size) || 4, points: [start] };
-        NB_BOARD.start = start; NB_BOARD.last = start; NB_BOARD.drawing = true;
-        if (NB_BOARD.tool === 'pen' || NB_BOARD.tool === 'eraser') nbV41RenderOperation(NB_BOARD.currentStroke, canvas, NB_BOARD.ctx);
-      };
-      canvas.onpointermove = function (event) {
-        if (!NB_BOARD.drawing || !NB_BOARD.currentStroke) return;
-        event.preventDefault();
-        var next = point(event), stroke = NB_BOARD.currentStroke, last = stroke.points[stroke.points.length - 1];
-        if (!last || Math.abs(last.x - next.x) + Math.abs(last.y - next.y) > 0.00035) {
-          if (stroke.points.length < 1200) stroke.points.push(next);
-          if (stroke.tool === 'pen' || stroke.tool === 'eraser') {
-            var a = nbV41CanvasPoint(last, canvas), b = nbV41CanvasPoint(next, canvas), context = NB_BOARD.ctx;
-            context.save(); context.lineCap = 'round'; context.lineJoin = 'round'; context.strokeStyle = stroke.color; context.lineWidth = stroke.size * (stroke.tool === 'eraser' ? 4 : 1) * canvas.width / 1200; context.globalCompositeOperation = stroke.tool === 'eraser' ? 'destination-out' : 'source-over'; context.beginPath(); context.moveTo(a.x, a.y); context.lineTo(b.x, b.y); context.stroke(); context.restore();
-          } else {
-            NB_BOARD.ctx.putImageData(NB_BOARD.base, 0, 0);
-            nbV41RenderOperation({ type: 'stroke', tool: stroke.tool, color: stroke.color, size: stroke.size, points: [stroke.points[0], next] }, canvas, NB_BOARD.ctx);
-          }
-          NB_BOARD.last = next;
-        }
-      };
-      canvas.onpointerup = nbV41FinishActiveStroke;
-      canvas.onpointercancel = nbV41FinishActiveStroke;
-      canvas.onlostpointercapture = nbV41FinishActiveStroke;
-    } catch (error) {
-      NB_BOARD.loading = false;
-      console.error('Whiteboard history could not be restored:', error);
-      var host = document.getElementById('nbBoardFullscreenHost');
-      if (host && !host.querySelector('.nb-v41-board-save-warning')) host.insertAdjacentHTML('beforeend', '<p class="nb-v41-board-save-warning" role="alert">Could not load the shared drawing history. Run the NEXTBYTE V41 Supabase migration and reopen this board. Existing saved board images have been retained.</p>');
-    }
-  };
-  window.nbMountSharedBoard = nbMountRoomBoard;
-  window.nbSaveSharedBoard = nbSaveBoard;
-  window.nbUndoBoard = function () {
-    if (!NB_BOARD.ctx || NB_BOARD.undo.length < 2) { toast('Nothing to undo.'); return; }
-    NB_BOARD.redo.push(NB_BOARD.undo.pop());
-    NB_BOARD.ctx.putImageData(NB_BOARD.undo[NB_BOARD.undo.length - 1], 0, 0);
-    var operation = nbV41SnapshotOperation(); if (operation) nbV41QueueBoardOperation(NB_BOARD.roomId, NB_BOARD.activeBoardId, operation);
-  };
-  window.nbRedoBoard = function () {
-    if (!NB_BOARD.ctx || !NB_BOARD.redo.length) { toast('Nothing to redo.'); return; }
-    var image = NB_BOARD.redo.pop(); NB_BOARD.ctx.putImageData(image, 0, 0); NB_BOARD.undo.push(image);
-    var operation = nbV41SnapshotOperation(); if (operation) nbV41QueueBoardOperation(NB_BOARD.roomId, NB_BOARD.activeBoardId, operation);
-  };
-  window.nbClearBoard = function (roomId) {
-    confirmSheet({ title: 'Clear this whiteboard?', message: 'This clears the active board for all room members. This action cannot be automatically reversed on other devices.', confirmLabel: 'Clear board', danger: true, onConfirm: function () {
-      if (!NB_BOARD.ctx || String(NB_BOARD.roomId) !== String(roomId)) return;
-      NB_BOARD.ctx.save(); NB_BOARD.ctx.globalCompositeOperation = 'source-over'; NB_BOARD.ctx.fillStyle = '#fff'; NB_BOARD.ctx.fillRect(0, 0, NB_BOARD.canvas.width, NB_BOARD.canvas.height); NB_BOARD.ctx.restore();
-      nbBoardSnapshot(); nbV41QueueBoardOperation(roomId, NB_BOARD.activeBoardId, { type: 'clear' });
-    }});
-  };
-  function nbSubscribeBoardEvents(roomId) {
-    if (!dbClient || !roomId) return;
-    if (NB_BOARD_EVENT_CHANNEL_ROOM === String(roomId) && NB_BOARD_EVENT_CHANNEL) return;
-    if (NB_BOARD_EVENT_CHANNEL) { try { dbClient.removeChannel(NB_BOARD_EVENT_CHANNEL); } catch (_) {} }
-    NB_BOARD_EVENT_CHANNEL_ROOM = String(roomId);
-    NB_BOARD_EVENT_CHANNEL = dbClient.channel('nb-board-events-' + roomId)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'study_room_board_events', filter: 'room_id=eq.' + roomId }, async function (payload) {
-        var row = payload && payload.new;
-        if (!row || !row.id || NB_BOARD.seenEventIds[String(row.id)]) return;
-        var pendingOwn = NB_BOARD.pendingLocalOps.some(function (entry) { return String(entry.clientId) === String(row.client_id); });
-        if (pendingOwn) { nbV41RememberEvent(row); return; }
-        var outOfOrder = nbV41EventKeyIsOlder(row);
-        nbV41RememberEvent(row);
-        if (String(row.board_id) !== String(NB_BOARD.activeBoardId) || String(row.room_id) !== String(NB_BOARD.roomId) || !NB_BOARD.canvas || UI.roomTab !== 'board') return;
-        if (NB_BOARD.drawing || outOfOrder) {
-          NB_BOARD.pendingBoardReload = true;
-          if (!NB_BOARD.drawing) setTimeout(function () { if (resolve().view === 'room' && resolve().id === NB_BOARD.roomId && UI.roomTab === 'board') nbMountRoomBoard(); }, 80);
-          return;
-        }
-        try { await nbV41RenderOperation(row.operation, NB_BOARD.canvas, NB_BOARD.ctx); nbBoardSnapshot(); }
-        catch (error) { console.warn('Remote whiteboard event could not be applied:', error); NB_BOARD.pendingBoardReload = true; }
-      }).subscribe();
-  }
-  var nbV41PreviousAfterRender = afterRender;
-  afterRender = function (route) {
-    nbV41PreviousAfterRender(route);
-    if (route && route.view === 'room' && UI.roomTab === 'board') nbSubscribeBoardEvents(route.id);
-    else if (NB_BOARD_EVENT_CHANNEL && (!route || route.view !== 'room' || UI.roomTab !== 'board' || String(route.id) !== String(NB_BOARD_EVENT_CHANNEL_ROOM))) {
-      try { dbClient.removeChannel(NB_BOARD_EVENT_CHANNEL); } catch (_) {}
-      NB_BOARD_EVENT_CHANNEL = null; NB_BOARD_EVENT_CHANNEL_ROOM = null;
-    }
-  };
-  var nbV41PreviousRender = render;
-  render = function () {
-    if (NB_BOARD.drawing) nbV41FinishActiveStroke();
-    return nbV41PreviousRender.apply(this, arguments);
-  };
-  window.render = render;
-  window.NB_BOARD_V41 = true;
 
   /* 16) Mobile layout polish for the room work area and whiteboard fullscreen. */
   var nbRepairStyle = document.createElement('style');
@@ -5506,7 +5138,7 @@ async function deleteRoomAny(id){
   'use strict';
 
   var NB42_MAX_FILE = 20 * 1024 * 1024;
-  var NB42_EXT = ['pdf','doc','docx','ppt','pptx','xls','xlsx','txt','md','csv','png','jpg','jpeg','webp','gif','mp4','webm','mov','m4v','mp3','wav','m4a','ogg','aac','flac','zip','rar','7z','json','xml','rtf','epub','odt','ods','odp'];
+  var NB42_EXT = ['pdf','doc','docx','ppt','pptx','xls','xlsx','txt','md','csv','png','jpg','jpeg','webp'];
   var NB42_UPLOADS = Object.create(null);
   var NB42_ROOM_LOAD = null;
   var NB42_ROOM_LOAD_USER = null;
@@ -5538,7 +5170,7 @@ async function deleteRoomAny(id){
     if (!file.size) return { ok: false, message: 'The selected file is empty.' };
     if (file.size > (maxBytes || NB42_MAX_FILE)) return { ok: false, message: 'The file is too large. Maximum size is ' + nb42Size(maxBytes || NB42_MAX_FILE) + '.' };
     if (NB42_EXT.indexOf(nb42Ext(file.name)) < 0) {
-      return { ok: false, message: 'Unsupported file type. Accepted: documents, images, video, audio, common archives, and text/data files.' };
+      return { ok: false, message: 'Unsupported file type. Accepted: PDF, Word, PowerPoint, Excel, TXT, Markdown, CSV, PNG, JPG, and WEBP.' };
     }
     return { ok: true };
   }
@@ -5552,26 +5184,10 @@ async function deleteRoomAny(id){
       pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',
       xls:'application/vnd.ms-excel',
       xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      txt:'text/plain', md:'text/markdown', csv:'text/csv', json:'application/json', xml:'application/xml', rtf:'application/rtf',
-      png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp', gif:'image/gif',
-      mp4:'video/mp4', webm:'video/webm', mov:'video/quicktime', m4v:'video/x-m4v',
-      mp3:'audio/mpeg', wav:'audio/wav', m4a:'audio/mp4', ogg:'audio/ogg', aac:'audio/aac', flac:'audio/flac',
-      zip:'application/zip', rar:'application/vnd.rar', '7z':'application/x-7z-compressed', epub:'application/epub+zip',
-      odt:'application/vnd.oasis.opendocument.text', ods:'application/vnd.oasis.opendocument.spreadsheet', odp:'application/vnd.oasis.opendocument.presentation'
+      txt:'text/plain', md:'text/markdown', csv:'text/csv',
+      png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp'
     };
     return map[ext] || 'application/octet-stream';
-  }
-  function nb42RoomFileCategory(name, mime) {
-    var ext = nb42Ext(name);
-    var type = String(mime || '').toLowerCase();
-    if (type.indexOf('image/') === 0 || ['png','jpg','jpeg','webp','gif'].indexOf(ext) >= 0) return 'Images';
-    if (type.indexOf('video/') === 0 || ['mp4','webm','mov','m4v'].indexOf(ext) >= 0) return 'Videos';
-    if (type.indexOf('audio/') === 0 || ['mp3','wav','m4a','ogg','aac','flac'].indexOf(ext) >= 0) return 'Audio Files';
-    if (ext === 'pdf' || type === 'application/pdf') return 'PDF Documents';
-    if (['doc','docx','odt','rtf'].indexOf(ext) >= 0 || type.indexOf('wordprocessing') >= 0 || type === 'application/msword') return 'Word Documents';
-    if (['xls','xlsx','csv','ods'].indexOf(ext) >= 0 || type.indexOf('spreadsheet') >= 0 || type === 'text/csv') return 'Spreadsheets';
-    if (['txt','md','json','xml'].indexOf(ext) >= 0 || type.indexOf('text/') === 0 || type === 'application/json' || type === 'application/xml') return 'Text Files';
-    return 'Other Files';
   }
   function nb42Status(input, id) {
     if (!input || !input.parentNode) return null;
@@ -5917,7 +5533,6 @@ async function deleteRoomAny(id){
 
       var body = nbSharedPayload('shared-file', {
         id: uid(), filePath: path, fileName: file.name, fileType: nb42Mime(file),
-        category: nb42RoomFileCategory(file.name, nb42Mime(file)),
         fileSize: file.size, from: nbProfileName(), createdAt: new Date().toISOString()
       });
       var inserted = await dbClient.from('study_room_messages')
@@ -6195,7 +5810,7 @@ async function deleteRoomAny(id){
   function preserveAndResizeBoard(canvas) {
     if (!canvas || !canvas.isConnected || window.NB_BOARD == null) return;
     var state = window.NB_BOARD;
-    if (state.canvas !== canvas || state.loading || state.drawing || NB42_BOARD_RESIZING || !state.ctx) return;
+    if (state.canvas !== canvas || state.loading || state.drawing || state.__nbV41AppendOnly || NB42_BOARD_RESIZING || !state.ctx) return;
     var rect = canvas.getBoundingClientRect();
     if (rect.width < 100 || rect.height < 100) return;
     var pixelRatio = Math.min(1.6, Math.max(1, Number(window.devicePixelRatio) || 1));
@@ -10752,7 +10367,7 @@ async function deleteRoomAny(id){
     var found = findRoomNote(roomId, dbId);
     var room = found.room, note = found.note;
     var userId = window.S && S.auth && S.auth.user && S.auth.user.id ? String(S.auth.user.id) : '';
-    if (!room || !note || !userId || !note.userId || String(note.userId) !== userId) {
+    if (!room || !note || !note.me || !userId || String(note.userId) !== userId) {
       toast('Only the member who created this note can edit it.');
       return;
     }
@@ -10868,14 +10483,9 @@ async function deleteRoomAny(id){
     }).join('');
     var due = task.due ? '<span class="nb-room-meta-chip">Due ' + html(task.due) + '</span>' : '';
     var category = task.category ? '<span class="nb-room-meta-chip">' + html(task.category) + '</span>' : '';
-    var priority = ['high','medium','low'].indexOf(String(task.priority || 'medium').toLowerCase()) >= 0 ? String(task.priority || 'medium').toLowerCase() : 'medium';
-    var priorityLabel = priority.charAt(0).toUpperCase() + priority.slice(1) + ' priority';
-    var priorityChip = '<span class="nb-room-task-priority priority-' + priority + '">' + html(priorityLabel) + '</span>';
     var created = formatDate(task.createdAt || task.time);
-    var mineStatus = mine ? (mine.status || 'todo') : 'todo';
-    var mineStatusChip = '<span class="nb-room-status-pill status-' + html(mineStatus) + '">Your status: ' + html(responseStatusLabel(mineStatus)) + '</span>';
-    var creatorActions = task.me ? '<div class="nb-room-task-owner-actions"><button type="button" class="btn btn-secondary btn-sm" onclick="nbEditRoomTask(' + inlineArg(room.id) + ',' + inlineArg(task.dbId) + ')">Edit task</button><button type="button" class="btn btn-danger btn-sm" onclick="nbDeleteSharedRecord(' + inlineArg(room.id) + ',' + inlineArg(task.dbId) + ')">Delete task</button></div>' : '';
-    return '<article class="card padc nb-room-record-card nb-room-task-card"><div class="nb-room-card-heading"><div class="grow minw"><h3 class="txm semi nb-room-record-title">' + html(task.title || 'Room task') + '</h3><p class="txs muted mt1">Created by ' + html(task.from || 'Room member') + ' · ' + html(created) + '</p><div class="nb-room-meta-row">' + priorityChip + category + due + mineStatusChip + '</div></div>' + creatorActions + '</div>' +
+    var creatorActions = task.me ? '<button type="button" class="btn btn-danger btn-sm" onclick="nbDeleteSharedRecord(' + inlineArg(room.id) + ',' + inlineArg(task.dbId) + ')">Delete task</button>' : '';
+    return '<article class="card padc nb-room-record-card nb-room-task-card"><div class="nb-room-card-heading"><div class="grow minw"><h3 class="txm semi nb-room-record-title">' + html(task.title || 'Room task') + '</h3><p class="txs muted mt1">Created by ' + html(task.from || 'Room member') + ' · ' + html(created) + '</p><div class="nb-room-meta-row">' + category + due + '</div></div>' + creatorActions + '</div>' +
       (task.details ? '<div class="nb-room-task-instructions"><p class="field-label">Instructions and expected result</p><p class="txm nb-room-preserve-text mt1">' + html(task.details) + '</p></div>' : '') +
       '<section class="nb-room-response-panel"><div><h4 class="txm semi">Your individual response</h4><p class="txs muted mt1">Your response and progress are saved separately from other members.</p></div>' +
       '<label class="field-label" for="nbTaskResponse_' + attr(task.id) + '">Describe your work or progress</label><textarea id="nbTaskResponse_' + attr(task.id) + '" class="input" rows="4" maxlength="8000" placeholder="Write your response or describe your progress…">' + html(mine ? mine.response || '' : '') + '</textarea>' +
@@ -10885,23 +10495,15 @@ async function deleteRoomAny(id){
   }
   function renderTasks(room) {
     var tasks = (room.messages || []).filter(function (item) { return item.kind === 'shared-task'; });
-    var priorityOrder = { high: 0, medium: 1, low: 2 };
-    tasks.sort(function (a, b) {
-      var ap = String(a.priority || 'medium').toLowerCase();
-      var bp = String(b.priority || 'medium').toLowerCase();
-      var rank = (priorityOrder[ap] == null ? 1 : priorityOrder[ap]) - (priorityOrder[bp] == null ? 1 : priorityOrder[bp]);
-      return rank || (new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-    });
+    tasks.sort(function (a, b) { return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime(); });
     var cards = tasks.length ? tasks.map(function (task) { return renderTask(room, task); }).join('') : '<div class="empty nb-room-empty"><div class="em">✓</div><h3 class="txm semi">No room tasks yet</h3><p class="txs muted mt1">Create a task for the room. Every member can publish tasks and track their own progress.</p></div>';
     return '<div class="nb-room-scroll-page"><section class="nb-room-record-list" aria-label="Room tasks">' + cards + '</section>' +
-      '<details class="card padc nb-room-create-task-details"><summary class="nb-room-create-task-summary"><span><strong>Create a room task</strong><small>Open the compact form to add a task</small></span><span class="nb-room-create-task-plus" aria-hidden="true">+</span></summary>' +
-      '<section class="nb-room-compose nb-room-task-create-form"><div><p class="txs muted">All authorized room members can publish tasks. Each member’s response and status are saved independently.</p></div>' +
+      '<section class="card padc nb-room-compose"><div><h2 class="txl semi">Create a room task</h2><p class="txs muted mt1">All authorized room members can publish tasks. Every member’s response and status are stored independently.</p></div>' +
       '<div class="nb-room-form-field"><label class="field-label" for="sharedTaskTitle">Task title</label><input id="sharedTaskTitle" class="input" maxlength="160" placeholder="e.g. Review Chapter 3" autocomplete="off"/></div>' +
       '<div class="nb-room-form-field"><label class="field-label" for="sharedTaskCategory">Task category</label><select id="sharedTaskCategory" class="input"><option value="General">General</option><option value="Reading">Reading</option><option value="Research">Research</option><option value="Practice">Practice</option><option value="Group discussion">Group discussion</option><option value="Project / Presentation">Project / Presentation</option><option value="Review">Review</option></select></div>' +
-      '<div class="nb-room-form-field"><label class="field-label" for="sharedTaskPriority">Priority</label><select id="sharedTaskPriority" class="input"><option value="high">High Priority</option><option value="medium" selected>Medium Priority</option><option value="low">Low Priority</option></select></div>' +
       '<div class="nb-room-form-field"><label class="field-label" for="sharedTaskDue">Due date (optional)</label><input id="sharedTaskDue" class="input" type="date"/></div>' +
       '<div class="nb-room-form-field"><label class="field-label" for="sharedTaskDetails">Detailed instructions and expected result</label><textarea id="sharedTaskDetails" class="input" rows="5" maxlength="20000" placeholder="Describe what needs to be completed and the expected result…"></textarea></div>' +
-      '<button type="button" class="btn btn-primary btn-block" id="nbPublishRoomTaskButton" onclick="nbCreateRoomTask(\'' + attr(room.id) + '\')">Publish task to room</button><p id="nbRoomTaskSubmitStatus" class="nb-room-status" role="status" aria-live="polite"></p></section></details></div>';
+      '<button type="button" class="btn btn-primary btn-block" id="nbPublishRoomTaskButton" onclick="nbCreateRoomTask(\'' + attr(room.id) + '\')">Publish task to room</button><p id="nbRoomTaskSubmitStatus" class="nb-room-status" role="status" aria-live="polite"></p></section></div>';
   }
 
   window.nbCreateRoomTask = async function (roomId) {
@@ -10911,17 +10513,14 @@ async function deleteRoomAny(id){
     if (!room || !room.isJoined) { toast('Open a room that you have joined before publishing tasks.'); return; }
     var titleInput = document.getElementById('sharedTaskTitle');
     var categoryInput = document.getElementById('sharedTaskCategory');
-    var priorityInput = document.getElementById('sharedTaskPriority');
     var dueInput = document.getElementById('sharedTaskDue');
     var detailsInput = document.getElementById('sharedTaskDetails');
     var button = document.getElementById('nbPublishRoomTaskButton');
     var title = String(titleInput && titleInput.value || '').trim();
     var category = String(categoryInput && categoryInput.value || 'General').trim();
-    var priority = String(priorityInput && priorityInput.value || 'medium').toLowerCase();
     var due = String(dueInput && dueInput.value || '').trim();
     var details = String(detailsInput && detailsInput.value || '').trim();
     if (!title) { toast('Enter a task title first.'); if (titleInput) titleInput.focus(); return; }
-    if (['high','medium','low'].indexOf(priority) < 0) { toast('Choose a valid task priority.'); return; }
     if (title.length > 160 || details.length > 20000) { toast('The task title or instructions are too long.'); return; }
     if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) { toast('Choose a valid due date.'); return; }
 
@@ -10932,7 +10531,7 @@ async function deleteRoomAny(id){
       var user = await requireUserAndMembership(key);
       var now = new Date().toISOString();
       var payload = sharedPayload('shared-task', {
-        id: makeId(), title: title, category: category || 'General', priority: priority, due: due,
+        id: makeId(), title: title, category: category || 'General', due: due,
         details: details, done: false, from: profileName(), createdAt: now
       });
       var inserted = await dbClient.from('study_room_messages')
@@ -10944,9 +10543,6 @@ async function deleteRoomAny(id){
       if (detailsInput) detailsInput.value = '';
       if (dueInput) dueInput.value = '';
       if (categoryInput) categoryInput.value = 'General';
-      if (priorityInput) priorityInput.value = 'medium';
-      var taskDetails = document.querySelector('.nb-room-create-task-details');
-      if (taskDetails) taskDetails.open = false;
       statusMessage('nbRoomTaskSubmitStatus', 'Your task has been published to the room.', false);
       await refreshMessages(room);
       toast('Task published to the room.');
@@ -10958,72 +10554,6 @@ async function deleteRoomAny(id){
     } finally {
       taskBusy[key] = false;
       if (button && button.isConnected) { button.disabled = false; button.textContent = 'Publish task to room'; }
-    }
-  };
-
-  /* Creator-only editor: update the task message without changing member responses. */
-  window.nbEditRoomTask = async function (roomId, dbId) {
-    var key = String(roomId || '');
-    var room = currentRoom(key);
-    if (!room || !room.isJoined || !dbId) { toast('Open the joined room and select your task again.'); return; }
-    try {
-      var user = await requireUserAndMembership(key);
-      var selected = await dbClient.from('study_room_messages')
-        .select('id,room_id,user_id,body,created_at').eq('id', String(dbId)).eq('room_id', key).maybeSingle();
-      if (selected.error) throw selected.error;
-      if (!selected.data || String(selected.data.user_id) !== String(user.id)) throw new Error('Only the task creator can edit this task.');
-      var original = parsePayload(selected.data.body || '');
-      if (original.kind !== 'shared-task') throw new Error('The selected item is not a room task. Refresh the room and try again.');
-      var priority = ['high','medium','low'].indexOf(String(original.priority || 'medium').toLowerCase()) >= 0 ? String(original.priority || 'medium').toLowerCase() : 'medium';
-      var content = '<div class="f jb aic mb3"><div><h3 class="txl semi">Edit room task</h3><p class="txs muted mt1">Only the task creator can change these details.</p></div><button type="button" class="iconbtn" data-cancel aria-label="Close">' + ic('x',18) + '</button></div>' +
-        '<form id="nbEditRoomTaskForm" class="fc g3">' +
-        '<div class="nb-room-form-field"><label class="field-label" for="nbEditRoomTaskTitle">Task title</label><input id="nbEditRoomTaskTitle" class="input" maxlength="160" required value="' + html(original.title || '') + '" /></div>' +
-        '<div class="nb-room-form-field"><label class="field-label" for="nbEditRoomTaskCategory">Category</label><select id="nbEditRoomTaskCategory" class="input">' + ['General','Reading','Research','Practice','Group discussion','Project / Presentation','Review'].map(function (value) { return '<option value="' + attr(value) + '"' + (String(original.category || 'General') === value ? ' selected' : '') + '>' + html(value) + '</option>'; }).join('') + '</select></div>' +
-        '<div class="nb-room-form-field"><label class="field-label" for="nbEditRoomTaskPriority">Priority</label><select id="nbEditRoomTaskPriority" class="input"><option value="high"' + (priority === 'high' ? ' selected' : '') + '>High Priority</option><option value="medium"' + (priority === 'medium' ? ' selected' : '') + '>Medium Priority</option><option value="low"' + (priority === 'low' ? ' selected' : '') + '>Low Priority</option></select></div>' +
-        '<div class="nb-room-form-field"><label class="field-label" for="nbEditRoomTaskDue">Due date (optional)</label><input id="nbEditRoomTaskDue" class="input" type="date" value="' + attr(original.due || '') + '" /></div>' +
-        '<div class="nb-room-form-field"><label class="field-label" for="nbEditRoomTaskDetails">Instructions</label><textarea id="nbEditRoomTaskDetails" class="input" rows="5" maxlength="20000">' + html(original.details || '') + '</textarea></div>' +
-        '<p id="nbEditRoomTaskError" class="nb-room-status" role="alert"></p><div class="f g2"><button type="button" class="btn btn-secondary grow" data-cancel>Cancel</button><button type="submit" class="btn btn-primary grow" id="nbEditRoomTaskSave">Save changes</button></div></form>';
-      var panel = sheet(content);
-      panel.querySelectorAll('[data-cancel]').forEach(function (node) { node.onclick = closeTop; });
-      panel.querySelector('#nbEditRoomTaskForm').onsubmit = async function (event) {
-        event.preventDefault();
-        var title = String(panel.querySelector('#nbEditRoomTaskTitle').value || '').trim();
-        var category = String(panel.querySelector('#nbEditRoomTaskCategory').value || 'General');
-        var selectedPriority = String(panel.querySelector('#nbEditRoomTaskPriority').value || 'medium').toLowerCase();
-        var due = String(panel.querySelector('#nbEditRoomTaskDue').value || '').trim();
-        var details = String(panel.querySelector('#nbEditRoomTaskDetails').value || '').trim();
-        var errorNode = panel.querySelector('#nbEditRoomTaskError');
-        var saveButton = panel.querySelector('#nbEditRoomTaskSave');
-        if (!title) { errorNode.textContent = 'Enter a task title.'; return; }
-        if (title.length > 160 || details.length > 20000) { errorNode.textContent = 'The title or instructions are too long.'; return; }
-        if (['high','medium','low'].indexOf(selectedPriority) < 0) { errorNode.textContent = 'Choose a valid priority.'; return; }
-        if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) { errorNode.textContent = 'Choose a valid due date.'; return; }
-        saveButton.disabled = true; saveButton.textContent = 'Saving…'; errorNode.textContent = '';
-        try {
-          var updatedPayload = sharedPayload('shared-task', Object.assign({}, original, {
-            title: title, category: category, priority: selectedPriority, due: due,
-            details: details, editedAt: new Date().toISOString()
-          }));
-          var updated = await dbClient.from('study_room_messages').update({ body: updatedPayload })
-            .eq('id', String(dbId)).eq('room_id', key).eq('user_id', String(user.id))
-            .eq('body', String(selected.data.body || ''))
-            .select('id,room_id,user_id,body,created_at').maybeSingle();
-          if (updated.error) throw updated.error;
-          if (!updated.data) throw new Error('The task changed before this edit was saved. Refresh the room and try again.');
-          upsertLocalMessage(room, updated.data.id, user.id, updatedPayload, updated.data.created_at);
-          await refreshMessages(room);
-          closeTop();
-          render();
-          toast('Room task updated.');
-        } catch (saveError) {
-          console.error('Room task update failed:', saveError);
-          errorNode.textContent = 'Could not save changes: ' + (saveError && saveError.message ? saveError.message : 'Unexpected error.');
-          saveButton.disabled = false; saveButton.textContent = 'Save changes';
-        }
-      };
-    } catch (error) {
-      console.error('Room task could not be loaded for editing:', error);
-      toast('Could not open task editing: ' + (error && error.message ? error.message : 'Unexpected error.'));
     }
   };
 
@@ -11077,150 +10607,6 @@ async function deleteRoomAny(id){
     }
   };
 
-  var NB_ROOM_FILE_CATEGORIES = [
-    { name: 'All Files', icon: '📁', description: 'Every file and shared link in this room' },
-    { name: 'PDF Documents', icon: '📕', description: 'PDF study materials' },
-    { name: 'Images', icon: '🖼️', description: 'Photos, diagrams, and screenshots' },
-    { name: 'Videos', icon: '🎬', description: 'Video lessons and recordings' },
-    { name: 'Links', icon: '🔗', description: 'Shared websites and external file links' },
-    { name: 'Word Documents', icon: '📘', description: 'DOC and DOCX documents' },
-    { name: 'Spreadsheets', icon: '📊', description: 'Excel and CSV files' },
-    { name: 'Audio Files', icon: '🎧', description: 'Audio recordings and sound files' },
-    { name: 'Text Files', icon: '📝', description: 'TXT, Markdown, and data text files' },
-    { name: 'Other Files', icon: '🗂️', description: 'Other supported file types' }
-  ];
-  window.__NB_ROOM_FILE_SELECTION = window.__NB_ROOM_FILE_SELECTION || Object.create(null);
-
-  function safeRoomLink(value) {
-    try {
-      var parsed = new URL(String(value || '').trim());
-      if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password) return null;
-      return parsed;
-    } catch (_) { return null; }
-  }
-  function roomFileCategory(item) {
-    if (item && !item.filePath && (item.kind === 'link' || item.kind === 'file') && item.url) return 'Links';
-    var name = String(item && item.fileName || '').toLowerCase();
-    var ext = name.indexOf('.') >= 0 ? name.split('.').pop() : '';
-    var mime = String(item && item.fileType || '').toLowerCase();
-    if (mime.indexOf('image/') === 0 || ['png','jpg','jpeg','webp','gif'].indexOf(ext) >= 0) return 'Images';
-    if (mime.indexOf('video/') === 0 || ['mp4','webm','mov','m4v'].indexOf(ext) >= 0) return 'Videos';
-    if (mime.indexOf('audio/') === 0 || ['mp3','wav','m4a','ogg','aac','flac'].indexOf(ext) >= 0) return 'Audio Files';
-    if (ext === 'pdf' || mime === 'application/pdf') return 'PDF Documents';
-    if (['doc','docx','odt','rtf'].indexOf(ext) >= 0 || mime.indexOf('wordprocessing') >= 0 || mime === 'application/msword') return 'Word Documents';
-    if (['xls','xlsx','csv','ods'].indexOf(ext) >= 0 || mime.indexOf('spreadsheet') >= 0 || mime === 'text/csv') return 'Spreadsheets';
-    if (['txt','md','json','xml'].indexOf(ext) >= 0 || mime.indexOf('text/') === 0 || mime === 'application/json' || mime === 'application/xml') return 'Text Files';
-    return 'Other Files';
-  }
-  function roomFileItems(room) {
-    var entries = [], seen = Object.create(null);
-    (room.messages || []).forEach(function (item) {
-      if (!item) return;
-      var isStored = !!(item.filePath && ['shared-file','shared-note'].indexOf(item.kind) >= 0);
-      var isLink = !item.filePath && ['link','file'].indexOf(item.kind) >= 0 && !!safeRoomLink(item.url);
-      if (!isStored && !isLink) return;
-      var key = isStored ? 'storage:' + String(item.filePath) : 'url:' + String(safeRoomLink(item.url).href);
-      if (seen[key] != null) {
-        if (item.kind === 'shared-file' && entries[seen[key]].kind === 'shared-note') entries[seen[key]] = item;
-        return;
-      }
-      seen[key] = entries.length;
-      entries.push(Object.assign({}, item, { category: isLink ? 'Links' : roomFileCategory(item) }));
-    });
-    entries.sort(function (a, b) {
-      var at = new Date(a.createdAt || a.time || 0).getTime() || 0;
-      var bt = new Date(b.createdAt || b.time || 0).getTime() || 0;
-      return bt - at;
-    });
-    return entries;
-  }
-  function roomFileIcon(item) {
-    var category = roomFileCategory(item);
-    var icons = { 'PDF Documents':'📕','Images':'🖼️','Videos':'🎬','Links':'🔗','Word Documents':'📘','Spreadsheets':'📊','Audio Files':'🎧','Text Files':'📝','Other Files':'📄' };
-    return icons[category] || '📄';
-  }
-  function renderRoomFileCard(room, item) {
-    var name = item.fileName || item.title || item.text || (item.url ? (safeRoomLink(item.url).hostname) : 'Shared file');
-    var category = roomFileCategory(item);
-    var details = item.filePath
-      ? html((String(item.fileType || '').split('/').pop() || fileExtension(name) || 'file').toUpperCase()) + ' · ' + html(formatBytes(item.fileSize || 0))
-      : 'External link';
-    var when = formatDate(item.createdAt || item.time);
-    var actions = '';
-    if (item.filePath) {
-      actions = '<div class="nb-room-files-actions"><button type="button" class="btn btn-secondary btn-sm" onclick="nbOpenRoomFile(' + inlineArg(room.id) + ',' + inlineArg(item.filePath) + ',false,' + inlineArg(name) + ',' + inlineArg(item.fileType || '') + ')">Preview</button><button type="button" class="btn btn-primary btn-sm" onclick="nbOpenRoomFile(' + inlineArg(room.id) + ',' + inlineArg(item.filePath) + ',true,' + inlineArg(name) + ',' + inlineArg(item.fileType || '') + ')">Download</button>' + (item.kind === 'shared-file' && item.me ? '<button type="button" class="btn btn-danger btn-sm" onclick="nbDeleteSharedRecord(' + inlineArg(room.id) + ',' + inlineArg(item.dbId) + ')">Delete</button>' : '') + '</div>';
-    } else {
-      var parsed = safeRoomLink(item.url);
-      if (parsed) actions = '<div class="nb-room-files-actions"><a class="btn btn-primary btn-sm" href="' + attr(parsed.href) + '" target="_blank" rel="noopener noreferrer">Open link ↗</a></div>';
-    }
-    return '<article class="card padc nb-room-file-card"><div class="nb-room-file-card-main"><span class="nb-room-file-card-icon" aria-hidden="true">' + roomFileIcon(item) + '</span><div class="grow minw"><h3 class="txm semi nb-room-file-card-title">' + html(name) + '</h3><p class="txs muted mt1">' + details + '</p><p class="txs muted mt1">' + html(item.from || 'Room member') + ' · ' + html(when) + '</p></div></div>' + actions + '</article>';
-  }
-  function renderRoomFiles(room) {
-    var entries = roomFileItems(room);
-    var selected = window.__NB_ROOM_FILE_SELECTION[String(room.id)];
-    if (selected == null || selected === '') selected = '__folders__';
-    if (selected !== '__folders__' && !NB_ROOM_FILE_CATEGORIES.some(function (item) { return item.name === selected; })) selected = '__folders__';
-    window.__NB_ROOM_FILE_SELECTION[String(room.id)] = selected;
-    var folderOpen = selected !== '__folders__';
-    var filtered = !folderOpen ? [] : (selected === 'All Files' ? entries : entries.filter(function (item) { return roomFileCategory(item) === selected; }));
-    var categoryCards = NB_ROOM_FILE_CATEGORIES.map(function (category) {
-      var count = category.name === 'All Files' ? entries.length : entries.filter(function (item) { return roomFileCategory(item) === category.name; }).length;
-      return '<button type="button" class="nb-room-folder-card" aria-pressed="false" onclick="nbSetRoomFileCategory(' + inlineArg(room.id) + ',' + inlineArg(category.name) + ')"><span class="nb-room-folder-icon" aria-hidden="true">' + category.icon + '</span><span class="nb-room-folder-copy"><strong>' + html(category.name) + '</strong><small>' + html(category.description) + '</small></span><span class="nb-room-folder-count">' + count + '</span></button>';
-    }).join('');
-    var cards = filtered.length ? filtered.map(function (item) { return renderRoomFileCard(room, item); }).join('') : '<div class="empty nb-room-files-empty"><div class="em">' + (selected === 'All Files' ? '📁' : '🗂️') + '</div><h3 class="txm semi">' + (selected === 'All Files' ? 'No files yet' : 'This folder is empty') + '</h3><p class="txs muted mt1">' + (selected === 'All Files' ? 'Upload a file or add a link to start organizing this room.' : 'Files added to this room in this category will appear here automatically.') + '</p></div>';
-    var topActions = '<div class="nb-room-files-header-actions"><label class="btn btn-primary nb-room-upload-label" for="roomFileInput">' + ic('upload', 16) + '<span>Upload file</span></label><button type="button" class="btn btn-secondary" onclick="nbAddRoomFileLink(' + inlineArg(room.id) + ')">' + ic('link', 16) + '<span>Add link</span></button><button type="button" class="btn btn-primary nb-room-upload-submit" onclick="nbUploadRoomFile(' + inlineArg(room.id) + ')">' + ic('send', 15) + '<span>Upload and share</span></button></div>';
-    var input = '<input id="roomFileInput" type="file" class="nb-room-hidden-file-input" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov,.m4v,.mp3,.wav,.m4a,.ogg,.aac,.flac,.zip,.rar,.7z,.json,.xml,.rtf,.epub,.odt,.ods,.odp" /><p id="nb42RoomFileStatus" class="nb-room-status" role="status" aria-live="polite"></p>';
-    var mainContent = folderOpen
-      ? '<section class="nb-room-folder-view"><header class="nb-room-folder-view-header"><button type="button" class="btn btn-secondary btn-sm" onclick="nbBackToRoomFolders(' + inlineArg(room.id) + ')">' + ic('chevL', 15) + '<span>Back to folders</span></button><div class="nb-room-folder-view-title"><h3 class="txm semi">' + html(selected) + '</h3><p class="txs muted">' + filtered.length + (filtered.length === 1 ? ' item' : ' items') + '</p></div></header><div class="nb-room-files-list" aria-live="polite">' + cards + '</div></section>'
-      : '<section class="nb-room-folder-grid" aria-label="File categories">' + categoryCards + '</section>';
-    return '<div class="nb-room-scroll-page nb-room-files-page"><header class="nb-room-files-header"><div><h2 class="txl semi">Room files</h2><p class="txs muted mt1">Open a folder to view its contents. Files are stored once in the room’s private storage.</p></div>' + topActions + '</header>' + input + mainContent + '</div>';
-  }
-  window.nbSetRoomFileCategory = function (roomId, category) {
-    var allowed = NB_ROOM_FILE_CATEGORIES.some(function (item) { return item.name === String(category); });
-    if (!allowed) return;
-    window.__NB_ROOM_FILE_SELECTION[String(roomId)] = String(category);
-    if (typeof window.render === 'function') window.render();
-  };
-  window.nbBackToRoomFolders = function (roomId) {
-    window.__NB_ROOM_FILE_SELECTION[String(roomId)] = '__folders__';
-    if (typeof window.render === 'function') window.render();
-  };
-  window.nbAddRoomFileLink = function (roomId) {
-    var room = currentRoom(roomId);
-    if (!room || !room.isShared || !room.isJoined) { toast('Open a joined room before adding a link.'); return; }
-    var markup = '<div class="f jb aic mb3"><div><h3 class="txl semi">Add a room link</h3><p class="txs muted mt1">Share a website or learning resource with room members.</p></div><button type="button" class="iconbtn" data-close aria-label="Close">' + ic('x',18) + '</button></div>' +
-      '<form id="nbRoomFileLinkForm" class="fc g3"><label class="field-label" for="nbRoomFileLinkUrl">Website URL</label><input id="nbRoomFileLinkUrl" class="input" type="url" inputmode="url" placeholder="https://example.com/resource" required /><label class="field-label" for="nbRoomFileLinkTitle">Link title (optional)</label><input id="nbRoomFileLinkTitle" class="input" maxlength="120" placeholder="e.g. Biology review guide"/><p class="txs muted">Only HTTP and HTTPS links are accepted. Room access rules still apply.</p><p id="nbRoomFileLinkError" class="nb-room-status" role="alert"></p><div class="f g2"><button type="button" class="btn btn-secondary grow" data-close>Cancel</button><button type="submit" class="btn btn-primary grow" id="nbRoomFileLinkSubmit">Add link</button></div></form>';
-    var panel = sheet(markup);
-    panel.querySelectorAll('[data-close]').forEach(function (button) { button.onclick = closeTop; });
-    panel.querySelector('#nbRoomFileLinkForm').onsubmit = async function (event) {
-      event.preventDefault();
-      var parsed = safeRoomLink(panel.querySelector('#nbRoomFileLinkUrl').value);
-      var title = String(panel.querySelector('#nbRoomFileLinkTitle').value || '').trim();
-      var errorNode = panel.querySelector('#nbRoomFileLinkError');
-      var button = panel.querySelector('#nbRoomFileLinkSubmit');
-      if (!parsed) { errorNode.textContent = 'Enter a valid HTTP or HTTPS URL.'; return; }
-      if (title.length > 120) { errorNode.textContent = 'The title must be 120 characters or fewer.'; return; }
-      button.disabled = true; button.textContent = 'Adding…'; errorNode.textContent = '';
-      try {
-        var user = await requireUserAndMembership(room.id);
-        var displayTitle = title || parsed.hostname;
-        var payload = sharedPayload('link', { id: makeId(), url: parsed.href, title: displayTitle, text: displayTitle, from: profileName(), createdAt: new Date().toISOString() });
-        var inserted = await dbClient.from('study_room_messages').insert({ room_id: String(room.id), user_id: user.id, body: payload }).select('id,room_id,user_id,body,created_at').single();
-        if (inserted.error) throw inserted.error;
-        upsertLocalMessage(room, inserted.data.id, user.id, payload, inserted.data.created_at);
-        await refreshMessages(room);
-        window.__NB_ROOM_FILE_SELECTION[String(room.id)] = 'Links';
-        closeTop();
-        render();
-        toast('Link added to the room Files folder.');
-      } catch (error) {
-        console.error('Room link could not be added:', error);
-        errorNode.textContent = 'Could not add link: ' + (error && error.message ? error.message : 'Unexpected error.');
-        button.disabled = false; button.textContent = 'Add link';
-      }
-    };
-  };
-
   /* Pass original file metadata into the existing private Storage preview pipeline. */
   var previousOpenRoomFile = window.nbOpenRoomFile;
   window.nbOpenRoomFile = function (roomId, path, download, fileName, fileType) {
@@ -11239,7 +10625,6 @@ async function deleteRoomAny(id){
   window.roomTabBody = function (room) {
     if (room && room.isShared && room.isJoined && window.UI && UI.roomTab === 'notes') return renderNotes(room);
     if (room && room.isShared && room.isJoined && window.UI && UI.roomTab === 'tasks') return renderTasks(room);
-    if (room && room.isShared && room.isJoined && window.UI && UI.roomTab === 'files') return renderRoomFiles(room);
     return previousRoomTabBody ? previousRoomTabBody(room) : '<div class="empty"><p class="txm muted">This room section is unavailable.</p></div>';
   };
   try { roomTabBody = window.roomTabBody; } catch (error) { /* window renderer is used by the router */ }
@@ -11367,118 +10752,6 @@ async function deleteRoomAny(id){
     }
     @media(max-width:340px){.nb-room-file-actions,.nb-room-record-actions{grid-template-columns:1fr}}
     @media(min-width:700px){.nb-room-scroll-page{padding:18px;gap:16px}.nb-room-compose,.nb-room-record-card{padding:18px}}
-    /* Shared Notes: keep attachment actions in their own full-width area. */
-    .nb-room-attachment{display:block!important;box-sizing:border-box;width:100%;max-width:100%;min-width:0;overflow:visible}
-    .nb-room-attachment .nb-room-file-heading{display:flex;box-sizing:border-box;width:100%;min-width:0}
-    .nb-room-attachment .nb-room-file-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow:visible}
-    .nb-room-attachment .nb-room-file-actions .btn{display:flex!important;width:100%;max-width:100%;min-width:0;min-height:46px;height:auto;margin:0;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
-    /* Task priorities, compact composer, and mobile-safe creator controls. */
-    .nb-room-task-priority{display:inline-flex;align-items:center;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:750;white-space:nowrap;background:var(--secondary);color:var(--fg)}
-    .nb-room-task-priority.priority-high{background:rgba(220,38,38,.12);color:#dc2626}
-    .nb-room-task-priority.priority-medium{background:rgba(217,119,6,.13);color:#b45309}
-    .nb-room-task-priority.priority-low{background:rgba(22,163,74,.12);color:#15803d}
-    .nb-room-task-owner-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap;flex:0 1 auto}
-    .nb-room-task-owner-actions .btn{min-height:40px;white-space:normal}
-    .nb-room-create-task-details{width:100%;box-sizing:border-box;flex:0 0 auto}
-    .nb-room-create-task-details>summary{list-style:none}
-    .nb-room-create-task-details>summary::-webkit-details-marker{display:none}
-    .nb-room-create-task-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;cursor:pointer}
-    .nb-room-create-task-summary>span:first-child{display:flex;flex-direction:column;gap:3px;min-width:0}
-    .nb-room-create-task-summary strong{font-size:14px}
-    .nb-room-create-task-summary small{font-size:11px;color:var(--muted-fg)}
-    .nb-room-create-task-plus{display:flex;align-items:center;justify-content:center;width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:var(--secondary);font-size:23px;line-height:1;transition:transform .18s ease}
-    .nb-room-create-task-details[open] .nb-room-create-task-plus{transform:rotate(45deg)}
-    .nb-room-task-create-form{margin-top:14px}
-    /* Categorized room file manager: folder-first navigation and adjacent upload/link actions. */
-    .nb-room-files-page{gap:14px}
-    .nb-room-files-header{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;min-width:0}
-    .nb-room-files-header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
-    .nb-room-files-header-actions .btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
-    .nb-room-hidden-file-input{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
-    .nb-room-folder-view{display:flex;flex-direction:column;gap:14px;min-width:0;width:100%}
-    .nb-room-folder-view-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0}
-    .nb-room-folder-view-title{min-width:0}
-    .nb-room-folder-view .nb-room-files-list{display:flex;flex-direction:column;gap:10px;min-width:0;width:100%}
-    .nb-room-folder-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;min-width:0}
-    .nb-room-folder-card{display:flex;align-items:center;gap:10px;min-width:0;width:100%;padding:13px;border:1px solid var(--border);border-radius:14px;background:var(--card);text-align:left;box-sizing:border-box;cursor:pointer}
-    .nb-room-folder-card:focus-visible,.nb-room-files-header-actions .btn:focus-visible,.nb-room-folder-view-header .btn:focus-visible{outline:3px solid rgba(37,99,235,.35);outline-offset:2px}
-    .nb-room-folder-copy{display:flex;flex:1 1 auto;flex-direction:column;gap:3px;min-width:0}
-    .nb-room-folder-copy strong{font-size:13px;overflow-wrap:anywhere}
-    .nb-room-folder-copy small{font-size:11px;color:var(--muted-fg);line-height:1.35;overflow-wrap:anywhere}
-    .nb-room-folder-count{display:inline-flex;align-items:center;justify-content:center;min-width:27px;height:27px;padding:0 7px;border-radius:999px;background:var(--secondary);font-size:11px;font-weight:750;flex:0 0 auto}
-    .nb-room-folder-icon{font-size:23px;line-height:1;flex:0 0 auto}
-    .nb-room-upload-submit{background:#0F766E!important;color:#fff!important;border-color:#0F766E!important}
-    .nb-room-files-empty{width:100%;box-sizing:border-box}
-    /* High-contrast Shared Notes attachment actions. */
-    .nb-room-file-actions [data-note-action="preview"]{background:#2563EB!important;border-color:#2563EB!important;color:#fff!important}
-    .nb-room-file-actions [data-note-action="preview"] svg{color:#fff!important}
-    .nb-room-file-actions [data-note-action="replace"]{background:#0F766E!important;border-color:#0F766E!important;color:#fff!important}
-    .nb-room-file-actions [data-note-action="replace"] svg{color:#fff!important}
-    .nb-room-file-actions [data-note-action="preview"]:hover{background:#1D4ED8!important}
-    .nb-room-file-actions [data-note-action="replace"]:hover{background:#0D5F59!important}
-    .nb-room-file-actions [data-note-action="preview"]:focus-visible,.nb-room-file-actions [data-note-action="replace"]:focus-visible{outline:3px solid rgba(37,99,235,.35);outline-offset:2px}
-    .nb-room-file-actions [data-note-action="preview"],.nb-room-file-actions [data-note-action="replace"]{font-weight:700}
-    @media(max-width:600px){
-      .nb-room-files-header{align-items:stretch}
-      .nb-room-files-header-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-      .nb-room-files-header-actions .btn{width:100%;min-width:0;white-space:normal;padding:8px 7px}
-      .nb-room-files-header-actions .nb-room-upload-submit{grid-column:1/-1}
-      .nb-room-folder-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-      .nb-room-folder-card{padding:11px 9px;gap:7px}
-      .nb-room-folder-icon{font-size:20px}
-      .nb-room-folder-copy strong{font-size:12px}
-      .nb-room-folder-copy small{font-size:10px}
-    }
-    @media(max-width:360px){.nb-room-folder-grid{grid-template-columns:1fr}.nb-room-files-header-actions{grid-template-columns:1fr}.nb-room-files-header-actions .nb-room-upload-submit{grid-column:auto}}
-
-    .nb-room-files-header,.nb-room-files-list-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
-    .nb-room-files-header-actions{display:flex;gap:8px;flex-wrap:wrap}
-    .nb-room-files-header-actions .btn,.nb-room-upload-label{min-height:42px;white-space:nowrap}
-    .nb-room-folder-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:9px;width:100%;min-width:0}
-    .nb-room-folder-card{display:flex;align-items:center;gap:10px;min-width:0;min-height:82px;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--card);color:var(--fg);text-align:left;cursor:pointer;box-sizing:border-box;transition:border-color .16s ease,background .16s ease}
-    .nb-room-folder-card.is-active{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 8%,var(--card))}
-    .nb-room-folder-card:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
-    .nb-room-folder-icon{display:flex;align-items:center;justify-content:center;flex:0 0 38px;width:38px;height:38px;border-radius:11px;background:var(--secondary);font-size:20px}
-    .nb-room-folder-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
-    .nb-room-folder-copy strong{font-size:12px;overflow-wrap:anywhere}
-    .nb-room-folder-copy small{font-size:10px;line-height:1.35;color:var(--muted-fg);overflow-wrap:anywhere}
-    .nb-room-folder-count{display:flex;align-items:center;justify-content:center;min-width:25px;height:25px;padding:0 6px;border-radius:999px;background:var(--secondary);font-size:11px;font-weight:750}
-    .nb-room-files-section{display:flex;flex-direction:column;gap:12px;min-width:0}
-    .nb-room-upload-panel{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border:1px dashed var(--border);border-radius:13px;background:var(--secondary)}
-    .nb-room-upload-panel>p{flex:1 1 100%;line-height:1.45}
-    .nb-room-upload-panel input{flex:1 1 220px;min-width:0;height:auto;padding:8px;font-size:12px}
-    .nb-room-upload-panel>.btn{flex:0 1 auto;min-height:42px}
-    .nb-room-files-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;min-width:0}
-    .nb-room-file-card{min-width:0;box-sizing:border-box;overflow:hidden}
-    .nb-room-file-card-main{display:flex;align-items:flex-start;gap:10px;min-width:0}
-    .nb-room-file-card-icon{display:flex;align-items:center;justify-content:center;flex:0 0 38px;width:38px;height:38px;border-radius:11px;background:var(--secondary);font-size:20px}
-    .nb-room-file-card-title{overflow-wrap:anywhere;word-break:break-word}
-    .nb-room-files-actions{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;margin-top:12px}
-    .nb-room-files-actions .btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;flex:1 1 90px;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center}
-    .nb-room-files-empty{grid-column:1/-1;padding:22px 12px}
-    @media(max-width:520px){
-      .nb-room-files-header{align-items:flex-start;flex-direction:column}
-      .nb-room-files-header-actions{width:100%}
-      .nb-room-files-header-actions .btn{width:100%}
-      .nb-room-folder-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-      .nb-room-folder-card{min-height:76px;padding:9px;gap:7px}
-      .nb-room-folder-icon{width:32px;height:32px;flex-basis:32px;font-size:17px}
-      .nb-room-folder-copy strong{font-size:11px}
-      .nb-room-folder-copy small{display:none}
-      .nb-room-folder-count{min-width:22px;height:22px}
-      .nb-room-files-list{grid-template-columns:minmax(0,1fr)}
-      .nb-room-files-list-heading{align-items:flex-start}
-      .nb-room-upload-label{flex:0 0 auto}
-      .nb-room-upload-panel input,.nb-room-upload-panel>.btn{flex:1 1 100%;width:100%}
-      .nb-room-card-heading{flex-wrap:wrap}
-      .nb-room-task-owner-actions{width:100%;justify-content:flex-start}
-      .nb-room-task-owner-actions .btn{flex:1 1 100px}
-      .nb-room-attachment .nb-room-file-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
-    }
-    @media(max-width:340px){
-      .nb-room-folder-grid{grid-template-columns:minmax(0,1fr)}
-      .nb-room-attachment .nb-room-file-actions{grid-template-columns:minmax(0,1fr)}
-    }
   `;
   if (!document.getElementById(styles.id)) document.head.appendChild(styles);
   window.NEXTBYTE_STUDY_ROOM_NOTES_TASKS_FIX = '1.5.0-post-save-note-attachment-workflow-and-mobile-actions';
@@ -11660,14 +10933,10 @@ async function deleteRoomAny(id){
   };
   function noteItemFromRow(row, user, isLocalCommit) {
     var item = parse(row.body || '');
-    var authorId = row && row.user_id != null ? String(row.user_id) : '';
-    var authenticatedId = user && user.id != null ? String(user.id) : '';
     item = Object.assign({}, item, {
       dbId: row.id,
-      /* Never substitute the viewing user's ID when the database author is
-         missing. Ownership must always come from study_room_messages.user_id. */
-      userId: authorId,
-      me: !!(authorId && authenticatedId && authorId === authenticatedId),
+      userId: row.user_id || user.id,
+      me: String(row.user_id || user.id) === String(user.id),
       from: item.from || currentUserName(),
       createdAt: row.created_at || item.createdAt || new Date().toISOString()
     });
@@ -11758,29 +11027,6 @@ async function deleteRoomAny(id){
       if (retry.error || !retry.data) throw new Error('Could not restore verified room-owner membership: ' + repair.error.message);
     }
     return user;
-  }
-  /* Fetch the persisted note row after verifying the live Supabase identity
-     and room membership. This is the authorization source of truth; cached
-     note.me / note.userId flags are presentation hints only. */
-  async function verifiedSavedNote(roomId, dbId, room) {
-    var id = String(roomId || '');
-    if (!id || !String(dbId || '')) throw new Error('The saved note reference is incomplete. Reopen the note and try again.');
-    var user = await verifiedMembership(id, room);
-    var result = await dbClient.from('study_room_messages')
-      .select('id,room_id,user_id,body,created_at')
-      .eq('id', String(dbId)).eq('room_id', id).maybeSingle();
-    if (result.error) throw new Error('Could not verify the saved note: ' + result.error.message);
-    if (!result.data) throw new Error('This saved note could not be found in this room. Refresh the room and try again.');
-    var row = result.data;
-    if (String(row.room_id) !== id) throw new Error('This note belongs to a different room.');
-    var parsed = parse(row.body || '');
-    if (!parsed || parsed.kind !== 'shared-note') throw new Error('The selected record is not a valid shared note.');
-    if (!row.user_id || String(row.user_id) !== String(user.id)) {
-      throw new Error('Only the member who originally created this note can manage its attachment.');
-    }
-    var item = noteItemFromRow(row, user, false);
-    item.me = true;
-    return { user: user, row: row, note: item };
   }
   async function queryCommittedNote(roomId, userId, body) {
     return await dbClient.from('study_room_messages').select('id,room_id,user_id,body,created_at')
@@ -11883,20 +11129,18 @@ async function deleteRoomAny(id){
   /* File uploads now happen only after a note record exists. The modal below is
      tied to one saved note ID, and creator + room membership are checked again
      before Storage upload and before updating the note's attachment metadata. */
-  window.nbManageRoomNoteAttachment = async function (roomId, dbId) {
+  window.nbManageRoomNoteAttachment = function (roomId, dbId) {
     function escapeMarkup(value) { return String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
     var id = String(roomId || '');
     var room = roomFor(id);
-    if (!room || !dbId) { notify('Open the saved note again before managing its attachment.'); return; }
-    var verified;
-    try {
-      verified = await verifiedSavedNote(id, dbId, room);
-    } catch (verifyError) {
-      console.error('Saved-note ownership verification failed:', verifyError);
-      notify('Could not open attachment management: ' + (verifyError && verifyError.message ? verifyError.message : 'Please refresh the room and try again.'));
+    var note = room && (room.messages || []).find(function (item) {
+      return item.kind === 'shared-note' && String(item.dbId) === String(dbId);
+    });
+    var userId = window.S && S.auth && S.auth.user && S.auth.user.id ? String(S.auth.user.id) : '';
+    if (!room || !note || !note.me || !userId || String(note.userId) !== userId) {
+      notify('Only the member who created this note can add or replace its attachment.');
       return;
     }
-    var note = verified.note;
 
     var modal = document.createElement('div');
     modal.className = 'nb-room-note-modal nb-room-attachment-modal';
@@ -11990,15 +11234,11 @@ async function deleteRoomAny(id){
       var uploadConfirmed = false;
       var commitUnknown = false;
       try {
-        setStatus('Verifying your sign-in, room access, and note ownership…', false);
-        var latestRoom = roomFor(id) || room;
-        /* Re-read the database row after file selection. Android/PWA navigation
-           can redraw room state while the native file picker is open, so no
-           authorization decision is made from the cached note.me flag. */
-        var verifiedLatest = await verifiedSavedNote(id, dbId, latestRoom);
-        var user = verifiedLatest.user;
-        var latestRow = verifiedLatest.row;
-        var latestNote = verifiedLatest.note;
+        var latestRoom = roomFor(id);
+        var latestNote = latestRoom && (latestRoom.messages || []).find(function (item) { return item.kind === 'shared-note' && String(item.dbId) === String(dbId); });
+        if (!latestNote || !latestNote.me || String(latestNote.userId) !== String(window.S && S.auth && S.auth.user && S.auth.user.id || '')) throw new Error('The note owner could not be verified. Reopen this note and try again.');
+        var user = await verifiedMembership(id, latestRoom);
+        if (String(user.id) !== String(latestNote.userId)) throw new Error('Only the original note creator can add or replace this attachment.');
         previousPath = latestNote.filePath || null;
         newPath = id + '/' + user.id + '/notes/' + String(latestNote.id || dbId) + '_' + Date.now() + '_' + uniqueToken() + '_' + safeName(selectedFile.name);
         setStatus('Uploading ' + selectedFile.name + ' to private room storage…', false);
@@ -12019,7 +11259,6 @@ async function deleteRoomAny(id){
         try {
           updateResult = await dbClient.from('study_room_messages').update({ body: updatedBody })
             .eq('id', String(dbId)).eq('room_id', id).eq('user_id', String(user.id))
-            .eq('body', String(latestRow.body || ''))
             .select('id,room_id,user_id,body,created_at').maybeSingle();
         } catch (updateError) { updateResult = { error: updateError }; }
         var savedRow = updateResult && updateResult.data && updateResult.data.id && !updateResult.error ? updateResult.data : null;
@@ -12077,277 +11316,518 @@ async function deleteRoomAny(id){
     var firstControl = modal.querySelector('#nbManageRoomNoteFile');
     if (firstControl && firstControl.focus) firstControl.focus();
   };
-
-  /* Attachment removal follows the same authoritative ownership check as
-     upload/replace. The database reference is cleared and verified before the
-     old private Storage object is deleted. */
-  window.nbRemoveRoomNoteAttachment = async function (roomId, dbId) {
-    var id = String(roomId || '');
-    var room = roomFor(id);
-    if (!room || !dbId) { notify('Open the saved note again before removing its attachment.'); return; }
-    var verified;
-    try { verified = await verifiedSavedNote(id, dbId, room); }
-    catch (error) {
-      console.error('Saved-note removal ownership verification failed:', error);
-      notify('Could not verify note ownership: ' + (error && error.message ? error.message : 'Refresh the room and try again.'));
-      return;
-    }
-    if (!verified.note.filePath) { notify('This note does not have an attachment to remove.'); return; }
-    if (typeof window.confirmSheet !== 'function') { notify('The confirmation dialog is unavailable. Refresh NEXTBYTE and try again.'); return; }
-    window.confirmSheet({
-      title: 'Remove this attachment?',
-      message: 'The note itself will remain in the room. The attached file will no longer be available to room members.',
-      confirmLabel: 'Remove attachment', danger: true,
-      onConfirm: async function () {
-        var newVerified;
-        try {
-          newVerified = await verifiedSavedNote(id, dbId, roomFor(id) || room);
-          var user = newVerified.user;
-          var row = newVerified.row;
-          var note = newVerified.note;
-          var oldPath = note.filePath;
-          if (!oldPath) { notify('The attachment has already been removed.'); return; }
-          var updatedBody = payload('shared-note', {
-            id: note.id, title: note.title || 'Shared study note', text: note.text || '',
-            filePath: null, fileName: null, fileSize: null, fileType: null,
-            from: note.from || currentUserName(), createdAt: note.createdAt || row.created_at || new Date().toISOString(),
-            editedAt: new Date().toISOString()
-          });
-          var updated = await dbClient.from('study_room_messages').update({ body: updatedBody })
-            .eq('id', String(dbId)).eq('room_id', id).eq('user_id', String(user.id))
-            .eq('body', String(row.body || ''))
-            .select('id,room_id,user_id,body,created_at').maybeSingle();
-          if (updated.error) throw updated.error;
-          var savedRow = updated.data || null;
-          if (!savedRow) {
-            var verifyUpdate = await dbClient.from('study_room_messages').select('id,room_id,user_id,body,created_at')
-              .eq('id', String(dbId)).eq('room_id', id).eq('user_id', String(user.id)).maybeSingle();
-            if (verifyUpdate.error) throw verifyUpdate.error;
-            var persisted = verifyUpdate.data ? parse(verifyUpdate.data.body || '') : null;
-            if (!verifyUpdate.data || persisted.filePath) throw new Error('The attachment change was not confirmed by the database. The existing file was left untouched.');
-            savedRow = verifyUpdate.data;
-          }
-          var savedPayload = parse(savedRow.body || '');
-          if (String(savedRow.user_id) !== String(user.id) || savedPayload.kind !== 'shared-note' || savedPayload.filePath) {
-            throw new Error('The database did not confirm that the attachment was removed.');
-          }
-          var targetRoom = roomFor(id) || room;
-          appendCommittedNote(targetRoom, savedRow, user);
-          var cleanupError = null;
-          var pathParts = String(oldPath).split('/');
-          if (pathParts[0] === id && pathParts[1] === String(user.id)) {
-            var cleanup = await dbClient.storage.from(BUCKET).remove([oldPath]);
-            if (cleanup && cleanup.error) cleanupError = cleanup.error;
-          } else {
-            cleanupError = new Error('The previous file path did not match this room and creator. It was not deleted.');
-          }
-          if (window.nbLoadMessages) await window.nbLoadMessages(targetRoom, true);
-          reconcileCommittedNotes(roomFor(id) || targetRoom);
-          if (window.render) window.render();
-          notify(cleanupError ? 'The attachment was removed from the note, but storage cleanup needs attention: ' + cleanupError.message : 'The attachment was removed. Your note remains saved.');
-        } catch (error) {
-          console.error('Shared-note attachment removal failed:', error);
-          notify('Could not remove the attachment: ' + (error && error.message ? error.message : 'Unknown error'));
-        }
-      }
-    });
-  };
 })();
 </script>
 
 
 <script>
-/* NEXTBYTE V41 final layer: verified profile-name rendering, folder-first upload
-   routing, and accessible Shared Notes action styling. */
+/* NEXTBYTE V41 best-effort rebuild patch. See README_V41_REBUILD_NOTES.md. */
+/* NEXTBYTE V41 rebuild patch.
+ * Replaces mutable image_data writes with append-only board events, adds room-file
+ * category folders, and resolves room-member names from public.user_profiles.id.
+ * Requires NEXTBYTE_V41_PROFILE_AND_WHITEBOARD_EVENTS_MIGRATION.sql.
+ */
 (function () {
   'use strict';
-  var profileCache = window.__NB_V41_PROFILE_CACHE || (window.__NB_V41_PROFILE_CACHE = Object.create(null));
-  function h(value) {
-    return String(value == null ? '' : value).replace(/[&<>"']/g, function (character) {
-      return ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[character];
-    });
-  }
-  function safeAvatar(value) {
-    try { var url = new URL(String(value || ''), window.location.href); return (url.protocol === 'https:' || url.protocol === 'http:') ? url.href : ''; }
-    catch (_) { return ''; }
-  }
-  function fallbackName(member) {
-    var selfId = window.nbCurrentUserId ? String(window.nbCurrentUserId()) : '';
-    if (member && String(member.userId || '') === selfId && window.S && S.auth && S.auth.user) {
-      var localName = String(S.auth.user.name || '').trim();
-      if (localName && localName.indexOf('@') < 0) return localName;
-    }
-    return 'Member';
-  }
-  function renderMember(member) {
-    var name = String(member.displayName || member.name || 'Member').trim();
-    if (!name || name.indexOf('@') >= 0 || name.indexOf('undefined') >= 0 || name.indexOf('null') >= 0) name = 'Member';
-    var role = String(member.role || 'Member');
-    var image = safeAvatar(member.avatarUrl || member.avatar_url);
-    var initials = name.split(/\s+/).map(function (part) { return part.charAt(0); }).join('').slice(0, 2).toUpperCase() || 'M';
-    var face = image ? '<img class="nb-v41-member-photo" src="' + h(image) + '" alt="" loading="lazy" referrerpolicy="no-referrer" />' : '<span class="nb-v41-member-initials" aria-hidden="true">' + h(initials) + '</span>';
-    return '<article class="nb-v41-member-row"><span class="nb-v41-member-avatar">' + face + '</span><span class="nb-v41-member-copy"><strong>' + h(name) + '</strong><small>' + h(role) + '</small></span>' + (String(member.role).toLowerCase() === 'host' || String(member.role).toLowerCase() === 'owner' ? '<span class="nb-v41-member-role">Owner</span>' : '') + '</article>';
-  }
-  function profileDisplayName(profile) {
-    var value = String(profile && (profile.display_name || profile.username) || '').trim();
-    if (!value || value.indexOf('@') >= 0 || value === 'null' || value === 'undefined') return 'Member';
-    return value;
-  }
-  function fetchRoomProfiles(room) {
-    if (!window.dbClient || !room || !Array.isArray(room.members)) return Promise.resolve(false);
-    var ids = room.members.map(function (member) { return String(member.userId || member.id || ''); }).filter(Boolean);
-    var missing = ids.filter(function (id) { return !profileCache[id]; });
-    function applyProfiles() {
-      room.members.forEach(function (member) {
-        var profile = profileCache[String(member.userId || member.user_id || member.id || '')];
-        if (profile) { member.displayName = profileDisplayName(profile); member.name = member.displayName; member.avatarUrl = profile.avatar_url || ''; }
-        else { member.displayName = fallbackName(member); member.name = member.displayName; }
-      });
-    }
-    if (!missing.length) { applyProfiles(); return Promise.resolve(true); }
-    // Keep requests independent per member set; a single global pending request
-    // could otherwise suppress profile loading when two rooms open quickly.
-    var pending = window.__NB_V41_PROFILE_QUERIES || (window.__NB_V41_PROFILE_QUERIES = Object.create(null));
-    var key = missing.slice().sort().join('|');
-    if (pending[key]) return pending[key].then(function (loaded) { applyProfiles(); return loaded; });
-    pending[key] = window.dbClient.from('user_profiles')
-      .select('user_id,display_name,username,avatar_url')
-      .in('user_id', missing)
-      .then(function (result) {
-        if (result.error) throw result.error;
-        (result.data || []).forEach(function (profile) { profileCache[String(profile.user_id)] = profile; });
-        return true;
-      }).catch(function (error) {
-        console.warn('NEXTBYTE V41 profile lookup failed. Run the V41 profiles migration:', error);
-        return false;
-      }).then(function (loaded) { applyProfiles(); return loaded; })
-      .finally(function () { delete pending[key]; });
-    return pending[key];
-  }
-  function roomInfo(room) {
-    room.members = Array.isArray(room.members) ? room.members : [];
-    room.members.forEach(function (member) {
-      var id = String(member.userId || member.id || '');
-      var profile = profileCache[id];
-      if (profile) { member.displayName = profileDisplayName(profile); member.name = member.displayName; member.avatarUrl = profile.avatar_url || ''; }
-      else { member.displayName = fallbackName(member); member.name = member.displayName; }
-    });
-    var privateRoom = room.roomType === 'private';
-    var members = room.members.length ? room.members.map(renderMember).join('') : '<p class="txs muted">Member information is not available yet.</p>';
-    var owner = window.nbCurrentUserId && String(room.ownerId) === String(window.nbCurrentUserId());
-    var actions = owner ? '<div class="nb-v41-info-actions"><button type="button" class="btn btn-secondary" onclick="nbEditStudyRoom(\'' + h(room.id) + '\')">Edit room</button><button type="button" class="btn btn-danger" onclick="nbDeleteStudyRoom(\'' + h(room.id) + '\')">Delete room</button></div>' : '';
-    return '<div class="nb-v41-room-info"><section class="card padc"><div class="nb-v41-room-info-heading"><span class="nb-v41-room-info-icon">' + (privateRoom ? '🔒' : (room.emoji || '👥')) + '</span><div class="grow minw"><h2 class="txl semi">' + h(room.name || 'Study Room') + '</h2><p class="txs muted mt1">' + (privateRoom ? 'Private study room' : 'Public study room') + '</p></div></div><p class="txm muted mt3">' + h(room.description || 'Study and collaborate with your room members.') + '</p></section><section class="card padc"><header class="nb-v41-info-list-heading"><div><h3 class="txm semi">' + (privateRoom ? 'Your profile' : 'Room members') + '</h3><p class="txs muted mt1">' + room.members.length + (room.members.length === 1 ? ' member' : ' members') + '</p></div><span class="nb-v41-info-count">' + room.members.length + '</span></header><div class="nb-v41-member-list">' + members + '</div></section>' + actions + '</div>';
-  }
-  var priorRoomTabBody = window.roomTabBody || (typeof roomTabBody === 'function' ? roomTabBody : null);
-  window.roomTabBody = function (room) {
-    if (room && room.isShared && window.UI && UI.roomTab === 'info') {
-      room.members = Array.isArray(room.members) ? room.members : [];
-      room.members.forEach(function (member) {
-        var id = String(member.userId || member.user_id || member.id || '');
-        var profile = profileCache[id];
-        if (profile) {
-          member.displayName = profileDisplayName(profile);
-          member.name = member.displayName;
-          member.avatarUrl = profile.avatar_url || '';
-        } else {
-          member.displayName = fallbackName(member);
-          member.name = member.displayName;
-        }
-      });
+  if (window.__NEXTBYTE_V41_REBUILD_PATCH__) return;
+  window.__NEXTBYTE_V41_REBUILD_PATCH__ = true;
 
-      // Preserve each room type's existing Info UI and actions. Public rooms keep
-      // the original member/Lock-In panels; private rooms keep Edit/Delete and
-      // the existing "Your study tools" panel, with the owner identity inserted.
-      var output = priorRoomTabBody ? priorRoomTabBody(room) : '';
-      if (room.roomType === 'private') {
-        var members = room.members.length ? room.members.map(renderMember).join('') : '<p class="txs muted">Member information is not available yet.</p>';
-        var memberPanel = '<section class="card padc"><header class="nb-v41-info-list-heading"><div><h3 class="txm semi">Room members</h3><p class="txs muted mt1">' + room.members.length + (room.members.length === 1 ? ' member' : ' members') + '</p></div><span class="nb-v41-info-count">' + room.members.length + '</span></header><div class="nb-v41-member-list">' + members + '</div></section>';
-        var privateActions = '<div class="f g2"><button class="btn btn-secondary grow" onclick="nbEditStudyRoom(\'' + h(room.id) + '\')">Edit room</button><button class="btn btn-danger grow" onclick="nbDeleteStudyRoom(\'' + h(room.id) + '\')">Delete room</button></div>';
-        // Keep the existing private-room purpose and tools panel; this room is
-        // personal, so it does not expose invitations, chat, or collaborators.
-        output = '<div style="flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px"><section class="card padc"><div class="f aic g2"><span style="font-size:28px">🔒</span><div class="grow"><h2 class="txl semi">' + h(room.name || 'Private room') + '</h2><p class="txs muted">Private personal study room · Only your account</p></div></div><p class="txm muted mt3">' + h(room.description || 'Your personal study workspace.') + '</p></section>' + memberPanel + privateActions + '<div class="card padc"><h3 class="txm semi">Your study tools</h3><p class="txs muted mt1">Use My Notes, Tasks, Files, Whiteboard, and Quiz for your own study work.</p></div></div>';
-      }
-      fetchRoomProfiles(room).then(function (loaded) {
-        if (!loaded) return;
-        var route = window.resolve ? window.resolve() : null;
-        if (route && route.view === 'room' && String(route.id) === String(room.id) && window.UI && UI.roomTab === 'info' && window.render) window.render();
+  var escHtml = function (value) {
+    return typeof window.esc === 'function'
+      ? window.esc(value == null ? '' : String(value))
+      : String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+          return ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[ch];
+        });
+  };
+  function inlineJsArg(value) {
+    return JSON.stringify(String(value == null ? '' : value)).replace(/\"/g, '&quot;');
+  }
+  var currentRoomRoute = function () {
+    try { return typeof window.resolve === 'function' ? window.resolve() : { view: '', id: null }; }
+    catch (_) { return { view: '', id: null }; }
+  };
+  var getRoom = function (id) {
+    var state = window.S;
+    return state && Array.isArray(state.rooms)
+      ? state.rooms.find(function (room) { return String(room.id) === String(id); }) || null
+      : null;
+  };
+  var getDb = function () { return window.dbClient || null; };
+  var notify = function (message) {
+    if (typeof window.toast === 'function') window.toast(message);
+    else console.info(message);
+  };
+  var getUser = async function () {
+    var client = getDb();
+    if (!client) throw new Error('Supabase is not configured.');
+    var result = await client.auth.getUser();
+    if (result.error) throw result.error;
+    if (!result.data || !result.data.user) throw new Error('Sign in again to use this Study Room.');
+    return result.data.user;
+  };
+
+  /* Room roster profile lookup uses user_profiles.id (not user_id). */
+  var profileLookupBusy = Object.create(null);
+  async function hydrateRoomProfiles(roomId) {
+    var room = getRoom(roomId), client = getDb();
+    if (!room || !room.isShared || !client) return;
+    var token = String(roomId);
+    var members = Array.isArray(room.members) ? room.members : [];
+    var ids = Array.from(new Set(members.map(function (member) { return String(member.userId || ''); }).filter(Boolean))).sort();
+    var signature = ids.join('|');
+    if (profileLookupBusy[token] || room.__nbV41ProfilesLoaded === signature) return;
+    profileLookupBusy[token] = true;
+    try {
+      if (!ids.length) { room.__nbV41ProfilesLoaded = signature; return; }
+      var result = await client.from('user_profiles')
+        .select('id,display_name,username,avatar_url')
+        .in('id', ids);
+      if (result.error) throw result.error;
+      var profiles = Object.create(null);
+      (result.data || []).forEach(function (profile) { profiles[String(profile.id)] = profile; });
+      var me = null;
+      try { me = (await getUser()).id; } catch (_) {}
+      room.members = members.map(function (member) {
+        var profile = profiles[String(member.userId)] || {};
+        var displayName = String(profile.display_name || profile.username || '').trim();
+        if (!displayName && String(member.userId) === String(me)) displayName = 'You';
+        if (!displayName) displayName = 'Member ' + String(member.userId || '').slice(0, 8);
+        member.name = displayName;
+        member.username = profile.username || '';
+        member.avatarUrl = profile.avatar_url || '';
+        member.initials = displayName.split(/\s+/).slice(0, 2).map(function (part) { return part.charAt(0); }).join('').toUpperCase() || 'M';
+        return member;
       });
-      return output;
+      room.__nbV41ProfilesLoaded = signature;
+      if (currentRoomRoute().view === 'room' && String(currentRoomRoute().id) === token) {
+        if (typeof window.render === 'function') window.render();
+      }
+    } catch (error) {
+      console.warn('NEXTBYTE V41 member profile lookup unavailable:', error);
+    } finally {
+      delete profileLookupBusy[token];
     }
-    return priorRoomTabBody ? priorRoomTabBody(room) : '<div class="empty"><p class="txm muted">This room section is unavailable.</p></div>';
+  }
+
+  function safeProfileImage(url) {
+    try {
+      var parsed = new URL(String(url || ''), window.location.href);
+      return (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '';
+    } catch (_) { return ''; }
+  }
+  function initialsAvatar(member) {
+    var imageUrl = safeProfileImage(member.avatarUrl);
+    if (imageUrl) {
+      return '<span class="nbv41-member-avatar"><img src="' + escHtml(imageUrl) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>';
+    }
+    var initials = escHtml(member.initials || String(member.name || 'M').split(/\s+/).slice(0, 2).map(function (part) { return part[0] || ''; }).join('').toUpperCase());
+    return '<span class="nbv41-member-avatar nbv41-member-initials">' + initials + '</span>';
+  }
+
+  /* Room Files: category folders are presentation filters; original files remain
+     in the existing private Storage bucket and existing upload path is retained. */
+  var roomFileFolder = Object.create(null);
+  var fileCategories = [
+    { key: 'all', label: 'All Files', hint: 'Every file shared in this room', icon: '▦' },
+    { key: 'pdf', label: 'PDF Documents', hint: 'PDF files', icon: 'PDF' },
+    { key: 'image', label: 'Images', hint: 'PNG, JPG and WebP', icon: 'IMG' },
+    { key: 'word', label: 'Word Documents', hint: 'DOC and DOCX', icon: 'DOC' },
+    { key: 'presentation', label: 'Presentations', hint: 'PPT and PPTX', icon: 'PPT' },
+    { key: 'spreadsheet', label: 'Spreadsheets', hint: 'XLS and XLSX', icon: 'XLS' },
+    { key: 'text', label: 'Text Files', hint: 'TXT, Markdown and CSV', icon: 'TXT' },
+    { key: 'other', label: 'Other Files', hint: 'Other supported formats', icon: '…' }
+  ];
+  function extensionOf(name) {
+    var match = String(name || '').toLowerCase().match(/\.([a-z0-9]+)$/);
+    return match ? match[1] : '';
+  }
+  function categoryOf(file) {
+    var ext = extensionOf(file.fileName || file.name || '');
+    if (ext === 'pdf') return 'pdf';
+    if (['png','jpg','jpeg','webp','gif','avif','heic','heif'].indexOf(ext) >= 0) return 'image';
+    if (['doc','docx'].indexOf(ext) >= 0) return 'word';
+    if (['ppt','pptx'].indexOf(ext) >= 0) return 'presentation';
+    if (['xls','xlsx'].indexOf(ext) >= 0) return 'spreadsheet';
+    if (['txt','md','csv'].indexOf(ext) >= 0) return 'text';
+    return 'other';
+  }
+  window.nbV41SetRoomFileFolder = function (roomId, key) {
+    roomFileFolder[String(roomId)] = fileCategories.some(function (item) { return item.key === key; }) ? key : 'all';
+    if (typeof window.render === 'function') window.render();
+  };
+  function renderRoomFiles(room) {
+    var files = (room.messages || []).filter(function (message) { return message.kind === 'shared-file' && message.filePath; });
+    var selected = roomFileFolder[String(room.id)] || 'all';
+    var visible = selected === 'all' ? files : files.filter(function (file) { return categoryOf(file) === selected; });
+    var folders = fileCategories.map(function (category) {
+      var count = category.key === 'all' ? files.length : files.filter(function (file) { return categoryOf(file) === category.key; }).length;
+      return '<button type="button" class="nbv41-folder-card" onclick="nbV41SetRoomFileFolder(' + inlineJsArg(room.id) + ',' + inlineJsArg(category.key) + ')" aria-pressed="' + (selected === category.key ? 'true' : 'false') + '">' +
+        '<span class="nbv41-folder-icon">' + escHtml(category.icon) + '</span><span class="nbv41-folder-copy"><strong>' + escHtml(category.label) + '</strong><small>' + escHtml(category.hint) + '</small></span><span class="nbv41-folder-count">' + count + '</span></button>';
+    }).join('');
+    var selectedCategory = fileCategories.find(function (item) { return item.key === selected; }) || fileCategories[0];
+    var fileCards = visible.map(function (file) {
+      var kind = categoryOf(file).toUpperCase();
+      var sizeLabel = file.fileSize ? (typeof window.nbFileSize === 'function' ? window.nbFileSize(file.fileSize) : Math.max(1, Math.round(file.fileSize / 1024)) + ' KB') : '';
+      var remove = file.me && file.dbId ? '<button type="button" class="btn btn-danger btn-sm" onclick="nbDeleteSharedRecord(' + inlineJsArg(room.id) + ',' + inlineJsArg(file.dbId) + ')">Delete</button>' : '';
+      return '<article class="card padc nbv41-room-file-card"><div class="nbv41-room-file-heading"><span class="nbv41-file-type">' + escHtml(kind) + '</span><div class="grow minw"><strong>' + escHtml(file.fileName || 'Shared file') + '</strong><p class="txs muted mt1">' + escHtml(file.from || 'Room member') + ' · ' + escHtml(file.time || '') + (sizeLabel ? ' · ' + escHtml(sizeLabel) : '') + '</p></div></div>' +
+        '<div class="nbv41-room-file-actions"><button type="button" class="btn btn-secondary btn-sm" onclick="nbOpenRoomFile(' + inlineJsArg(room.id) + ',' + inlineJsArg(file.filePath) + ',false,' + inlineJsArg(file.fileName || 'Shared file') + ',' + inlineJsArg(file.fileType || '') + ')">Preview</button><button type="button" class="btn btn-primary btn-sm" onclick="nbOpenRoomFile(' + inlineJsArg(room.id) + ',' + inlineJsArg(file.filePath) + ',true,' + inlineJsArg(file.fileName || 'Shared file') + ',' + inlineJsArg(file.fileType || '') + ')">Download</button>' + remove + '</div></article>';
+    }).join('');
+    var content = selected === 'all' && !files.length
+      ? '<div class="empty"><p class="txm semi">No files shared yet</p><p class="txs muted mt1">Upload a document or image to make it available to room members.</p></div>'
+      : (!visible.length ? '<div class="empty"><p class="txm semi">This folder is empty</p><p class="txs muted mt1">Files shared in this category will appear here.</p></div>' : fileCards);
+    return '<div class="nbv41-room-files nb-room-scroll-page"><section class="card padc"><h2 class="txl semi">Room Files</h2><p class="txs muted mt1">' + files.length + ' shared file(s). Choose a folder to browse room attachments.</p></section>' +
+      '<section class="nbv41-folder-grid" aria-label="Room file categories">' + folders + '</section>' +
+      '<section class="nbv41-room-file-list"><header class="nbv41-folder-list-heading"><div><h3 class="txm semi">' + escHtml(selectedCategory.label) + '</h3><p class="txs muted mt1">' + visible.length + ' file(s)</p></div>' + (selected !== 'all' ? '<button type="button" class="btn btn-secondary btn-sm" onclick="nbV41SetRoomFileFolder(' + inlineJsArg(room.id) + ',\'all\')">All Files</button>' : '') + '</header>' + content + '</section>' +
+      '<section class="card padc nbv41-room-upload"><h3 class="txm semi">Share a file</h3><p class="txs muted mt1">Files are stored in the private Supabase room bucket and remain available to room members.</p><input id="roomFileInput" type="file" class="input mt2" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp"><button type="button" class="btn btn-primary btn-block mt2" onclick="nbUploadRoomFile(' + inlineJsArg(room.id) + ')">Upload and share file</button></section></div>';
+  }
+
+  /* Append-only whiteboard event renderer. Existing image_data remains a legacy
+     base snapshot; each new stroke/clear/undo/redo is inserted as its own row. */
+  var boardChannel = null;
+  var boardChannelKey = '';
+  var eventRows = [];
+  var redoEventIds = [];
+  var activeBoardRow = null;
+  var loadToken = 0;
+  function sortEvents(rows) {
+    return (rows || []).slice().sort(function (a, b) {
+      var delta = new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
+      return delta || String(a.id).localeCompare(String(b.id));
+    });
+  }
+  function effectiveEvents(rows) {
+    var active = Object.create(null);
+    sortEvents(rows).forEach(function (event) {
+      if (event.event_type === 'stroke' || event.event_type === 'clear') active[String(event.id)] = true;
+      else if (event.event_type === 'undo' && event.event_data && event.event_data.target_event_id) active[String(event.event_data.target_event_id)] = false;
+      else if (event.event_type === 'redo' && event.event_data && event.event_data.target_event_id) active[String(event.event_data.target_event_id)] = true;
+    });
+    return active;
+  }
+  function currentUserId() {
+    try {
+      if (typeof window.nbCurrentUserId === 'function') return window.nbCurrentUserId();
+      return window.S && window.S.auth && window.S.auth.user ? window.S.auth.user.id : null;
+    } catch (_) { return null; }
+  }
+  function rebuildRedoStack(rows) {
+    var latest = Object.create(null), targets = Object.create(null), uid = String(currentUserId() || '');
+    sortEvents(rows).forEach(function (event) {
+      var targetId = event.event_data && event.event_data.target_event_id;
+      if ((event.event_type === 'stroke' || event.event_type === 'clear') && event.id) targets[String(event.id)] = event;
+      else if ((event.event_type === 'undo' || event.event_type === 'redo') && targetId) {
+        latest[String(targetId)] = { state: event.event_type === 'undo' && String(event.user_id) === uid ? 'undone' : 'active', at: new Date(event.created_at || 0).getTime() };
+      }
+    });
+    return Object.keys(latest).filter(function (id) {
+      return latest[id].state === 'undone' && targets[id] && String(targets[id].user_id) === uid;
+    }).sort(function (a, b) { return latest[a].at - latest[b].at; });
+  }
+  function drawVectorEvent(ctx, canvas, event) {
+    var data = event.event_data || {};
+    if (event.event_type === 'clear') {
+      ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore(); return;
+    }
+    if (event.event_type !== 'stroke') return;
+    var tool = data.tool || 'pen';
+    var points = Array.isArray(data.points) ? data.points : [];
+    var start = data.start || points[0] || { x: 0, y: 0 };
+    var end = data.end || points[points.length - 1] || start;
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = tool === 'eraser' ? '#fff' : (data.color || '#2563EB');
+    ctx.lineWidth = Math.max(1, Math.min(96, Number(data.size || 4) * (tool === 'eraser' ? 4 : 1)));
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    if (tool === 'line') { ctx.moveTo(start.x, start.y); ctx.lineTo(end.x, end.y); }
+    else if (tool === 'rect') { ctx.rect(start.x, start.y, end.x - start.x, end.y - start.y); }
+    else if (tool === 'circle') {
+      var dx = end.x - start.x, dy = end.y - start.y;
+      ctx.ellipse(start.x + dx / 2, start.y + dy / 2, Math.abs(dx / 2), Math.abs(dy / 2), 0, 0, Math.PI * 2);
+    } else if (points.length) {
+      ctx.moveTo(points[0].x, points[0].y);
+      for (var i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+      if (points.length === 1) ctx.lineTo(points[0].x + 0.1, points[0].y + 0.1);
+    }
+    ctx.stroke(); ctx.restore();
+  }
+  function replayEvents(canvas, rows, baseImage) {
+    var ctx = canvas.getContext('2d');
+    ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (baseImage && baseImage.complete) { try { ctx.drawImage(baseImage, 0, 0, canvas.width, canvas.height); } catch (_) {} }
+    ctx.restore();
+    var effective = effectiveEvents(rows);
+    sortEvents(rows).forEach(function (event) {
+      if ((event.event_type === 'stroke' || event.event_type === 'clear') && effective[String(event.id)] !== false) drawVectorEvent(ctx, canvas, event);
+    });
+  }
+  function loadImageSnapshot(data) {
+    return new Promise(function (resolve) {
+      if (!data) { resolve(null); return; }
+      var image = new Image();
+      image.onload = function () { resolve(image); };
+      image.onerror = function () { resolve(null); };
+      image.src = data;
+    });
+  }
+  async function loadBoardEvents(boardId) {
+    var client = getDb(), rows = [], batchSize = 1000, offset = 0;
+    while (true) {
+      var result = await client.from('study_room_board_events')
+        .select('id,room_id,board_id,user_id,event_type,event_data,created_at')
+        .eq('board_id', boardId)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(offset, offset + batchSize - 1);
+      if (result.error) throw result.error;
+      var page = result.data || [];
+      rows = rows.concat(page);
+      if (page.length < batchSize) break;
+      offset += batchSize;
+      if (offset >= 50000) break;
+    }
+    return sortEvents(rows);
+  }
+  async function appendBoardEvent(eventType, eventData) {
+    var client = getDb(), board = window.NB_BOARD || {}, user = await getUser();
+    if (!client || !board.roomId || !board.activeBoardId) throw new Error('Open a shared whiteboard before saving a drawing.');
+    var insert = await client.from('study_room_board_events').insert({
+      room_id: String(board.roomId), board_id: String(board.activeBoardId), user_id: user.id,
+      event_type: eventType, event_data: eventData || {}
+    }).select('id,room_id,board_id,user_id,event_type,event_data,created_at').single();
+    if (insert.error) throw insert.error;
+    if (insert.data && !eventRows.some(function (row) { return String(row.id) === String(insert.data.id); })) {
+      eventRows.push(insert.data); eventRows = sortEvents(eventRows);
+    }
+    redoEventIds = rebuildRedoStack(eventRows);
+    if (board.canvas) replayEvents(board.canvas, eventRows, board.__nbV41BaseImage || null);
+    return insert.data;
+  }
+  async function connectBoardEvents(roomId, boardId) {
+    var client = getDb();
+    var key = String(roomId) + ':' + String(boardId);
+    if (!client || boardChannelKey === key && boardChannel) return;
+    if (boardChannel) { try { await client.removeChannel(boardChannel); } catch (_) {} }
+    boardChannelKey = key;
+    boardChannel = client.channel('nb-v41-board-events-' + String(boardId))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'study_room_board_events', filter: 'board_id=eq.' + String(boardId) }, function (payload) {
+        var row = payload && payload.new;
+        if (!row || String(row.room_id) !== String(roomId)) return;
+        if (!eventRows.some(function (existing) { return String(existing.id) === String(row.id); })) {
+          eventRows.push(row); eventRows = sortEvents(eventRows);
+          redoEventIds = rebuildRedoStack(eventRows);
+          var board = window.NB_BOARD || {};
+          if (board.canvas && String(board.activeBoardId) === String(boardId) && !board.drawing) replayEvents(board.canvas, eventRows, board.__nbV41BaseImage || null);
+        }
+      }).subscribe();
+  }
+  async function mountAppendOnlyBoard() {
+    var canvas = document.getElementById('nbRoomBoard');
+    if (!canvas) return;
+    var route = currentRoomRoute();
+    if (!route || route.view !== 'room') return;
+    var room = getRoom(route.id);
+    if (!room || !room.isShared) return;
+    var client = getDb();
+    if (!client) return;
+    var state = window.NB_BOARD || (window.NB_BOARD = {});
+    var token = ++loadToken;
+    state.__nbV41AppendOnly = true; // Keep vector-event coordinates stable; CSS handles responsive sizing.
+    state.canvas = canvas; state.ctx = canvas.getContext('2d'); state.roomId = String(room.id);
+    state.loading = true; state.drawing = false; state.saving = false;
+    state.undo = []; state.redo = [];
+    canvas.style.touchAction = 'none';
+    var boardId = state.activeBoardId;
+    var boardQuery = client.from('study_room_boards')
+      .select('id,room_id,name,image_data,created_by,updated_by,created_at,updated_at')
+      .eq('room_id', String(room.id));
+    if (boardId) boardQuery = boardQuery.eq('id', String(boardId));
+    var boardResult = await boardQuery.order('created_at', { ascending: true }).limit(1).maybeSingle();
+    if (token !== loadToken || state.canvas !== canvas) return;
+    if (boardResult.error) { state.loading = false; notify('Could not load the whiteboard: ' + boardResult.error.message); return; }
+    if (!boardResult.data) { state.loading = false; return; }
+    activeBoardRow = boardResult.data;
+    state.activeBoardId = boardResult.data.id;
+    eventRows = []; redoEventIds = []; state.__nbV41BaseImage = null;
+    try { eventRows = await loadBoardEvents(boardResult.data.id); }
+    catch (error) {
+      state.loading = false;
+      notify('Whiteboard event storage is not ready. Run NEXTBYTE_V41_PROFILE_AND_WHITEBOARD_EVENTS_MIGRATION.sql. ' + (error.message || ''));
+      return;
+    }
+    if (token !== loadToken || state.canvas !== canvas) return;
+    state.__nbV41BaseImage = await loadImageSnapshot(boardResult.data.image_data);
+    if (token !== loadToken || state.canvas !== canvas) return;
+    redoEventIds = rebuildRedoStack(eventRows);
+    replayEvents(canvas, eventRows, state.__nbV41BaseImage);
+    state.loading = false;
+    await connectBoardEvents(room.id, boardResult.data.id);
+
+    function pointerPoint(event) {
+      var rect = canvas.getBoundingClientRect();
+      return { x: (event.clientX - rect.left) * canvas.width / Math.max(1, rect.width), y: (event.clientY - rect.top) * canvas.height / Math.max(1, rect.height) };
+    }
+    function renderPreview() {
+      var tool = state.tool || 'pen';
+      var points = state.currentPoints || [];
+      if (!points.length) return;
+      var ctx = state.ctx;
+      if (tool === 'pen' || tool === 'eraser') {
+        var last = points[points.length - 1];
+        if (points.length === 1) {
+          ctx.save(); ctx.strokeStyle = tool === 'eraser' ? '#fff' : (state.color || '#2563EB');
+          ctx.lineWidth = (Number(state.size) || 4) * (tool === 'eraser' ? 4 : 1); ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(last.x + 0.1, last.y + 0.1); ctx.stroke(); ctx.restore();
+        } else {
+          var before = points[points.length - 2];
+          ctx.save(); ctx.strokeStyle = tool === 'eraser' ? '#fff' : (state.color || '#2563EB');
+          ctx.lineWidth = (Number(state.size) || 4) * (tool === 'eraser' ? 4 : 1); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          ctx.beginPath(); ctx.moveTo(before.x, before.y); ctx.lineTo(last.x, last.y); ctx.stroke(); ctx.restore();
+        }
+      } else {
+        replayEvents(canvas, eventRows, state.__nbV41BaseImage || null);
+        var start = state.currentPoints[0], end = points[points.length - 1];
+        drawVectorEvent(ctx, canvas, { event_type: 'stroke', event_data: { tool: tool, color: state.color || '#2563EB', size: Number(state.size) || 4, start: start, end: end } });
+      }
+    }
+    async function finishStroke() {
+      if (!state.drawing) return;
+      state.drawing = false;
+      var points = (state.currentPoints || []).slice();
+      var tool = state.tool || 'pen';
+      var payload = { tool: tool, color: state.color || '#2563EB', size: Number(state.size) || 4, points: points, start: points[0] || null, end: points[points.length - 1] || null };
+      state.currentPoints = null;
+      if (!points.length) return;
+      try { await appendBoardEvent('stroke', payload); }
+      catch (error) {
+        console.error('Whiteboard stroke could not be saved:', error);
+        notify('Drawing was not saved: ' + (error && error.message ? error.message : 'Check the V41 whiteboard-events migration and room permissions.'));
+        replayEvents(canvas, eventRows, state.__nbV41BaseImage || null);
+      }
+    }
+    canvas.onpointerdown = function (event) {
+      if (state.loading || state.drawing) return;
+      event.preventDefault();
+      try { canvas.setPointerCapture(event.pointerId); } catch (_) {}
+      state.drawing = true; state.currentPoints = [pointerPoint(event)];
+      if ((state.tool || 'pen') !== 'pen' && (state.tool || 'pen') !== 'eraser') {
+        state.base = state.ctx.getImageData(0, 0, canvas.width, canvas.height);
+      }
+      renderPreview();
+    };
+    canvas.onpointermove = function (event) {
+      if (!state.drawing || !state.currentPoints) return;
+      event.preventDefault();
+      var point = pointerPoint(event), previous = state.currentPoints[state.currentPoints.length - 1];
+      if (Math.abs(point.x - previous.x) + Math.abs(point.y - previous.y) < 0.7) return;
+      state.currentPoints.push(point);
+      if (state.currentPoints.length > 1500) state.currentPoints = state.currentPoints.filter(function (_, index) { return index % 2 === 0; });
+      renderPreview();
+    };
+    canvas.onpointerup = finishStroke;
+    canvas.onpointercancel = finishStroke;
+    canvas.onlostpointercapture = finishStroke;
+  }
+
+  window.nbMountSharedBoard = mountAppendOnlyBoard;
+  window.nbV41MountAppendOnlyBoard = mountAppendOnlyBoard;
+  window.nbSaveSharedBoard = function (roomId, silent) {
+    if (window.NB_BOARD && window.NB_BOARD.drawing) { notify('Finish the current stroke before saving.'); return Promise.resolve(); }
+    if (!silent) notify('Your drawing actions are saved automatically to the room.');
+    return Promise.resolve();
+  };
+  window.nbUndoBoard = async function () {
+    var state = window.NB_BOARD || {}, user;
+    if (!state.activeBoardId || !eventRows.length) { notify('There is no saved drawing action to undo.'); return; }
+    try {
+      user = await getUser();
+      var effective = effectiveEvents(eventRows), target = null;
+      for (var i = eventRows.length - 1; i >= 0; i--) {
+        var row = eventRows[i];
+        if ((row.event_type === 'stroke' || row.event_type === 'clear') && effective[String(row.id)] !== false && String(row.user_id) === String(user.id)) { target = row; break; }
+      }
+      if (!target) { notify('No active drawing action from your account can be undone.'); return; }
+      await appendBoardEvent('undo', { target_event_id: target.id });
+      notify('Last drawing action undone for everyone in this room.');
+    } catch (error) { notify('Undo failed: ' + (error.message || 'Unknown error')); }
+  };
+  window.nbRedoBoard = async function () {
+    if (!redoEventIds.length) { notify('There is no recent undo action to redo.'); return; }
+    var targetId = redoEventIds[redoEventIds.length - 1];
+    try {
+      await appendBoardEvent('redo', { target_event_id: targetId });
+      notify('Drawing action restored for everyone in the room.');
+    } catch (error) { notify('Redo failed: ' + (error.message || 'Unknown error')); }
+  };
+  window.nbClearBoard = function (roomId) {
+    var confirmFn = window.confirmSheet;
+    var action = async function () {
+      try { await appendBoardEvent('clear', {}); redoEventIds = []; notify('Whiteboard cleared for everyone in the room.'); }
+      catch (error) { notify('Could not clear the whiteboard: ' + (error.message || 'Unknown error')); }
+    };
+    if (typeof confirmFn === 'function') confirmFn({ title: 'Clear shared whiteboard?', message: 'A clear action will be added to the board history. Earlier drawing events remain safely stored.', confirmLabel: 'Clear board', danger: true, onConfirm: action });
+    else if (window.confirm('Clear this shared whiteboard?')) action();
+  };
+  window.nbDownloadBoard = function () {
+    var state = window.NB_BOARD || {};
+    if (!state.canvas) return;
+    var link = document.createElement('a'); link.href = state.canvas.toDataURL('image/png'); link.download = 'nextbyte-whiteboard.png';
+    document.body.appendChild(link); link.click(); link.remove();
+  };
+
+  /* Wrap the most recent room-tab renderer. */
+  var previousRoomTabBody = window.roomTabBody || (typeof roomTabBody === 'function' ? roomTabBody : null);
+  window.roomTabBody = function (room) {
+    if (room && room.isShared && room.isJoined && window.UI && UI.roomTab === 'files') return renderRoomFiles(room);
+    if (room && room.isShared && room.isJoined && room.roomType !== 'private' && window.UI && UI.roomTab === 'info') {
+      var members = Array.isArray(room.members) ? room.members : [];
+      var memberCards = members.map(function (member) {
+        return '<article class="nbv41-member-row">' + initialsAvatar(member) + '<div class="grow minw"><strong>' + escHtml(member.name || 'Room member') + '</strong><p class="txs muted mt1">' + escHtml(member.role || 'Member') + (member.username ? ' · @' + escHtml(member.username) : '') + '</p></div>' + (String(member.userId) === String(room.ownerId) ? '<span class="nbv41-owner-pill">Room owner</span>' : '') + '</article>';
+      }).join('');
+      return '<div class="nb-room-scroll-page nbv41-room-info"><section class="card padc"><div class="f aic g2"><span style="font-size:30px">' + escHtml(room.emoji || '📘') + '</span><div class="grow minw"><h2 class="txl semi">' + escHtml(room.name || 'Study Room') + '</h2><p class="txs muted mt1">' + escHtml(room.subjectTag || 'Study group') + '</p></div></div><p class="txm mt3">' + escHtml(room.description || 'No room description has been added.') + '</p><div class="nbv41-room-meta"><span>' + members.length + ' member(s)</span><span>Capacity ' + Number(room.maxCapacity || members.length || 1) + '</span><span>' + (room.roomType === 'private' ? 'Private' : 'Public') + '</span></div></section><section class="card padc"><h3 class="txm semi">Room members</h3><div class="nbv41-member-list">' + (memberCards || '<p class="txs muted">Member information is not available yet.</p>') + '</div></section></div>';
+    }
+    return previousRoomTabBody ? previousRoomTabBody(room) : '<div class="empty"><p class="txm muted">This room section is unavailable.</p></div>';
   };
   try { roomTabBody = window.roomTabBody; } catch (_) {}
 
-  // The existing uploader writes one Storage object and one message row. Select
-  // the matching folder before it renders the successful upload state.
-  var previousUpload = window.nbUploadRoomFile;
-  if (typeof previousUpload === 'function') {
-    window.nbUploadRoomFile = async function (roomId) {
-      var input = document.getElementById('roomFileInput');
-      var file = input && input.files && input.files[0];
-      if (file && window.__NB_ROOM_FILE_SELECTION) {
-        var name = String(file.name || '').toLowerCase();
-        var mime = String(file.type || '').toLowerCase();
-        var ext = name.indexOf('.') >= 0 ? name.split('.').pop() : '';
-        var category = 'Other Files';
-        if (mime.indexOf('image/') === 0 || ['png','jpg','jpeg','webp','gif'].indexOf(ext) >= 0) category = 'Images';
-        else if (mime.indexOf('video/') === 0 || ['mp4','webm','mov','m4v'].indexOf(ext) >= 0) category = 'Videos';
-        else if (mime.indexOf('audio/') === 0 || ['mp3','wav','m4a','ogg','aac','flac'].indexOf(ext) >= 0) category = 'Audio Files';
-        else if (ext === 'pdf' || mime === 'application/pdf') category = 'PDF Documents';
-        else if (['doc','docx','odt','rtf'].indexOf(ext) >= 0 || mime.indexOf('wordprocessing') >= 0 || mime === 'application/msword') category = 'Word Documents';
-        else if (['xls','xlsx','csv','ods'].indexOf(ext) >= 0 || mime.indexOf('spreadsheet') >= 0 || mime === 'text/csv') category = 'Spreadsheets';
-        else if (['txt','md','json','xml'].indexOf(ext) >= 0 || mime.indexOf('text/') === 0 || mime === 'application/json' || mime === 'application/xml') category = 'Text Files';
-        window.__NB_ROOM_FILE_SELECTION[String(roomId)] = category;
+  /* Trigger profile hydration and the event-backed board after each route render. */
+  var oldAfterRender = window.afterRender || (typeof afterRender === 'function' ? afterRender : null);
+  window.afterRender = function (route) {
+    if (typeof oldAfterRender === 'function') oldAfterRender(route);
+    if (route && route.view === 'room') {
+      var activeRoom = getRoom(route.id);
+      if (window.UI && UI.roomTab === 'info' && activeRoom && activeRoom.roomType !== 'private') hydrateRoomProfiles(route.id);
+      if (window.UI && UI.roomTab !== 'board' && boardChannel && getDb()) {
+        try { getDb().removeChannel(boardChannel); } catch (_) {}
+        boardChannel = null; boardChannelKey = '';
       }
-      return previousUpload.apply(this, arguments);
-    };
-  }
+    } else if (boardChannel && getDb()) {
+      try { getDb().removeChannel(boardChannel); } catch (_) {}
+      boardChannel = null; boardChannelKey = '';
+    }
+  };
+  try { afterRender = window.afterRender; } catch (_) {}
 
   var style = document.createElement('style');
-  style.id = 'nextbyte-v41-info-and-notes-styles';
+  style.id = 'nextbyte-v41-rebuild-style';
   style.textContent = `
-    .nb-v41-room-info{display:flex;flex-direction:column;gap:14px;padding:14px;overflow:auto;min-height:0;flex:1 1 auto}
-    .nb-v41-room-info-heading,.nb-v41-info-list-heading{display:flex;align-items:center;gap:12px;min-width:0}
-    .nb-v41-room-info-icon{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;flex:0 0 42px;border-radius:13px;background:var(--secondary);font-size:22px}
-    .nb-v41-info-list-heading{justify-content:space-between;margin-bottom:12px}
-    .nb-v41-info-count{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;padding:0 8px;border-radius:999px;background:var(--secondary);font-size:12px;font-weight:800}
-    .nb-v41-member-list{display:flex;flex-direction:column;gap:9px}
-    .nb-v41-member-row{display:flex;align-items:center;gap:11px;min-width:0;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--card)}
-    .nb-v41-member-avatar{display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex:0 0 40px;border-radius:50%;overflow:hidden;background:var(--secondary);color:var(--fg);font-size:12px;font-weight:800}
-    .nb-v41-member-photo{width:100%;height:100%;object-fit:cover}
-    .nb-v41-member-initials{display:flex;align-items:center;justify-content:center;width:100%;height:100%}
-    .nb-v41-member-copy{display:flex;flex:1 1 auto;flex-direction:column;gap:3px;min-width:0}
-    .nb-v41-member-copy strong{font-size:14px;overflow-wrap:anywhere}
-    .nb-v41-member-copy small{font-size:11px;color:var(--muted-fg)}
-    .nb-v41-member-role{font-size:10px;font-weight:800;padding:5px 8px;border-radius:999px;background:rgba(37,99,235,.12);color:#2563EB;white-space:nowrap}
-    .nb-v41-info-actions{display:flex;gap:9px;flex-wrap:wrap}
-    .nb-v41-info-actions .btn{flex:1 1 130px;min-height:42px}
-    .nb-v41-board-save-warning{margin:10px 0;padding:10px 12px;border:1px solid rgba(217,119,6,.35);border-radius:10px;background:rgba(217,119,6,.1);color:#b45309;font-size:12px;line-height:1.45}
-    #nbRoomBoard{touch-action:none;user-select:none;-webkit-user-select:none}
-    @media(max-width:420px){.nb-v41-room-info{padding:10px}.nb-v41-member-row{padding:9px}.nb-v41-member-role{font-size:9px}}
-    /* Last-layer overrides beat older V40 room-file CSS rules. */
-    .nb-room-files-header{display:flex!important;align-items:flex-start!important;justify-content:space-between!important;flex-direction:row!important;gap:14px!important;flex-wrap:wrap!important}
-    .nb-room-files-header-actions{display:flex!important;align-items:center!important;gap:8px!important;flex-wrap:wrap!important;width:auto!important}
-    .nb-room-files-header-actions .btn{width:auto!important;min-height:44px!important;white-space:nowrap!important}
-    .nb-room-folder-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
-    .nb-room-files-header-actions .nb-room-upload-submit{background:#0F766E!important;color:#fff!important;border-color:#0F766E!important}
-    .nb-room-file-actions [data-note-action="preview"]{background:#2563EB!important;color:#fff!important;border-color:#2563EB!important}
-    .nb-room-file-actions [data-note-action="replace"]{background:#0F766E!important;color:#fff!important;border-color:#0F766E!important}
-    .nb-room-file-actions [data-note-action="preview"] svg,.nb-room-file-actions [data-note-action="replace"] svg{color:#fff!important}
-    .nb-room-file-actions [data-note-action="preview"],.nb-room-file-actions [data-note-action="replace"]{font-weight:750!important;min-height:46px!important}
-    @media(max-width:600px){
-      .nb-room-files-header{align-items:stretch!important;flex-direction:column!important}
-      .nb-room-files-header-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%!important;gap:8px!important}
-      .nb-room-files-header-actions .btn{width:100%!important;min-width:0!important;white-space:normal!important;padding:8px 7px!important}
-      .nb-room-files-header-actions .nb-room-upload-submit{grid-column:1/-1!important}
-      .nb-room-folder-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
-    }
-    @media(max-width:360px){.nb-room-folder-grid{grid-template-columns:1fr!important}.nb-room-files-header-actions{grid-template-columns:1fr!important}.nb-room-files-header-actions .nb-room-upload-submit{grid-column:auto!important}}
+    .nbv41-room-files{display:flex;flex-direction:column;width:100%;min-width:0;gap:14px}
+    .nbv41-folder-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;min-width:0}
+    .nbv41-folder-card{display:flex;align-items:center;gap:9px;min-width:0;width:100%;padding:12px;background:var(--card);border:1px solid var(--border);border-radius:14px;color:var(--fg);text-align:left}
+    .nbv41-folder-card[aria-pressed="true"]{border-color:var(--primary);background:var(--primary-soft)}
+    .nbv41-folder-icon{display:flex;align-items:center;justify-content:center;flex:0 0 38px;width:38px;height:38px;border-radius:11px;background:var(--secondary);font-size:10px;font-weight:800;color:var(--primary-text)}
+    .nbv41-folder-copy{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0}.nbv41-folder-copy strong{font-size:12px;overflow-wrap:anywhere}.nbv41-folder-copy small{font-size:10px;color:var(--muted-fg);line-height:1.35}
+    .nbv41-folder-count{display:flex;align-items:center;justify-content:center;min-width:23px;height:23px;padding:0 5px;border-radius:999px;background:var(--secondary);font-size:10px;font-weight:800}
+    .nbv41-folder-list-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 10px}.nbv41-room-file-list{min-width:0}.nbv41-room-file-card{margin-bottom:10px}.nbv41-room-file-heading{display:flex;align-items:center;gap:10px;min-width:0}.nbv41-file-type{display:flex;align-items:center;justify-content:center;flex:0 0 42px;width:42px;height:42px;border-radius:11px;background:var(--primary-soft);font-size:9px;font-weight:900;color:var(--primary-text)}
+    .nbv41-room-file-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.nbv41-room-file-actions .btn{min-height:42px}.nbv41-room-upload .input{width:100%;box-sizing:border-box}
+    .nbv41-room-meta{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}.nbv41-room-meta span,.nbv41-owner-pill{padding:5px 9px;border-radius:999px;background:var(--secondary);font-size:10px;color:var(--muted-fg);font-weight:700}.nbv41-member-list{display:flex;flex-direction:column;gap:10px;margin-top:12px}.nbv41-member-row{display:flex;align-items:center;gap:11px;min-width:0;padding:10px;border:1px solid var(--border);border-radius:12px}.nbv41-member-avatar{display:flex;align-items:center;justify-content:center;flex:0 0 40px;width:40px;height:40px;overflow:hidden;border-radius:50%;background:var(--secondary)}.nbv41-member-avatar img{width:100%;height:100%;object-fit:cover}.nbv41-member-initials{font-size:12px;font-weight:800;color:var(--primary-text)}.nbv41-owner-pill{margin-left:auto;white-space:nowrap}
+    @media(max-width:390px){.nbv41-folder-grid{gap:7px}.nbv41-folder-card{gap:7px;padding:9px}.nbv41-folder-icon{flex-basis:31px;width:31px;height:31px}.nbv41-folder-copy strong{font-size:11px}.nbv41-folder-copy small{font-size:9px}.nbv41-owner-pill{display:none}}
   `;
   document.head.appendChild(style);
-  window.NEXTBYTE_V41 = { version: '41.0', profileLookupReady: true, folderFirstFiles: true, whiteboardEventLog: true };
-})();
-</script>
 
+  window.NEXTBYTE_V41_REBUILD_VERSION = '41.0-append-only-whiteboard-profile-roster-room-file-folders';
+})();
+
+</script>
 </body>
 </html>

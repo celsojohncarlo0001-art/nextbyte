@@ -1,43 +1,21 @@
-# v40 — Study Rooms Files, Tasks, and Notes upgrade
+# NEXTBYTE V41 — Corrected profile and collaborative whiteboard rebuild (December 6, 2026)
 
-- Responsive Shared Notes attachment action layout.
-- Compact room task creation with saved High/Medium/Low priority, priority sorting, and creator-only task editing.
-- Categorized room Files view with All Files, automatic classification, shared links, and private-storage reuse.
-- Added Supabase bucket MIME configuration migration and bumped the PWA cache version.
+- Corrected the profile-key assumption: the supplied schema uses `user_profiles.id` (UUID), not `user_profiles.user_id`.
+- Kept room membership references on `study_room_members.user_id` and whiteboard metadata on `study_room_boards.created_by` / `updated_by`.
+- Added Auth-to-profile synchronization using a schema-qualified, restricted `SECURITY DEFINER` trigger function. Existing names and avatars are preserved during backfill when Auth metadata does not provide a replacement.
+- Added room-member profile reads. A signed-in user can read their own profile and profiles of users who share a room with them; older permissive SELECT policies are bounded by a restrictive policy.
+- Added append-only `study_room_board_events` rows for strokes, clears, undo, and redo. New drawing events are not written into `image_data`; existing snapshots remain as a starting canvas.
+- Restricted event reads/inserts to members or owners with a matching room/board pair. Undo/redo events must target the caller's own stroke or clear event.
+- Added category folders to the Study Room Files tab, preserving existing private Storage paths and Preview/Download/creator Delete actions.
+- Resolved the Study Room roster from `user_profiles.id` to show actual display names, usernames, and supported profile avatars in public-room Info.
+- Kept the whiteboard's logical coordinate dimensions stable and let CSS scale the canvas; this avoids the snapshot-based responsive resize routine changing the coordinate system for vector events.
+- Bumped the PWA app-shell cache to `nextbyte-pwa-v41-profile-whiteboard-events-room-files`.
 
-# V39 — Shared Notes attachment ownership and Study Room security repair
+**Source limitation:** this rebuild uses the most recent available archive in the current workspace, named `nextbyte-main-youtube-music-playlist-queue-v37.zip`. The V40/V41 ZIP and original V41 migration were not available in the current workspace. The rebuilt ZIP therefore cannot guarantee inclusion of changes that existed only in that unavailable source archive. See `README_V41_REBUILD_NOTES.md`.
 
-- Replaced the stale in-memory note ownership gate with a verified Supabase user check and an authoritative lookup of the saved note row by room ID and message ID.
-- Recheck the author and membership after Android's native file picker returns. Attachment replacement uses a compare-and-swap note-body update and verifies the database metadata before cleaning up the previous Storage object.
-- Added an authoritative, creator-only attachment removal path that keeps the note intact and removes the file only after its metadata update is confirmed.
-- Kept the `study-room-files` bucket private and retained the 20 MiB limit while allowing Markdown, CSV, and WEBP MIME types.
-- Removed permissive legacy Storage upload/delete policies and the broad room-member message UPDATE policy; retained author and room-membership checks.
-- Raised the `study_room_messages.body` limit to 50,000 characters to accommodate the existing note editor's 20,000-character content limit plus serialized payload overhead.
-- Bumped the PWA cache to `nextbyte-pwa-v39-shared-note-verified-owner-attachment-repair`.
-- Applied and verified the SQL changes on the connected NEXTBYTE Supabase project. The SQL is included as `NEXTBYTE_SHARED_NOTE_ATTACHMENT_SECURITY_REPAIR.sql`.
-- Added `TESTING_REPORT_SHARED_NOTE_ATTACHMENT_SECURITY_FIX_V39.md` with source, mock-test, live database verification, and remaining real-device test status.
+**Verification:** Node.js syntax checks, HTML/script structure checks, source-diff checks, and ZIP integrity checks were performed. Live Supabase execution and authenticated multi-device/device-picker tests remain pending.
 
-## Verification
-
-- HTML parsing, all 12 inline JavaScript syntax checks, `sw.js`, and `manifest.webmanifest` passed.
-- A mocked test of the actual extracted auth/ownership helpers passed creator access and rejection cases for different/missing owners and non-note messages.
-- Read-only Supabase checks confirmed the private bucket, allowed MIME types, creator-only message UPDATE, uploader-folder Storage INSERT, removal of the broad policies, the 50,000-character limit, and RLS enabled on the main room/Storage tables.
-- Real signed-in browser uploads, two-account access, Android device behavior, and Vercel deployment were not executable in this environment and remain to be confirmed after deployment.
-
-# V38 — YouTube automatic queue transition repair
-
-- Fixed a race where the page render/player-restore hook could cue a queued video while the queue transition was also issuing its autoplay load. Pending play requests are now established before rendering, and ready players load the next item directly before the UI refresh.
-- Added stale-request protection and a transition lock so duplicate ended events cannot consume multiple queued tracks.
-- Kept the active YouTube iframe at a stable size while the mini-player is shown outside the Music route, rather than shrinking the live player to 1×1.
-- Preserved the existing playlist, Up Next ordering, history, local audio, workspace data model, and Supabase schema.
-- Bumped the service-worker cache to `nextbyte-pwa-v38-youtube-autoplay-queue-transition`.
-- Added `TESTING_REPORT_YOUTUBE_AUTOMATIC_QUEUE_V38.md` with code-level test results and live-playback limitations.
-
-## Verification
-
-- All 12 inline JavaScript blocks, `sw.js`, and `api/link-preview.js` passed Node.js syntax checks.
-- A mocked IFrame Player API harness passed A → B → C → D automatic queue progression, one-time queue consumption, duplicate-ended protection, and render/restore race protection.
-- Real YouTube playback on physical Android/PWA/desktop devices remains unverified in this environment; browser autoplay rules and YouTube embed permissions still apply.
+---
 
 # V37 — YouTube Music playlist and playback queue
 
