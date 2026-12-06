@@ -11,12 +11,14 @@ Reviewed the current `main` checkout and focused this repair on verified static 
 - **Room creation policy overlap:** PostgreSQL permissive policies combine with OR. V44 adds a restrictive INSERT boundary to ensure legacy permissive policies cannot bypass the existing public/private room contract. Existing unknown policies are not deleted.
 - **Offline mutation idempotency:** V44 adds nullable `client_mutation_id` columns and per-user unique indexes for queued messages and whiteboard events. Duplicate preflight checks abort rather than modifying existing records.
 - **Avatar bucket safety:** the upload migration now creates `user-avatars` only when absent, preserving the visibility setting of any existing bucket.
+- **Authentication UI and session handling:** email forms use native submit semantics, preserve non-secret identity fields, prevent duplicate requests, and show clear progress/errors. The Supabase Auth client uses tab-scoped `sessionStorage`; core bootstrap listeners are registered once; OAuth cancel/failure callbacks are surfaced; and password recovery now handles a Supabase recovery session and password update. No production Auth provider or redirect settings were changed.
 
 ## Files changed or added
 
 - `index.html` — offline music recovery, retry/status feedback, and local blob cleanup.
 - `NEXTBYTE_UPLOAD_STORAGE_FIX.sql` — non-destructive avatar bucket creation behavior.
 - `NEXTBYTE_V44_SECURITY_SYNC_REPAIR.sql` — additive/idempotent candidate migration; **not applied**.
+- `NEXTBYTE_AUTH_SETUP.md` — administrator setup guidance for email, Google OAuth, redirect allowlists, and tab-scoped sessions.
 - `NEXTBYTE_COMPLETE_REPAIR_REPORT.md`, `NEXTBYTE_DATABASE_MIGRATION_GUIDE.md`, `NEXTBYTE_TESTING_REPORT.md`, and `CHANGELOG.md` — current findings, safety procedure, and verification limits.
 
 No files were removed in this V44 task.
@@ -36,5 +38,6 @@ No commit, push, deployment, or production database operation was performed as p
 ## Remaining limitations
 
 - Authenticated live Supabase verification and physical Android testing remain outstanding.
+- Email delivery/confirmation, live Google OAuth, recovery-email callback, and refresh restoration in real browsers remain unverified. Local mocked handler checks are recorded in `NEXTBYTE_TESTING_REPORT.md`.
 - Storage bucket policies and the existing avatar bucket's privacy mode must be checked in the Supabase dashboard.
 - Full user-flow coverage (auth, workspace, notes/tasks, rooms, uploads, realtime, PWA install, and cross-device sync) remains blocked without authorized credentials, a staging backend, and separate test accounts.

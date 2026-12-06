@@ -1295,9 +1295,23 @@ var KEY='nexbyte_v3';
 /* Stores only the last locally authenticated account ID so its cached workspace can
    be reopened when the PWA starts offline and the remote SDK cannot load. */
 var LAST_AUTH_USER_KEY='nexbyte_last_authenticated_user';
-var SUPABASE_URL=window.NEXTBYTE_SUPABASE_URL||window.NEXTBYTE_SUPABASE_URL||'';
-var SUPABASE_ANON_KEY=window.NEXTBYTE_SUPABASE_ANON_KEY||window.NEXTBYTE_SUPABASE_ANON_KEY||'';
-var dbClient=(window.supabase&&SUPABASE_URL&&SUPABASE_ANON_KEY)?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
+var SUPABASE_URL=window.NEXTBYTE_SUPABASE_URL||window.NEXBYTE_SUPABASE_URL||'';
+var SUPABASE_ANON_KEY=window.NEXTBYTE_SUPABASE_ANON_KEY||window.NEXBYTE_SUPABASE_ANON_KEY||'';
+var dbClient=(window.supabase&&SUPABASE_URL&&SUPABASE_ANON_KEY)?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.sessionStorage}}):null;
+var AUTH_STATE_SUBSCRIPTION=null;
+function supabaseAuthStorageKey(){
+  if(!SUPABASE_URL)return '';
+  var authProjectRef=new URL(SUPABASE_URL).hostname.split('.')[0];
+  return/^[a-z0-9]+$/i.test(authProjectRef)?'sb-'+authProjectRef+'-auth-token':'';
+}
+try{
+  var legacyAuthKey=supabaseAuthStorageKey();
+  if(legacyAuthKey)localStorage.removeItem(legacyAuthKey);
+}catch(storageError){console.warn('Legacy local authentication storage could not be cleared:',storageError);}
+function clearSupabaseSessionCache(){
+  try{var authKey=supabaseAuthStorageKey();if(authKey)window.sessionStorage.removeItem(authKey);}
+  catch(storageError){console.warn('Local Supabase session cache could not be cleared:',storageError);}
+}
 
 function defaultState(){return{
   auth:{isAuthenticated:false,user:null},theme:(window.NB_THEME_INITIAL||'light'),
@@ -1312,7 +1326,7 @@ function defaultState(){return{
 var S=defaultState(),saveTimer=null;
 /* UI state used by every feature screen. Keep this separate from saved workspace data. */
 var UI={
-  loginErr:{},regErr:{},showPw:false,
+  loginErr:{},regErr:{},resetErr:{},loginNotice:'',loginEmail:'',regName:'',regEmail:'',resetBusy:false,loginBusy:false,registerBusy:false,oauthBusy:false,passwordRecovery:false,
   roomQuery:'',roomFilter:'live',roomTab:'chat',
   noteQuery:'',noteFilter:'all',noteSubject:'All',activeNoteId:null,noteSaveState:'saved',
   taskView:'kanban',taskFilter:'all',
@@ -1466,6 +1480,42 @@ async function loadWorkspace(user){
    automatically when the OAuth redirect returns), navigate to
    /dashboard instead of leaving the user on /login or /welcome.
    ============================================================ */
+function getAuthRedirectUrl(){
+  var current=new URL(window.location.href);
+  var localHost=current.hostname==='localhost'||current.hostname==='127.0.0.1'||current.hostname==='[::1]';
+  if(current.protocol!=='https:'&&!(current.protocol==='http:'&&localHost)){
+    throw new Error('Authentication requires HTTPS, except when testing on localhost.');
+  }
+  return current.origin+current.pathname;
+}
+function authCallbackParams(){
+  var params=new URLSearchParams(window.location.search||'');
+  var hash=String(window.location.hash||''),queryIndex=hash.indexOf('?');
+  if(queryIndex>=0){
+    new URLSearchParams(hash.slice(queryIndex+1)).forEach(function(value,key){if(!params.has(key))params.set(key,value);});
+  }else if(hash.indexOf('=')>=0&&hash.charAt(0)==='#'){
+    new URLSearchParams(hash.slice(1)).forEach(function(value,key){if(!params.has(key))params.set(key,value);});
+  }
+  return params;
+}
+function consumeAuthRedirectError(){
+  var params=authCallbackParams();
+  var code=params.get('error')||params.get('error_code');
+  var description=params.get('error_description')||'';
+  if(!code&&!description)return false;
+  var recovery=params.get('type')==='recovery';
+  var cancelled=String(code||'').toLowerCase()==='access_denied'||/cancel(?:led|ed)?/i.test(description);
+  if(recovery){
+    UI.passwordRecovery=false;UI.resetErr={};UI.loginErr={server:'This password reset link is invalid or expired. Request a new reset email.'};
+  }else{
+    UI.loginErr={server:cancelled?'Google sign-in was cancelled. You can try again or sign in with email.':'Google sign-in could not be completed. Check the provider configuration and try again.'};
+  }
+  var cleaned=new URL(window.location.href);
+  ['error','error_code','error_description','access_token','refresh_token','code','state','type'].forEach(function(key){cleaned.searchParams.delete(key);});
+  cleaned.hash='#/login';
+  window.history.replaceState(null,document.title,cleaned.pathname+cleaned.search+cleaned.hash);
+  return true;
+}
 async function bootstrapAuth(){
   if(!dbClient){
     /* The Supabase SDK is served from a CDN. When the device is offline before
@@ -1485,29 +1535,50 @@ async function bootstrapAuth(){
     return;
   }
   try{
+    if(!AUTH_STATE_SUBSCRIPTION){
+      AUTH_STATE_SUBSCRIPTION=dbClient.auth.onAuthStateChange(function(event,session){
+        if(event==='SIGNED_OUT'){
+          clearTimeout(saveTimer);clearTimeout(SAVE_TIMER);
+          try{localStorage.removeItem(LAST_AUTH_USER_KEY);}catch(storageError){console.warn('Offline account marker could not be cleared:',storageError);}
+          UI.passwordRecovery=false;UI.resetErr={};
+          S=defaultState();NOTE_DIRTY=false;render();
+        }else if(event==='PASSWORD_RECOVERY'&&session&&session.user){
+          UI.passwordRecovery=true;UI.resetErr={};
+          S.auth={isAuthenticated:true,user:profileFromUser(session.user)};
+          go('/reset-password');
+        }else if(session&&session.user&&event==='SIGNED_IN'&&!UI.passwordRecovery){
+          setTimeout(async function(){
+            try{
+              if(S.auth.isAuthenticated&&S.auth.user&&String(S.auth.user.id)===String(session.user.id))return;
+              await loadWorkspace(session.user);
+              if(location.hash==='#/login'||location.hash==='#/welcome'||!location.hash)go('/dashboard');
+            }catch(e){console.error('Session restore failed',e);toast('Signed in, but the workspace could not be loaded.');}
+          },0);
+        }
+      });
+    }
+    var hasRedirectError=consumeAuthRedirectError();
+    if(hasRedirectError){
+      S=defaultState();
+      render();
+    }else if(authCallbackParams().get('type')==='recovery'){
+      UI.passwordRecovery=true;
+    }
     var result=await dbClient.auth.getSession();
     if(result.error)throw result.error;
     if(result.data&&result.data.session){
-      await loadWorkspace(result.data.session.user);
-      if(location.hash==='#/login'||location.hash==='#/welcome'||!location.hash)go('/dashboard');
+      if(UI.passwordRecovery){
+        S.auth={isAuthenticated:true,user:profileFromUser(result.data.session.user)};
+        go('/reset-password');
+      }else{
+        await loadWorkspace(result.data.session.user);
+        if(location.hash==='#/login'||location.hash==='#/welcome'||!location.hash)go('/dashboard');
+      }
     }else{
       S=defaultState();
+      if(UI.passwordRecovery){UI.passwordRecovery=false;UI.resetErr={};UI.loginErr={server:'This password reset link is invalid or expired. Request a new reset email.'};location.hash='#/login';}
       render();
     }
-    dbClient.auth.onAuthStateChange(function(event,session){
-      if(event==='SIGNED_OUT'){
-        clearTimeout(saveTimer);clearTimeout(SAVE_TIMER);
-        try{localStorage.removeItem(LAST_AUTH_USER_KEY);}catch(storageError){console.warn('Offline account marker could not be cleared:',storageError);}
-        S=defaultState();NOTE_DIRTY=false;render();
-      }else if(session&&event==='SIGNED_IN'){
-        setTimeout(async function(){
-          try{
-            await loadWorkspace(session.user);
-            if(location.hash==='#/login'||location.hash==='#/welcome'||!location.hash)go('/dashboard');
-          }catch(e){console.error('Session restore failed',e);toast('Signed in, but the workspace could not be loaded.');}
-        },0);
-      }
-    });
   }catch(e){
     console.error('Authentication bootstrap failed',e);
     toast('Could not restore your session. Please refresh or sign in again.');
@@ -2191,13 +2262,14 @@ function resolve(){
   if(a==='room'&&b)return{view:'room',id:b};
   return{view:a,id:null};
 }
-var AUTH_VIEWS=['welcome','login','register'];
-var FULLSCREEN=['welcome','login','register','lockin','room'];
+var AUTH_VIEWS=['welcome','login','register','reset-password'];
+var FULLSCREEN=['welcome','login','register','reset-password','lockin','room'];
 
 function render(){
   var R=resolve();
+  if(R.view==='reset-password'&&!UI.passwordRecovery){location.hash=S.auth.isAuthenticated?'#/dashboard':'#/login';return;}
   if(!S.auth.isAuthenticated&&AUTH_VIEWS.indexOf(R.view)<0){location.hash='#/welcome';return;}
-  if(S.auth.isAuthenticated&&AUTH_VIEWS.indexOf(R.view)>=0){location.hash='#/dashboard';return;}
+  if(S.auth.isAuthenticated&&AUTH_VIEWS.indexOf(R.view)>=0&&R.view!=='reset-password'){location.hash='#/dashboard';return;}
   if(S.auth.isAuthenticated&&LOCK.phase==='running'&&LOCK.running&&LOCK.strict&&subjectById(LOCK.subjectId)&&R.view!=='lockin'&&R.view!=='music'){
     toast('Strict Mode is on — pause or finish your session first');location.hash='#/lockin/'+LOCK.subjectId;return;
   }
@@ -2250,6 +2322,7 @@ function viewFor(R){
     case 'welcome':return vWelcome();
     case 'login':return vLogin();
     case 'register':return vRegister();
+    case 'reset-password':return vResetPassword();
     case 'dashboard':return vDashboard();
     case 'study':return vStudy();
     case 'subject':return vSubject(R.id);
@@ -2335,45 +2408,61 @@ function openNotifications(){
 async function doGoogleLogin(){
   if(!dbClient){toast('Setup required: configure Supabase first.');return;}
   if(window.location.protocol==='file:'){toast('Google sign-in needs HTTPS or localhost.');return;}
+  if(UI.oauthBusy||UI.loginBusy||UI.registerBusy)return;
+  UI.oauthBusy=true;render();
   try{
     var result=await dbClient.auth.signInWithOAuth({
       provider:'google',
       options:{
-        redirectTo:window.location.origin+window.location.pathname,
+        redirectTo:getAuthRedirectUrl(),
         queryParams:{prompt:'select_account'}
       }
     });
-    if(result.error)toast('Google sign-in failed: '+result.error.message);
+    if(result.error){UI.loginErr={server:'Google sign-in failed: '+result.error.message};toast(UI.loginErr.server);}
   }catch(err){
-    toast('Google sign-in failed: '+(err&&err.message?err.message:'Please try again.'));
+    UI.loginErr={server:'Google sign-in failed: '+(err&&err.message?err.message:'Please try again.')};
+    toast(UI.loginErr.server);
+  }finally{
+    UI.oauthBusy=false;
+    if(AUTH_VIEWS.indexOf(resolve().view)>=0)render();
   }
 }
 
-async function doLogin(){
+async function doLogin(event){
+  if(event&&typeof event.preventDefault==='function')event.preventDefault();
+  if(UI.loginBusy||UI.oauthBusy)return;
   var email=(document.getElementById('lgEmail')||{}).value||'';
   var pw=(document.getElementById('lgPw')||{}).value||'';
   email=email.trim();
+  UI.loginEmail=email;
   var e={};
   if(!email)e.email='Email is required';else if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))e.email='Enter a valid email';
   if(!pw)e.password='Password is required';
-  UI.loginErr=e;if(Object.keys(e).length){render();return;}
+  UI.loginErr=e;UI.loginNotice='';if(Object.keys(e).length){render();return;}
   if(!dbClient){toast('Setup required: configure Supabase first.');return;}
+  UI.loginBusy=true;render();
   try{
     var r=await dbClient.auth.signInWithPassword({email:email,password:pw});
-    if(r.error){UI.loginErr={password:r.error.message||'Could not sign in.'};render();return;}
+    if(r.error){UI.loginErr={server:r.error.message||'Could not sign in.'};return;}
+    if(!r.data||!r.data.user)throw new Error('Supabase did not return a signed-in user.');
     await loadWorkspace(r.data.user);
     toast('Signed in successfully');go('/dashboard');
   }catch(err){
     console.error('Login failed',err);
-    UI.loginErr={password:'Unable to sign in right now. Check your connection and try again.'};
-    render();
+    UI.loginErr={server:err&&err.message==='Supabase did not return a signed-in user.'?err.message:'Unable to sign in right now. Check your email, password, and connection, then try again.'};
+  }finally{
+    UI.loginBusy=false;
+    if(resolve().view==='login')render();
   }
 }
-async function doRegister(){
+async function doRegister(event){
+  if(event&&typeof event.preventDefault==='function')event.preventDefault();
+  if(UI.registerBusy||UI.oauthBusy)return;
   var name=((document.getElementById('rgName')||{}).value||'').trim();
   var email=((document.getElementById('rgEmail')||{}).value||'').trim();
   var pw=(document.getElementById('rgPw')||{}).value||'';
   var cf=(document.getElementById('rgCf')||{}).value||'';
+  UI.regName=name;UI.regEmail=email;
   var e={};
   if(!name)e.name='Full name is required';
   if(!email)e.email='Email is required';else if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))e.email='Enter a valid email';
@@ -2381,24 +2470,40 @@ async function doRegister(){
   if(cf!==pw)e.confirm='Passwords do not match';
   UI.regErr=e;if(Object.keys(e).length){render();return;}
   if(!dbClient){toast('Setup required: configure Supabase first.');return;}
+  UI.registerBusy=true;render();
   try{
     var r=await dbClient.auth.signUp({email:email,password:pw,options:{data:{full_name:name}}});
-    if(r.error){UI.regErr={email:r.error.message||'Could not create account.'};render();return;}
+    if(r.error){UI.regErr={server:r.error.message||'Could not create account.'};return;}
     if(r.data.session&&r.data.user){await loadWorkspace(r.data.user);toast('Account created');go('/dashboard');}
-    else{toast('Check your email to confirm your account, then log in.');go('/login');}
+    else{
+      UI.loginEmail=email;UI.loginErr={};
+      UI.loginNotice=Array.isArray(r.data.user&&r.data.user.identities)&&r.data.user.identities.length===0
+        ?'If an account exists for this email, check your inbox for instructions before logging in.'
+        :'Account created. Check your email and follow the confirmation link before logging in.';
+      UI.regName='';UI.regEmail='';go('/login');
+    }
   }catch(err){
     console.error('Registration failed',err);
-    UI.regErr={email:'Unable to register right now. Check your connection and try again.'};
-    render();
+    UI.regErr={server:'Unable to create your account right now. Check your connection and try again.'};
+  }finally{
+    UI.registerBusy=false;
+    if(resolve().view==='register')render();
   }
 }
 async function doLogout(){
   confirmSheet({title:'Sign out?',message:'Your saved workspace remains in your account.',confirmLabel:'Sign out',danger:false,onConfirm:async function(){
     stopMusic();
-    NOTE_DIRTY=false;                /* FIX 10 */
-    if(dbClient)await dbClient.auth.signOut();
-    try{localStorage.removeItem(LAST_AUTH_USER_KEY);}catch(storageError){console.warn('Offline account marker could not be cleared:',storageError);}
-    S=defaultState();render();go('/welcome');
+    try{
+      var localOnly=!dbClient;
+      if(dbClient){
+        var result=await dbClient.auth.signOut();
+        if(result.error)throw result.error;
+      }else clearSupabaseSessionCache();
+      NOTE_DIRTY=false;
+      UI.passwordRecovery=false;UI.resetErr={};
+      try{localStorage.removeItem(LAST_AUTH_USER_KEY);}catch(storageError){console.warn('Offline account marker could not be cleared:',storageError);}
+      S=defaultState();render();go('/welcome');toast(localOnly?'Signed out on this device. Reconnect before using account services.':'Signed out.');
+    }catch(error){console.error('Sign-out failed:',error);toast('Could not securely sign out. Check your connection and try again.');}
   }});
 }
 
@@ -2417,35 +2522,50 @@ function vWelcome(){
       (dbClient?'':'<p class="center txs mt2" style="color:#dc2626">Setup required: configure Supabase URL and anon key before use.</p>')+
     '</div></div></div>';
 }
-function authField(id,label,icon,type,err,extra){return '<div><label class="field-label">'+label+'</label><div class="field'+(err?' err':'')+'"><span class="lead">'+ic(icon,18)+'</span><input id="'+id+'" type="'+type+'" '+(extra||'')+'/></div>'+(err?'<p class="errmsg">'+esc(err)+'</p>':'')+'</div>';}
+function authField(id,label,icon,type,err,extra,value){return '<div><label class="field-label" for="'+id+'">'+label+'</label><div class="field'+(err?' err':'')+'"><span class="lead">'+ic(icon,18)+'</span><input id="'+id+'" name="'+id+'" type="'+type+'" value="'+esc(value||'')+'" '+(extra||'')+'/></div>'+(err?'<p class="errmsg" role="alert">'+esc(err)+'</p>':'')+'</div>';}
 function vLogin(){
   var e=UI.loginErr;
   return '<div class="main" style="padding:40px 28px">'+
     '<div class="f jb aic"><button class="txm muted" onclick="go(\'/welcome\')">← Back</button>'+themeToggleBtn()+'</div>'+
     '<div class="fc aic mt4">'+logo(64)+'<h1 class="tx2 bold mt4">Welcome back</h1><p class="txm muted">Log in with your email or Google account</p></div>'+
-    '<div class="fc g4 mt6">'+
-      authField('lgEmail','Email','mail','text',e.email,'placeholder="Alvinwalker01@gmail.com"')+
-      authField('lgPw','Password','lock','password',e.password,'placeholder="••••••••"')+
-      '<div class="f jb aic txm"><label class="f g2 aic"><input type="checkbox" checked style="accent-color:#2563EB"/> <span class="muted">Remember me</span></label><button class="med" style="color:#2563EB" onclick="resetPassword()">Forgot?</button></div>'+
-      '<button class="btn btn-primary btn-lg" onclick="doLogin()">Log In '+ic('arrowR',18)+'</button>'+
+    '<form class="fc g4 mt6" onsubmit="doLogin(event)" novalidate>'+
+      authField('lgEmail','Email','mail','email',e.email,'autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com"',UI.loginEmail)+
+      authField('lgPw','Password','lock','password',e.password,'autocomplete="current-password" placeholder="Enter your password"')+
+      '<div class="f jb aic txm"><span class="txs muted">Your session stays active until you log out.</span><button type="button" class="med" style="color:#2563EB" '+(UI.resetBusy?'disabled':'')+' onclick="resetPassword()">'+(UI.resetBusy?'Sending…':'Forgot password?')+'</button></div>'+
+      (UI.loginNotice?'<p class="txs" role="status">'+esc(UI.loginNotice)+'</p>':'')+
+      (e.server?'<p class="errmsg" role="alert">'+esc(e.server)+'</p>':'')+
+      '<button type="submit" class="btn btn-primary btn-lg" '+(UI.loginBusy||UI.oauthBusy?'disabled':'')+'>'+(UI.loginBusy?'Signing in…':'Log In '+ic('arrowR',18))+'</button>'+
       '<div class="auth-divider">or continue with</div>'+
-      '<button class="btn-google" onclick="doGoogleLogin()"><span class="google-g">G</span> Continue with Google</button>'+
-    '</div><p class="center txm muted mt5">Don\'t have an account? <a href="#/register" class="semi" style="color:#2563EB">Create one</a></p></div>';
+      '<button type="button" class="btn-google" '+(UI.loginBusy||UI.oauthBusy?'disabled':'')+' onclick="doGoogleLogin()"><span class="google-g">G</span> '+(UI.oauthBusy?'Connecting to Google…':'Continue with Google')+'</button>'+
+    '</form><p class="center txm muted mt5">Don\'t have an account? <a href="#/register" class="semi" style="color:#2563EB">Create one</a></p></div>';
 }
 function vRegister(){
   var e=UI.regErr;
   return '<div class="main" style="padding:40px 28px">'+
     '<div class="f jb aic"><button class="txm muted" onclick="go(\'/welcome\')">← Back</button>'+themeToggleBtn()+'</div>'+
     '<div class="fc aic mt4">'+logo(64)+'<h1 class="tx2 bold mt4">Create account</h1><p class="txm muted">Use any email or your Google account</p></div>'+
-    '<div class="fc g4 mt5">'+
-      authField('rgName','Full name','user','text',e.name,'placeholder="Alvin Walker"')+
-      authField('rgEmail','Email','mail','email',e.email,'placeholder="Alvinwalker01@gmail.com"')+
-      authField('rgPw','Password','lock','password',e.password,'placeholder="••••••••"')+
-      authField('rgCf','Confirm password','lock','password',e.confirm,'placeholder="••••••••"')+
-      '<button class="btn btn-primary btn-lg" onclick="doRegister()">'+ic('userPlus',18)+' Create Account</button>'+
+    '<form class="fc g4 mt5" onsubmit="doRegister(event)" novalidate>'+
+      authField('rgName','Full name','user','text',e.name,'autocomplete="name" placeholder="Your full name"',UI.regName)+
+      authField('rgEmail','Email','mail','email',e.email,'autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com"',UI.regEmail)+
+      authField('rgPw','Password','lock','password',e.password,'autocomplete="new-password" placeholder="At least 8 characters"')+
+      authField('rgCf','Confirm password','lock','password',e.confirm,'autocomplete="new-password" placeholder="Re-enter your password"')+
+      (e.server?'<p class="errmsg" role="alert">'+esc(e.server)+'</p>':'')+
+      '<button type="submit" class="btn btn-primary btn-lg" '+(UI.registerBusy||UI.oauthBusy?'disabled':'')+'>'+(UI.registerBusy?'Creating account…':ic('userPlus',18)+' Create Account')+'</button>'+
       '<div class="auth-divider">or sign up with</div>'+
-      '<button class="btn-google" onclick="doGoogleLogin()"><span class="google-g">G</span> Continue with Google</button>'+
-    '</div><p class="center txm muted mt5">Already have an account? <a href="#/login" class="semi" style="color:#2563EB">Log in</a></p></div>';
+      '<button type="button" class="btn-google" '+(UI.registerBusy||UI.oauthBusy?'disabled':'')+' onclick="doGoogleLogin()"><span class="google-g">G</span> '+(UI.oauthBusy?'Connecting to Google…':'Continue with Google')+'</button>'+
+    '</form><p class="center txm muted mt5">Already have an account? <a href="#/login" class="semi" style="color:#2563EB">Log in</a></p></div>';
+}
+function vResetPassword(){
+  var e=UI.resetErr;
+  return '<div class="main" style="padding:40px 28px">'+
+    '<div class="f jb aic"><button class="txm muted" onclick="go(\'/login\')">← Back to login</button>'+themeToggleBtn()+'</div>'+
+    '<div class="fc aic mt4">'+logo(64)+'<h1 class="tx2 bold mt4">Choose a new password</h1><p class="txm muted center">Your reset link is verified by Supabase. Choose a password with at least 8 characters.</p></div>'+
+    '<form class="fc g4 mt5" onsubmit="updateRecoveredPassword(event)" novalidate>'+
+      authField('resetPw','New password','lock','password',e.password,'autocomplete="new-password" placeholder="At least 8 characters"')+
+      authField('resetPwConfirm','Confirm new password','lock','password',e.confirm,'autocomplete="new-password" placeholder="Re-enter your password"')+
+      (e.server?'<p class="errmsg" role="alert">'+esc(e.server)+'</p>':'')+
+      '<button type="submit" class="btn btn-primary btn-lg" '+(UI.resetBusy?'disabled':'')+'>'+(UI.resetBusy?'Updating password…':'Update password')+'</button>'+
+    '</form></div>';
 }
 
 function subjectById(id){return S.subjects.filter(function(s){return s.id===id;})[0];}
@@ -3093,9 +3213,49 @@ function applyTheme(){
   if (statusMeta) statusMeta.setAttribute('content', theme === 'dark' ? 'black-translucent' : 'default');
 }
 function clearWorkspace(){confirmSheet({title:'Clear your workspace?',message:'This clears your subjects, tasks, notes, rooms, and study history. Your cloud music library is kept so you do not lose uploaded audio files.',confirmLabel:'Clear workspace',onConfirm:function(){var user=S.auth.user,tracks=S.offlineMusic.slice(),music=clone(S.music);NOTE_DIRTY=false;S=defaultState();S.auth={isAuthenticated:true,user:user};S.offlineMusic=tracks;S.music=music;save();applyTheme();render();toast('Workspace cleared; your music library was kept.');}});}
-function resetPassword(){var email=prompt('Enter your account email to receive a reset link:');if(!email)return;if(!dbClient){toast('Configure Supabase first.');return;}dbClient.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname}).then(function(r){toast(r.error?'Could not send reset email. Check setup.':'If the account exists, a reset email has been sent.');});}
+async function resetPassword(){
+ if(UI.resetBusy)return;
+ var input=document.getElementById('lgEmail'),email=String((input&&input.value)||UI.loginEmail||'').trim();
+ UI.loginEmail=email;
+ if(!email||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){
+   UI.loginErr={email:'Enter your account email to request a password reset.'};render();return;
+ }
+ if(!dbClient){toast('Setup required: configure Supabase before requesting a password reset.');return;}
+ UI.resetBusy=true;UI.loginErr={};render();
+ try{
+   var result=await dbClient.auth.resetPasswordForEmail(email,{redirectTo:getAuthRedirectUrl()});
+   if(result.error)throw result.error;
+   toast('If an account exists for that email, password reset instructions will be sent.');
+ }catch(error){console.error('Password reset request failed:',error);UI.loginErr={server:'Could not request a password reset. Check your connection and try again.'};}
+ finally{UI.resetBusy=false;if(resolve().view==='login')render();}
+}
+async function updateRecoveredPassword(event){
+ if(event&&typeof event.preventDefault==='function')event.preventDefault();
+ if(UI.resetBusy)return;
+ var password=(document.getElementById('resetPw')||{}).value||'';
+ var confirmation=(document.getElementById('resetPwConfirm')||{}).value||'';
+ var errors={};
+ if(password.length<8)errors.password='Use at least 8 characters.';
+ if(password!==confirmation)errors.confirm='Passwords do not match.';
+ UI.resetErr=errors;if(Object.keys(errors).length){render();return;}
+ if(!dbClient){UI.resetErr={server:'Supabase is not available. Reopen the reset link when you are online.'};render();return;}
+ UI.resetBusy=true;render();
+ try{
+   var result=await dbClient.auth.updateUser({password:password});
+   if(result.error)throw result.error;
+   var user=result.data&&result.data.user;
+   if(!user)throw new Error('Supabase did not confirm the password update.');
+   UI.passwordRecovery=false;UI.resetErr={};
+   await loadWorkspace(user);
+   toast('Password updated. You are signed in.');
+   go('/dashboard');
+ }catch(error){
+   console.error('Password update failed:',error);
+   UI.resetErr={server:'Could not update the password. The reset link may have expired; request a new one and try again.'};
+ }finally{UI.resetBusy=false;if(resolve().view==='reset-password')render();}
+}
 /* FIX 5: honest label — this signs out, does not delete the account */
-function deleteAccount(){confirmSheet({title:'Sign out of this account?',message:'Full account deletion requires a server-side function that is not part of this build. This button only signs you out — your data remains on the server.',confirmLabel:'Sign out',danger:false,onConfirm:async function(){stopMusic();NOTE_DIRTY=false;if(dbClient)await dbClient.auth.signOut();S=defaultState();render();go('/welcome');}});}
+function deleteAccount(){confirmSheet({title:'Sign out of this account?',message:'Full account deletion requires a server-side function that is not part of this build. This button only signs you out — your data remains on the server.',confirmLabel:'Sign out',danger:false,onConfirm:async function(){stopMusic();try{var localOnly=!dbClient;if(dbClient){var result=await dbClient.auth.signOut();if(result.error)throw result.error;}else clearSupabaseSessionCache();NOTE_DIRTY=false;UI.passwordRecovery=false;try{localStorage.removeItem(LAST_AUTH_USER_KEY);}catch(storageError){console.warn('Offline account marker could not be cleared:',storageError);}S=defaultState();render();go('/welcome');toast(localOnly?'Signed out on this device. Reconnect before using account services.':'Signed out.');}catch(error){console.error('Sign-out failed:',error);toast('Could not securely sign out. Check your connection and try again.');}}});}
 
 /* FIX 2: openEditProfile now persists to Supabase auth metadata */
 function openEditProfile(){
@@ -3382,7 +3542,8 @@ var nbOriginalLeaveRoom=leaveRoom;
 leaveRoom=function(id){var r=S.rooms.filter(function(x){return x.id===id;})[0];if(r&&r.isShared){confirmSheet({title:'Leave this shared room?',message:'You will need the invite code to join again.',confirmLabel:'Leave',onConfirm:async function(){try{var out=await dbClient.from('study_room_members').delete().eq('room_id',id).eq('user_id',nbCurrentUserId());if(out.error)throw out.error;S.rooms=S.rooms.filter(function(x){return x.id!==id;});if(NB_SHARED_CHANNEL){dbClient.removeChannel(NB_SHARED_CHANNEL);NB_SHARED_CHANNEL=null;}toast('You left the room');go('/rooms');}catch(e){toast('Could not leave room: '+nbErr(e));}}});return;}return nbOriginalLeaveRoom(id);};
 /* Load memberships after auth/workspace bootstrap, and on returning to rooms. */
 var nbOriginalBootstrapAuth=bootstrapAuth;
-bootstrapAuth=async function(){await nbOriginalBootstrapAuth();setTimeout(function(){nbLoadSharedRooms(true);},1200);if(dbClient){dbClient.auth.onAuthStateChange(function(event,session){if(session&&session.user){setTimeout(function(){nbLoadSharedRooms(true);},500);}else if(event==='SIGNED_OUT'){if(NB_SHARED_CHANNEL){dbClient.removeChannel(NB_SHARED_CHANNEL);NB_SHARED_CHANNEL=null;}}});}};
+var NB_SHARED_AUTH_SUBSCRIPTION=null;
+bootstrapAuth=async function(){await nbOriginalBootstrapAuth();setTimeout(function(){nbLoadSharedRooms(true);},1200);if(dbClient&&!NB_SHARED_AUTH_SUBSCRIPTION){NB_SHARED_AUTH_SUBSCRIPTION=dbClient.auth.onAuthStateChange(function(event,session){if(session&&session.user){setTimeout(function(){nbLoadSharedRooms(true);},500);}else if(event==='SIGNED_OUT'){if(NB_SHARED_CHANNEL){dbClient.removeChannel(NB_SHARED_CHANNEL);NB_SHARED_CHANNEL=null;}}});}};
 
 applyTheme();
 ensureMediaHost();
