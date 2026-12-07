@@ -266,7 +266,7 @@
       };wrappedPush.__nbOfflineWrapped=true;window.pushRoomMessage=wrappedPush;
     }
     if(typeof window.nbUploadRoomFile==='function'&&!window.nbUploadRoomFile.__nbOfflineWrapped){
-      var upload=window.nbUploadRoomFile,wrappedUpload=async function(roomId){if(navigator.onLine!==false)return upload.apply(this,arguments);var input=document.getElementById('roomFileInput');try{await enqueueFile(roomId,input&&input.files&&input.files[0]);if(input)input.value='';notify('Upload queued. It will be sent when you reconnect.');}catch(e){notify('Could not queue upload: '+(e.message||'Unknown error'));}};
+      var upload=window.nbUploadRoomFile,wrappedUpload=async function(roomId){if(navigator.onLine!==false)return upload.apply(this,arguments);var input=document.getElementById('roomFileInput');try{var file=input&&input.files&&input.files[0],validate=window.nb42ValidateRoomFile;if(typeof validate!=='function')throw new Error('Room file validation is unavailable. Refresh the room and try again.');var check=validate(file);if(!check.ok)throw new Error(check.message);await enqueueFile(roomId,file);if(input)input.value='';notify('Upload queued. It will be sent when you reconnect.');}catch(e){notify('Could not queue upload: '+(e.message||'Unknown error'));}};
       wrappedUpload.__nbOfflineWrapped=true;window.nbUploadRoomFile=wrappedUpload;
     }
     if(typeof window.nbOpenRoomFile==='function'&&!window.nbOpenRoomFile.__nbOfflineWrapped){

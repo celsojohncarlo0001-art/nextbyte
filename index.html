@@ -3654,7 +3654,7 @@ async function nbLoadMessages(room,quiet){
   var res=await dbClient.from('study_room_messages').select('id,room_id,user_id,body,created_at').eq('room_id',room.id).order('created_at',{ascending:true}).limit(300);
   if(res.error)throw res.error;
   var old=room.messages||[];
-  room.messages=(res.data||[]).map(function(m){var me=m.user_id===nbCurrentUserId();var member=room.members.filter(function(x){return x.userId===m.user_id;})[0];var parsed=nbParseSharedBody(m.body);return Object.assign({dbId:m.id,userId:m.user_id,from:me?(S.auth.user.name||'You'):(member?member.name:'Member '+String(m.user_id||'').slice(0,8)),initials:me?(S.auth.user.initials||'ME'):(member?member.initials:'M'),color:me?(S.auth.user.color||'#2563EB'):(member?member.color:'#A78BFA'),time:new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),me:me},parsed);});
+  room.messages=(res.data||[]).map(function(m){var me=m.user_id===nbCurrentUserId();var member=room.members.filter(function(x){return x.userId===m.user_id;})[0];var parsed=nbParseSharedBody(m.body);return Object.assign({dbId:m.id,userId:m.user_id,from:me?(S.auth.user.name||'You'):(member?member.name:'Member '+String(m.user_id||'').slice(0,8)),initials:me?(S.auth.user.initials||'ME'):(member?member.initials:'M'),color:me?(S.auth.user.color||'#2563EB'):(member?member.color:'#A78BFA'),time:new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),createdAt:m.created_at,me:me},parsed);});
   if(!quiet)render();
  }catch(e){console.error('Shared messages load failed',e);if(!quiet)toast('Could not load room messages: '+nbErr(e));}
 }
@@ -5621,6 +5621,7 @@ async function deleteRoomAny(id){
     }
     return { ok: true };
   }
+  window.nb42ValidateRoomFile = nb42Validate;
   function nb42Mime(file) {
     if (file && file.type) return file.type;
     var ext = nb42Ext(file && file.name);
@@ -5957,7 +5958,7 @@ async function deleteRoomAny(id){
     if (!nb42Lock(key)) return;
     var input = document.getElementById('roomFileInput');
     var file = input && input.files && input.files[0];
-    var button = document.querySelector('button[onclick*="nbUploadRoomFile"]');
+    var button = input && input.parentNode && input.parentNode.querySelector('button[onclick*="nbUploadRoomFile"]');
     var statusId = 'nb42RoomFileStatus';
     var check = nb42Validate(file);
     if (!check.ok) {
@@ -5967,8 +5968,8 @@ async function deleteRoomAny(id){
       return;
     }
 
-    var path = null, uploaded = false;
-    if (button) { button.disabled = true; button.textContent = 'Uploading…'; }
+    var path = null, uploaded = false, succeeded = false;
+    if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); button.textContent = 'Uploading…'; }
     nb42SetStatus(input, statusId, 'Verifying room access, then uploading ' + file.name + ' (' + nb42Size(file.size) + ')…', false);
     try {
       var user = await nb42User();
@@ -5990,6 +5991,7 @@ async function deleteRoomAny(id){
       nb42AppendUploadedRoomMessage(room, inserted.data, user, 'shared-file');
       if (input) input.value = '';
       nb42SetStatus(input, statusId, 'Upload complete. The file is now shared with this room.', false);
+      succeeded = true;
       render();
       toast('File uploaded and shared with room members.');
     } catch (error) {
@@ -6002,7 +6004,11 @@ async function deleteRoomAny(id){
       nb42SetStatus(input, statusId, 'Upload failed: ' + message, true);
       toast('Room file upload failed: ' + message);
     } finally {
-      if (button && button.isConnected) { button.disabled = false; button.textContent = 'Upload and share'; }
+      if (button && button.isConnected) {
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+        button.textContent = succeeded ? 'Upload and share file' : 'Retry upload';
+      }
       nb42Unlock(key);
     }
   };
@@ -11905,9 +11911,17 @@ async function deleteRoomAny(id){
     if (typeof window.render === 'function') window.render();
   };
   function renderRoomFiles(room) {
+    var seenFilePaths = Object.create(null);
     var files = (room.messages || []).filter(function (message) {
       return (message.kind === 'shared-file' && (message.filePath || message.offlinePending)) ||
+        (message.kind === 'shared-note' && message.filePath) ||
         ((message.kind === 'link' || message.kind === 'file' || message.kind === 'shared-link') && message.url && !message.filePath);
+    }).filter(function (file) {
+      if (!file.filePath) return true;
+      var path = String(file.filePath);
+      if (seenFilePaths[path]) return false;
+      seenFilePaths[path] = true;
+      return true;
     });
     var selected = roomFileFolder[String(room.id)] || 'all';
     var visible = selected === 'all' ? files : files.filter(function (file) { return categoryOf(file) === selected; });
@@ -11920,10 +11934,19 @@ async function deleteRoomAny(id){
     var fileCards = visible.map(function (file) {
       var category = categoryOf(file);
       var isLink = category === 'links';
+      var isNoteAttachment = file.kind === 'shared-note';
       var kind = isLink ? 'LINK' : category.toUpperCase();
       var displayName = file.fileName || file.title || file.text || 'Shared resource';
       var sizeLabel = file.fileSize ? (typeof window.nbFileSize === 'function' ? window.nbFileSize(file.fileSize) : Math.max(1, Math.round(file.fileSize / 1024)) + ' KB') : '';
-      var remove = file.me && file.dbId ? '<button type="button" class="btn btn-danger btn-sm" onclick="nbDeleteSharedRecord(' + inlineJsArg(room.id) + ',' + inlineJsArg(file.dbId) + ')">Delete</button>' : '';
+      var date = file.createdAt ? new Date(file.createdAt) : null;
+      var dateLabel = date && !isNaN(date.getTime())
+        ? date.toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+        : (file.time || '');
+      var remove = file.me && file.dbId
+        ? (isNoteAttachment
+          ? '<button type="button" class="btn btn-danger btn-sm" onclick="nbRemoveRoomNoteAttachment(' + inlineJsArg(room.id) + ',' + inlineJsArg(file.dbId) + ')">Remove attachment</button>'
+          : '<button type="button" class="btn btn-danger btn-sm" onclick="nbDeleteSharedRecord(' + inlineJsArg(room.id) + ',' + inlineJsArg(file.dbId) + ')">Delete</button>')
+        : '';
       var actions;
       if (isLink) {
         var safeUrl = '';
@@ -11943,7 +11966,7 @@ async function deleteRoomAny(id){
         actions = '<button type="button" class="btn btn-secondary btn-sm" onclick="nbOpenRoomFile(' + inlineJsArg(room.id) + ',' + inlineJsArg(file.filePath) + ',false,' + inlineJsArg(file.fileName || 'Shared file') + ',' + inlineJsArg(file.fileType || '') + ')">Preview</button>' +
           '<button type="button" class="btn btn-primary btn-sm" onclick="nbOpenRoomFile(' + inlineJsArg(room.id) + ',' + inlineJsArg(file.filePath) + ',true,' + inlineJsArg(file.fileName || 'Shared file') + ',' + inlineJsArg(file.fileType || '') + ')">Download</button>' + offlineActions;
       }
-      return '<article class="card padc nbv41-room-file-card"><div class="nbv41-room-file-heading"><span class="nbv41-file-type">' + escHtml(kind) + '</span><div class="grow minw"><strong>' + escHtml(displayName) + '</strong><p class="txs muted mt1">' + escHtml(file.from || 'Room member') + ' · ' + escHtml(file.time || '') + (sizeLabel ? ' · ' + escHtml(sizeLabel) : '') + (file.syncState ? ' · ' + escHtml(file.syncState) : '') + '</p></div></div><div class="nbv41-room-file-actions">' + actions + remove + '</div></article>';
+      return '<article class="card padc nbv41-room-file-card"><div class="nbv41-room-file-heading"><span class="nbv41-file-type">' + escHtml(kind) + '</span><div class="grow minw"><strong title="' + escHtml(displayName) + '">' + escHtml(displayName) + '</strong><p class="txs muted mt1">' + escHtml(file.from || 'Room member') + ' · ' + escHtml(dateLabel) + (sizeLabel ? ' · ' + escHtml(sizeLabel) : '') + (file.kind === 'shared-note' ? ' · Note attachment' : '') + (file.syncState ? ' · ' + escHtml(file.syncState) : '') + '</p></div></div><div class="nbv41-room-file-actions">' + actions + remove + '</div></article>';
     }).join('');
     var content = selected === 'all' && !files.length
       ? '<div class="empty"><p class="txm semi">No files shared yet</p><p class="txs muted mt1">Upload a document or image to make it available to room members.</p></div>'
