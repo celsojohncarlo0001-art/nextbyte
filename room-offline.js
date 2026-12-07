@@ -100,12 +100,12 @@
     if(r){r.messages=Array.isArray(r.messages)?r.messages:[];var m=clone(preview||{});m.id=m.id||'offline-'+id;m.dbId=null;m.offlineMutationId=id;m.syncState='pending';m.from=m.from||(state().auth.user.name||'You');m.me=true;r.messages.push(m);r.offlineCached=true;}
     renderStatus();return item;
   }
-  async function enqueueFile(roomId,file){
+  async function enqueueFile(roomId,file,roomIsShared){
     var a=uid();if(!a)throw new Error('Sign in before queueing a room upload.');
     if(!file||!file.size)throw new Error('Choose a non-empty file.');if(file.size>MAX_FILE_BYTES)throw new Error('Room files must be 20 MB or smaller.');
-    var id=uuid(),preview={id:'offline-'+id,kind:'shared-file',filePath:'offline:'+id,offlineLocalId:id,offlinePending:true,fileName:file.name,fileType:file.type||'application/octet-stream',fileSize:file.size,from:(state().auth.user&&state().auth.user.name)||'You',time:new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),me:true,syncState:'pending'};
-    await put('outbox',{id:id,clientMutationId:id,type:'file',accountId:a,roomId:String(roomId),file:file,fileName:file.name,fileType:file.type||'application/octet-stream',fileSize:file.size,previewMessage:preview,createdAt:new Date().toISOString(),status:'pending',attempts:0});
-    var r=room(roomId);if(r){r.messages=r.messages||[];r.messages.push(preview);}if(typeof window.render==='function')window.render();renderStatus();
+    var isShared=roomIsShared!==false,id=uuid(),preview={id:'offline-'+id,kind:isShared?'shared-file':'personal-room-file',filePath:'offline:'+id,offlineLocalId:id,offlinePending:true,fileName:file.name,fileType:file.type||'application/octet-stream',fileSize:file.size,from:(state().auth.user&&state().auth.user.name)||'You',time:new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),me:true,syncState:'pending'};
+    await put('outbox',{id:id,clientMutationId:id,type:'file',roomIsShared:isShared,accountId:a,roomId:String(roomId),file:file,fileName:file.name,fileType:file.type||'application/octet-stream',fileSize:file.size,previewMessage:preview,createdAt:new Date().toISOString(),status:'pending',attempts:0});
+    var r=room(roomId);if(r){if(isShared){r.messages=r.messages||[];r.messages.push(preview);}else{r.files=r.files||[];r.files.push(preview);}}if(typeof window.render==='function')window.render();renderStatus();
   }
   async function enqueueBoardEvent(data){
     var a=uid();if(!a)throw new Error('Sign in before drawing on a shared whiteboard.');
@@ -137,17 +137,41 @@
     if(r.error)throw r.error;
   }
   async function syncItem(item,user){
-    await verifyRoomAccess(user,item.roomId);
-    if(item.type==='message'){await upsertMessage(item,user,item.body);return;}
+    if(item.type==='message'){await verifyRoomAccess(user,item.roomId);await upsertMessage(item,user,item.body);return;}
     if(item.type==='file'){
       if(!item.file||!item.file.size)throw new Error('Queued file data is missing. Select the file again.');
       var safe=String(item.fileName||'upload').replace(/[^a-zA-Z0-9._-]/g,'_').slice(-120);
+      if(item.roomIsShared===false){
+        var localRoom=room(item.roomId);
+        if(!localRoom||localRoom.isShared)throw new Error('The personal room is no longer available. Reopen My Rooms and retry.');
+        if(localRoom.ownerId&&String(localRoom.ownerId)!==String(user.id))throw new Error('This personal room belongs to another account.');
+        var personalPath=String(user.id)+'/rooms/'+String(item.roomId)+'/'+item.clientMutationId+'_'+safe;
+        var personalUpload=await client().storage.from('user-study-files').upload(personalPath,item.file,{upsert:true,contentType:item.fileType||'application/octet-stream'});
+        if(personalUpload.error)throw personalUpload.error;
+        if(!personalUpload.data||!personalUpload.data.path){
+          try{await client().storage.from('user-study-files').remove([personalPath]);}catch(cleanupError){console.warn('Queued personal room file cleanup failed:',cleanupError);}
+          throw new Error('Storage did not confirm the personal room file path.');
+        }
+        var personalFile={id:item.clientMutationId,kind:'personal-room-file',bucket:'user-study-files',filePath:personalUpload.data.path,fileName:item.fileName,fileType:item.fileType,fileSize:item.fileSize,from:(state().auth.user&&state().auth.user.name)||'You',createdAt:item.createdAt,me:true};
+        localRoom.files=(localRoom.files||[]).filter(function(file){return String(file.id)!==String(item.clientMutationId)&&String(file.offlineLocalId)!==String(item.id);});
+        localRoom.files.push(personalFile);
+        var saved=await window.saveWorkspaceNow();
+        if(!saved||!saved.ok){
+          localRoom.files=localRoom.files.filter(function(file){return String(file.id)!==String(personalFile.id);});
+          try{await client().storage.from('user-study-files').remove([personalPath]);}catch(cleanupError){console.warn('Queued personal room file cleanup failed:',cleanupError);}
+          if(typeof window.cacheWorkspaceSnapshot==='function')window.cacheWorkspaceSnapshot();
+          throw (saved&&saved.error)||new Error('The uploaded file could not be linked to your personal room.');
+        }
+        return;
+      }
+      await verifyRoomAccess(user,item.roomId);
       var path=String(item.roomId)+'/'+String(user.id)+'/files/'+item.clientMutationId+'_'+safe;
       var up=await client().storage.from('study-room-files').upload(path,item.file,{upsert:true,contentType:item.fileType||'application/octet-stream'});if(up.error)throw up.error;
       await upsertMessage(item,user,sharedPayload('shared-file',{id:item.clientMutationId,filePath:path,fileName:item.fileName,fileType:item.fileType,fileSize:item.fileSize,from:(state().auth.user&&state().auth.user.name)||'Member'}));
       var roomNow=room(item.roomId);if(roomNow)roomNow.messages=(roomNow.messages||[]).filter(function(m){return m.offlineMutationId!==item.id&&m.offlineLocalId!==item.id;});
       return;
     }
+    await verifyRoomAccess(user,item.roomId);
     if(item.type==='board-event'){
       var eventData=clone(item.eventData||{});
       var targetId=eventData && eventData.target_event_id ? String(eventData.target_event_id) : '';
@@ -180,7 +204,7 @@
         catch(error){await markItem(items[i],'failed',error);console.warn('Room synchronization remains pending:',error);break;}
       }
       var route=routeNow(),r=route&&route.view==='room'?room(route.id):null;
-      if(r&&typeof window.nbLoadMessages==='function'){try{await window.nbLoadMessages(r,true);}catch(error){console.warn(error);}}
+      if(r&&r.isShared&&typeof window.nbLoadMessages==='function'){try{await window.nbLoadMessages(r,true);}catch(error){console.warn(error);}}
       if(r&&window.UI&&window.UI.roomTab==='board'&&typeof window.nbV41MountAppendOnlyBoard==='function'){try{await window.nbV41MountAppendOnlyBoard();}catch(error){console.warn(error);}}
       if(r&&typeof window.render==='function')window.render();
     }catch(error){console.warn('Room sync cannot proceed yet:',error);}
@@ -268,7 +292,7 @@
       };wrappedPush.__nbOfflineWrapped=true;window.pushRoomMessage=wrappedPush;
     }
     if(typeof window.nbUploadRoomFile==='function'&&!window.nbUploadRoomFile.__nbOfflineWrapped){
-      var upload=window.nbUploadRoomFile,wrappedUpload=async function(roomId){if(navigator.onLine!==false)return upload.apply(this,arguments);var input=document.getElementById('roomFileInput');try{var file=input&&input.files&&input.files[0],validate=window.nb42ValidateRoomFile;if(typeof validate!=='function')throw new Error('Room file validation is unavailable. Refresh the room and try again.');var check=validate(file);if(!check.ok)throw new Error(check.message);await enqueueFile(roomId,file);if(input)input.value='';notify('Upload queued. It will be sent when you reconnect.');}catch(e){notify('Could not queue upload: '+(e.message||'Unknown error'));}};
+      var upload=window.nbUploadRoomFile,wrappedUpload=async function(roomId){if(navigator.onLine!==false)return upload.apply(this,arguments);var input=document.getElementById('roomFileInput');try{var file=input&&input.files&&input.files[0],validate=window.nb42ValidateRoomFile;if(typeof validate!=='function')throw new Error('Room file validation is unavailable. Refresh the room and try again.');var check=validate(file);if(!check.ok)throw new Error(check.message);var target=room(roomId);if(!target)throw new Error('Open the room again before queueing a file.');if(!target.isShared&&target.ownerId&&String(target.ownerId)!==String(uid()))throw new Error('This personal room belongs to another account.');await enqueueFile(roomId,file,!!target.isShared);if(input)input.value='';notify('Upload queued. It will be sent when you reconnect.');}catch(e){notify('Could not queue upload: '+(e.message||'Unknown error'));}};
       wrappedUpload.__nbOfflineWrapped=true;window.nbUploadRoomFile=wrappedUpload;
     }
     if(typeof window.nbOpenRoomFile==='function'&&!window.nbOpenRoomFile.__nbOfflineWrapped){
