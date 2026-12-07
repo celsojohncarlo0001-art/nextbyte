@@ -122,4 +122,50 @@ assert.ok(
 );
 assert.match(html, /window\.nb42ValidateRoomFile = nb42Validate;/, 'the shared validator is available to offline upload handling');
 
-console.log('PASS room file validation, public/private Files listing, note attachment inclusion, deduplication, and offline validation');
+const updateBannerSource = extract(
+  offlineSource,
+  'async function updateBanner(){',
+  '\n  function ensureBanner(){'
+);
+const makeUpdateBanner = new Function(
+  'uid',
+  'all',
+  'navigator',
+  'document',
+  `var lastLabel = '';
+   ${updateBannerSource}
+   return updateBanner;`
+);
+
+async function testOfflineStatusBanner() {
+  const element = { hidden: false, childElementCount: 0, innerHTML: '' };
+  let items = [];
+  let online = true;
+  const updateBanner = makeUpdateBanner(
+    () => 'account-1',
+    async () => items,
+    { get onLine() { return online; } },
+    { getElementById: id => id === 'nb-room-offline-status' ? element : null }
+  );
+
+  await updateBanner();
+  assert.equal(element.hidden, true, 'online status with no pending changes is hidden');
+
+  items = [{ accountId: 'account-1', status: 'pending' }];
+  await updateBanner();
+  assert.equal(element.hidden, false, 'online status remains visible when changes are pending');
+  assert.match(element.innerHTML, /Online · 1 pending/, 'pending status remains actionable');
+
+  items = [];
+  online = false;
+  await updateBanner();
+  assert.equal(element.hidden, false, 'offline status remains visible even without queued changes');
+  assert.match(element.innerHTML, /Offline/, 'offline state is still communicated');
+}
+
+testOfflineStatusBanner().then(() => {
+  console.log('PASS room file validation, public/private Files listing, note attachment inclusion, deduplication, offline validation, and status banner visibility');
+}).catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
