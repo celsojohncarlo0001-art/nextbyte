@@ -6,7 +6,9 @@
 |---|---|---|
 | Supabase config generator | PASS (local) | `node tests/supabase-config.test.cjs` ran 12 test cases covering Production, Preview/staging, local Supabase, missing variables, invalid URLs, Preview-to-production rejection, service-role key rejection, and fail-closed browser initialization. |
 | Config generation and runtime guard | PASS (mocked) | Generated config initialized the mocked Supabase client only for the matching deployment/project; missing or invalid config did not initialize it. Staging produced a visible indicator. |
-| Vercel build wiring | PASS (static config review) | `vercel.json` runs `node scripts/generate-supabase-config.cjs` and marks `supabase-config.js` no-store. No Vercel deployment or dashboard setting was changed or tested. |
+| Static production build | PASS (local synthetic config) | `node tests/static-site-build.test.cjs` confirmed the `public/` output includes the app entry, all referenced local assets, and generated `supabase-config.js`; `/api/link-preview` remains at the project root for Vercel function detection. |
+| Vercel build wiring | PASS (static config review) | `vercel.json` runs `node scripts/build-static-site.cjs`, sets `public` as the output directory, and marks `supabase-config.js` no-store. No Vercel deployment or dashboard setting was changed or tested. |
+| Configured build command | PASS (local synthetic config) | Ran `node scripts/build-static-site.cjs` with synthetic Production values; it generated the configured root `public/` output with all required files. This is not a Vercel CLI/deployment build. |
 | Live Production/Preview separation | NOT TESTED | Requires Vercel Production and Preview environment variables, a staging Supabase project, and an authorized deployment followed by browser/network verification. |
 
 ## Checks run

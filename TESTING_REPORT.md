@@ -50,7 +50,7 @@ The supplied project contains a `vendor/pdfjs/README.md`, but not the compiled P
 ## Deployment and verification steps
 
 1. Back up the current GitHub repository. Extract the corrected ZIP and upload its contents to the same repository root/paths; do not upload only the ZIP file.
-2. Keep `supabase-config.js` unchanged. Commit to the Vercel-connected branch and wait for Vercel to report Ready.
+2. Configure Vercel's Production/Preview Supabase variables as documented in `NEXTBYTE_AUTH_SETUP.md`. The Vercel build creates `public/` and generates `public/supabase-config.js`; do not replace the checked-in root placeholder with environment-specific values.
 3. Open NEXTBYTE online. The new service worker checks for updates and reloads once when it takes control. If the page does not reload, close and reopen the installed PWA while online.
 4. Open one PDF from Study Hub Materials, one Syllabus file, and one Task attachment. Each should display rendered pages inside the NEXTBYTE preview sheet without the generic icon/UUID/second Open button.
 5. Test PDF previous/next page, zoom, and fit width.

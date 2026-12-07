@@ -48,3 +48,4 @@ Node.js syntax checks passed for all inline scripts, the service worker, and the
 - Sanitize authentication errors and add accessible show/hide password controls to login, registration, and password recovery forms.
 - Add `NEXTBYTE_AUTH_SETUP.md` documenting Email/Google provider setup, callback URI, redirect allowlists, and staging verification. No Supabase Auth settings were changed.
 - Generate Supabase browser config from Vercel-scoped environment variables, fail closed on missing/mismatched projects, show a staging banner, and avoid caching deployment-specific config.
+- Build the complete static application into Vercel's configured `public/` output directory and include the generated Supabase config without moving the root API function.

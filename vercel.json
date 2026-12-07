@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "node scripts/generate-supabase-config.cjs",
+  "buildCommand": "node scripts/build-static-site.cjs",
+  "outputDirectory": "public",
   "headers": [
     {
       "source": "/supabase-config.js",

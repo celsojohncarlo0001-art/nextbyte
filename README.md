@@ -25,7 +25,7 @@ NEXTBYTE is a mobile-first academic workspace built with HTML, CSS, JavaScript, 
 
 ## Deploying the website
 
-Deploy the contents of this folder as the project root on Vercel or another static host that supports the included `/api/link-preview` serverless route. Keep `index.html`, `api/`, `supabase-config.js`, `vercel.json`, `manifest.webmanifest`, `sw.js`, both icon files, and both background images at their current relative paths. Vercel must run the checked-in config-generation build command; see `NEXTBYTE_AUTH_SETUP.md` for Production/Preview environment variables and local setup.
+Deploy this project root on Vercel. Its build generates the complete static website in the configured `public/` output directory, while the `/api/link-preview` serverless function remains at the repository root. Vercel must run the checked-in build command; see `NEXTBYTE_AUTH_SETUP.md` for Production/Preview environment variables and local setup. Other static hosts must publish the generated `public/` directory and separately support the API endpoint if link previews are needed.
 
 ## V44 repair
 

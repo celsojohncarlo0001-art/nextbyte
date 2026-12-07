@@ -4,7 +4,7 @@ This guide documents Supabase Auth and deployment configuration. The application
 
 ## Deployment-specific Supabase configuration
 
-`supabase-config.js` is a build-generated browser file. The checked-in file is only a fail-closed placeholder; `vercel.json` runs `node scripts/generate-supabase-config.cjs` for every Vercel build. The generator requires configuration and fails the build if values are missing, malformed, or point at the wrong project. It has no production fallback.
+`public/` is the Vercel output directory. `vercel.json` runs `node scripts/build-static-site.cjs`, which copies the complete root-level web app into `public/` and generates `public/supabase-config.js` as part of the same build. The `/api/link-preview` function remains at the project-root `api/` directory and is deployed by Vercel separately. The checked-in root `supabase-config.js` is only a fail-closed placeholder. The build requires valid configuration and fails if values are missing, malformed, or point at the wrong project. It has no production fallback.
 
 Set these variables in the Vercel project settings without placing values in Git:
 
@@ -18,13 +18,13 @@ Vercel supplies `VERCEL_ENV`. The build enforces the known production project re
 
 Only the publishable/anon key is emitted in browser config. The generator rejects service-role/secret keys, and no credentials are printed in build errors. A publishable/anon key is public by design; RLS and Supabase Auth remain responsible for access control.
 
-The existing project is static HTML/JavaScript, so Vercel environment variables are only available during the build; the browser cannot read Vercel's server environment directly. Keep the `vercel.json` build command enabled. Do not deploy from a static host that skips this build.
+The existing project is static HTML/JavaScript, so Vercel environment variables are only available during the build; the browser cannot read Vercel's server environment directly. Keep the `vercel.json` build command and `public` output directory enabled. A static host must run this build and publish `public/`; a host that skips the build will serve the placeholder and authentication will remain disabled.
 
 ### Local development
 
 The generator does not read `.env` files. Export its variables in the terminal running it. For Supabase CLI at its standard local endpoint, use `NEXTBYTE_SUPABASE_EXPECTED_PROJECT_REF=local`, `VERCEL_ENV=development`, the local URL, and the local publishable/anon key. For local development against staging, use the staging URL/key and exact staging project reference instead. Never point local or Preview builds at Production.
 
-Running the generator without an `--output` argument replaces the tracked `supabase-config.js` placeholder with the generated public config. Do not commit generated environment-specific output.
+The static build writes its generated files to the ignored `public/` directory. Do not commit generated environment-specific output.
 
 ### Verify deployment separation
 
