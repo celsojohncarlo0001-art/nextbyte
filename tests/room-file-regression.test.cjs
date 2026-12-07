@@ -137,30 +137,69 @@ const makeUpdateBanner = new Function(
    return updateBanner;`
 );
 
+const ensureBannerSource = extract(
+  offlineSource,
+  'function ensureBanner(){',
+  '\n  function renderStatus()'
+);
+const makeEnsureBanner = new Function(
+  'routeNow',
+  'document',
+  'updateBanner',
+  'console',
+  `${ensureBannerSource}
+   return ensureBanner;`
+);
+
 async function testOfflineStatusBanner() {
-  const element = { hidden: false, childElementCount: 0, innerHTML: '' };
+  const element = { hidden: false, childElementCount: 0, innerHTML: '', style: { display: 'flex' } };
   let items = [];
   let online = true;
+  let route = { view: 'room' };
+  const document = {
+    getElementById: id => id === 'nb-room-offline-status' ? element : null,
+    createElement: () => ({ style: {}, setAttribute() {} }),
+    body: { appendChild() {} }
+  };
+  const ensureBanner = makeEnsureBanner(
+    () => route,
+    document,
+    async () => {},
+    { warn() {} }
+  );
   const updateBanner = makeUpdateBanner(
     () => 'account-1',
     async () => items,
     { get onLine() { return online; } },
-    { getElementById: id => id === 'nb-room-offline-status' ? element : null }
+    document
   );
 
   await updateBanner();
   assert.equal(element.hidden, true, 'online status with no pending changes is hidden');
+  assert.equal(element.style.display, 'none', 'inline flex styling does not override hidden status');
 
   items = [{ accountId: 'account-1', status: 'pending' }];
   await updateBanner();
   assert.equal(element.hidden, false, 'online status remains visible when changes are pending');
+  assert.equal(element.style.display, 'flex', 'pending status is displayed');
   assert.match(element.innerHTML, /Online · 1 pending/, 'pending status remains actionable');
+
+  items = [{ accountId: 'account-1', status: 'failed' }];
+  await updateBanner();
+  assert.match(element.innerHTML, /Online · 1 pending · 1 need retry/, 'failed operations show a retry warning');
+  assert.match(element.innerHTML, /Sync now/, 'pending changes retain the Sync now button');
 
   items = [];
   online = false;
   await updateBanner();
   assert.equal(element.hidden, false, 'offline status remains visible even without queued changes');
+  assert.equal(element.style.display, 'flex', 'offline indicator is displayed');
   assert.match(element.innerHTML, /Offline/, 'offline state is still communicated');
+
+  route = { view: 'rooms' };
+  ensureBanner();
+  assert.equal(element.hidden, true, 'leaving Study Rooms hides the banner');
+  assert.equal(element.style.display, 'none', 'leaving Study Rooms removes inline flex display');
 }
 
 testOfflineStatusBanner().then(() => {

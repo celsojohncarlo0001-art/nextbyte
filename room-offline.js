@@ -200,8 +200,8 @@
     var el=document.getElementById('nb-room-offline-status');if(!el)return;
     var a=uid(),items=a?(await all('outbox').catch(function(){return[];})).filter(function(x){return x.accountId===a;}):[];
     var offline=navigator.onLine===false,failed=items.filter(function(x){return x.status==='failed';}).length;
-    if(!offline&&!items.length){el.hidden=true;lastLabel='';return;}
-    el.hidden=false;
+    if(!offline&&!items.length){el.hidden=true;el.style.display='none';lastLabel='';return;}
+    el.hidden=false;el.style.display='flex';
     var label=(offline?'Offline':'Online')+' · '+(items.length?items.length+' pending'+(failed?' · '+failed+' need retry':''):'No pending changes');
     if(label===lastLabel&&el.childElementCount)return;lastLabel=label;
     el.innerHTML='<span aria-hidden="true" style="width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:'+(offline?'#d97706':(items.length?'#2563eb':'#16a34a'))+'"></span><span>'+label+'</span>'+(items.length?'<button type="button" id="nb-room-sync-now" style="border:0;border-radius:999px;padding:6px 10px;background:var(--primary,#2563eb);color:#fff;font:inherit">Sync now</button>':'');
@@ -209,7 +209,7 @@
   }
   function ensureBanner(){
     var rt=routeNow(),el=document.getElementById('nb-room-offline-status');
-    if(!rt||rt.view!=='room'){if(el)el.hidden=true;return;}
+    if(!rt||rt.view!=='room'){if(el){el.hidden=true;el.style.display='none';}return;}
     if(!el){el=document.createElement('div');el.id='nb-room-offline-status';el.setAttribute('role','status');el.setAttribute('aria-live','polite');el.style.cssText='position:fixed;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:10020;display:flex;align-items:center;gap:8px;max-width:min(94vw,380px);padding:9px 12px;border:1px solid var(--border,#d1d5db);border-radius:999px;background:var(--card,#fff);color:var(--fg,#111827);box-shadow:0 4px 18px rgba(0,0,0,.14);font:600 12px/1.2 system-ui,sans-serif';document.body.appendChild(el);}
     updateBanner().catch(function(e){console.warn('Room status failed:',e);});
   }
