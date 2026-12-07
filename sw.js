@@ -4,9 +4,10 @@
  */
 'use strict';
 
-const CACHE_VERSION = 'nextbyte-pwa-v44-profile-music-offline';
+const CACHE_VERSION = 'nextbyte-pwa-v45-environment-config';
 const PDFJS_ASSET_CACHE = 'nexbyte-pdfjs-assets-6-5-438';
 const PDFJS_ASSET_PREFIX = '/npm/pdfjs-dist@6.5.438/';
+const SUPABASE_CONFIG_PATH = new URL('./supabase-config.js', self.registration.scope).pathname;
 const APP_SHELL = [
   './index.html',
   './manifest.webmanifest',
@@ -14,7 +15,6 @@ const APP_SHELL = [
   './icon-512.png',
   './nextbyte-background.png',
   './nextbyte-dark-mode-background.png',
-  './supabase-config.js',
   './room-offline.js'
 ];
 
@@ -47,6 +47,10 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const requestUrl = new URL(request.url);
+
+  // Deployment-specific public configuration must always come from this deployment,
+  // never from a previous service-worker cache.
+  if (requestUrl.origin === self.location.origin && requestUrl.pathname === SUPABASE_CONFIG_PATH) return;
 
   // Cache only the exact pinned PDF.js distribution assets. PDF.js requests
   // its worker, CMaps, standard fonts, and WASM helpers from this CDN prefix.

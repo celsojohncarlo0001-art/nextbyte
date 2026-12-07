@@ -43,4 +43,8 @@ Node.js syntax checks passed for all inline scripts, the service worker, and the
 - Preserve the existing visibility of any `user-avatars` bucket by creating it only if absent.
 - Add the V44 repair report, migration guide, and testing report. Live Supabase and browser/device verification remain blocked.
 - Repair the Supabase Auth client configuration and single core auth bootstrap listener; handle OAuth cancellation callbacks and password-recovery sessions, and use session-scoped Auth token storage.
+- Send email-confirmation links to the validated current app URL and coalesce concurrent workspace loads; invalidate stale auth loads on account changes, recovery, and sign-out.
+- Prevent account-switch workspace writes from running stale debounce timers; only coalesce workspace requests from the current auth epoch, and clear the previous account's visible workspace while switching.
+- Sanitize authentication errors and add accessible show/hide password controls to login, registration, and password recovery forms.
 - Add `NEXTBYTE_AUTH_SETUP.md` documenting Email/Google provider setup, callback URI, redirect allowlists, and staging verification. No Supabase Auth settings were changed.
+- Generate Supabase browser config from Vercel-scoped environment variables, fail closed on missing/mismatched projects, show a staging banner, and avoid caching deployment-specific config.

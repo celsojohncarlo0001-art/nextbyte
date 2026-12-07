@@ -25,7 +25,7 @@ NEXTBYTE is a mobile-first academic workspace built with HTML, CSS, JavaScript, 
 
 ## Deploying the website
 
-Deploy the contents of this folder as the project root on Vercel or another static host that supports the included `/api/link-preview` serverless route. Keep `index.html`, `api/`, `supabase-config.js`, `manifest.webmanifest`, `sw.js`, both icon files, and both background images at their current relative paths. See `README_SETUP.txt` for deployment and database steps.
+Deploy the contents of this folder as the project root on Vercel or another static host that supports the included `/api/link-preview` serverless route. Keep `index.html`, `api/`, `supabase-config.js`, `vercel.json`, `manifest.webmanifest`, `sw.js`, both icon files, and both background images at their current relative paths. Vercel must run the checked-in config-generation build command; see `NEXTBYTE_AUTH_SETUP.md` for Production/Preview environment variables and local setup.
 
 ## V44 repair
 
@@ -37,7 +37,7 @@ Deploy the contents of this folder as the project root on Vercel or another stat
 
 ## Supabase and security notes
 
-- `supabase-config.js` contains the project URL and public publishable/anon key. Keep the same values for the existing Supabase project. Never place a service-role or secret key in browser files.
+- `supabase-config.js` is a fail-closed placeholder replaced by the Vercel build with validated public project configuration. Production and Preview must have separate Vercel-scoped Supabase URL/publishable-key values. Never place a service-role or secret key in browser files.
 - Keep private Storage buckets private. Do not make room or personal file buckets public to work around access errors.
 - The V41 SQL migration is `NEXTBYTE_V41_PROFILE_AND_WHITEBOARD_EVENTS_MIGRATION.sql` (singular `PROFILE`). It expects `user_profiles.id`, `study_room_members.user_id`, and the existing Study Room tables/helpers. It does not recreate the base room schema.
 - Do not use an older V41 migration that expects `user_profiles.user_id`; that file has been removed from this package.

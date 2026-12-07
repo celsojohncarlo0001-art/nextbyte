@@ -1,10 +1,44 @@
 # NEXTBYTE Email and Google Authentication Setup
 
-This guide documents the Supabase Auth configuration needed by `index.html`. The application code does not change Supabase production settings.
+This guide documents Supabase Auth and deployment configuration. The application code does not change Supabase or Vercel dashboard settings.
 
-## Supabase URL and public client key
+## Deployment-specific Supabase configuration
 
-`supabase-config.js` must contain the project URL and the publishable/anon key only. Never put a `service_role` key, Google client secret, or other private credential in frontend code or Git.
+`supabase-config.js` is a build-generated browser file. The checked-in file is only a fail-closed placeholder; `vercel.json` runs `node scripts/generate-supabase-config.cjs` for every Vercel build. The generator requires configuration and fails the build if values are missing, malformed, or point at the wrong project. It has no production fallback.
+
+Set these variables in the Vercel project settings without placing values in Git:
+
+| Variable | Production scope | Preview scope |
+|---|---|---|
+| `NEXTBYTE_SUPABASE_URL` | Production Supabase project URL | Separate staging Supabase project URL |
+| `NEXTBYTE_SUPABASE_ANON_KEY` | Production publishable/anon key | Staging publishable/anon key |
+| `NEXTBYTE_SUPABASE_EXPECTED_PROJECT_REF` | Optional; if set, must match production | Required; exact staging project reference |
+
+Vercel supplies `VERCEL_ENV`. The build enforces the known production project reference for Production. Preview builds require `NEXTBYTE_SUPABASE_EXPECTED_PROJECT_REF`, reject the production reference, and require the URL hostname to match that exact staging reference. Preview cannot use the local Supabase endpoint. The public environment marker is generated with the config and a visible `STAGING` banner is shown for Preview/staging builds.
+
+Only the publishable/anon key is emitted in browser config. The generator rejects service-role/secret keys, and no credentials are printed in build errors. A publishable/anon key is public by design; RLS and Supabase Auth remain responsible for access control.
+
+The existing project is static HTML/JavaScript, so Vercel environment variables are only available during the build; the browser cannot read Vercel's server environment directly. Keep the `vercel.json` build command enabled. Do not deploy from a static host that skips this build.
+
+### Local development
+
+The generator does not read `.env` files. Export its variables in the terminal running it. For Supabase CLI at its standard local endpoint, use `NEXTBYTE_SUPABASE_EXPECTED_PROJECT_REF=local`, `VERCEL_ENV=development`, the local URL, and the local publishable/anon key. For local development against staging, use the staging URL/key and exact staging project reference instead. Never point local or Preview builds at Production.
+
+Running the generator without an `--output` argument replaces the tracked `supabase-config.js` placeholder with the generated public config. Do not commit generated environment-specific output.
+
+### Verify deployment separation
+
+After an authorized deployment, inspect the browser console without printing the key:
+
+```js
+({
+  environment: window.NEXTBYTE_SUPABASE_CONFIG?.environment,
+  projectRef: window.NEXTBYTE_SUPABASE_CONFIG?.projectRef,
+  isStaging: window.NEXTBYTE_SUPABASE_CONFIG?.isStaging
+})
+```
+
+Preview must report `preview`, the staging reference, and `isStaging: true`; Production must report `production` and the production reference. Confirm Supabase Auth/database requests in the Network panel go only to that same project host. The generated config response is marked `no-store` and is excluded from the service-worker cache.
 
 ## Email and password
 
@@ -19,21 +53,22 @@ In Supabase Dashboard → Authentication → Sign In / Providers:
 ## Google OAuth provider
 
 1. Create/configure a Google OAuth client in Google Cloud.
-2. In Google Cloud's authorized redirect URIs, add the Supabase callback:
+2. In Google Cloud's authorized redirect URIs, add the Supabase callback for the project being configured:
 
    `https://ueapykfpzpslmchixtdl.supabase.co/auth/v1/callback`
 
-3. Enter the Google client ID and client secret in Supabase Dashboard → Authentication → Sign In / Providers → Google. Keep the client secret in Supabase only; never commit it.
-4. Enable Google in Supabase and test the consent and account-selection flow with a synthetic account.
+   For staging, use `https://<STAGING_PROJECT_REF>.supabase.co/auth/v1/callback` instead. A separate Google OAuth client for staging is recommended.
+3. Enter the matching client ID and secret in the Google provider settings of the corresponding Supabase project. Use the staging OAuth client only in staging. Keep client secrets in Supabase only; never commit them or put them in Vercel frontend variables.
+4. Enable Google in each project where it is needed and test the consent and account-selection flow with a synthetic account.
 
 ## Site URL and redirect allowlist
 
-In Supabase Dashboard → Authentication → URL Configuration:
+In each Supabase project's Authentication → URL Configuration:
 
-- Set **Site URL** to the canonical production origin, for example `https://your-real-domain.example/`. Replace the example with the actual hosting URL.
-- Add the exact production callback destination used by NEXTBYTE to **Redirect URLs**: the production origin plus the deployed `index.html` pathname (commonly `https://your-real-domain.example/` or `https://your-real-domain.example/index.html`).
+- Set Production **Site URL** to `https://nextbyte-mu.vercel.app/`.
+- Set the staging project's **Site URL** to the stable staging origin. Add the exact production URL only to Production's **Redirect URLs**, and the exact staging URL only to the staging project's allowlist. The client computes redirects from the active page's origin and pathname.
 - For local development, separately allowlist the exact local origin/path, such as `http://localhost:5173/` or `http://127.0.0.1:5173/`, using the actual local server port.
-- Do not add broad wildcard hosts. Keep allowed redirect destinations limited to trusted HTTPS production hosts and developer localhost URLs.
+- Do not add broad wildcard hosts. Keep each project's redirect destinations limited to its trusted site and developer localhost URLs.
 
 The client uses `window.location.origin + window.location.pathname` as its redirect destination. It rejects non-HTTPS locations except localhost. Supabase still enforces the project redirect allowlist.
 

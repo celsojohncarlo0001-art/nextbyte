@@ -4,7 +4,7 @@ NEXTBYTE — FINAL PACKAGE SETUP
 - Back up the current GitHub repository before replacing files.
 - Extract this ZIP and upload the CONTENTS of the `nextbyte-main` folder to the repository root. Do not upload the ZIP as a single file.
 - Preserve the folder structure, especially `api/link-preview.js`. Vercel uses that file for the `/api/link-preview` endpoint.
-- Keep `supabase-config.js` unchanged for the existing Supabase project. It must contain only the project URL and public publishable/anon key; never add a service-role or secret key.
+- Configure Vercel Production and Preview with separate `NEXTBYTE_SUPABASE_URL` and `NEXTBYTE_SUPABASE_ANON_KEY` values. Preview also requires `NEXTBYTE_SUPABASE_EXPECTED_PROJECT_REF`; `vercel.json` runs the fail-closed config generator. Never add a service-role or secret key to browser config.
 - Commit and deploy from the branch connected to Vercel. Open the deployed site online after Vercel reports Ready.
 
 2. UPDATE THE INSTALLED PWA
