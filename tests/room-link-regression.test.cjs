@@ -7,7 +7,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const offline = fs.readFileSync(path.join(root, 'room-offline.js'), 'utf8');
-const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261210100000_fix_room_message_outbox_and_private_links.sql'), 'utf8');
+const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261210075919_fix_room_message_outbox_and_private_links.sql'), 'utf8');
 
 assert.match(html, /m\.kind==='link'\|\|m\.kind==='file'/, 'room chat includes shared links and external file links');
 assert.match(html, /function safeRoomMessageHref\(value\)/, 'shared-link renderer validates destination URLs');
