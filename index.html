@@ -1709,7 +1709,7 @@ function dbPut(record){return openMusicDB().then(function(db){return new Promise
 function offlineMusicKey(id){return 'offline_music_'+String(id);}
 function offlineMaterialKey(path){return 'offline_material_'+String(path);}
 async function saveOfflineBlob(key,blob,name,mime,kind,metadata){
-  if(!blob||!blob.size)throw new Error('The downloaded file is empty.');
+  if(!blob||!Number(blob.size))throw new Error('The selected or downloaded file contains no readable data.');
   var meta=metadata&&typeof metadata==='object'?metadata:{};
   var inferredPath=String(key||'').indexOf('offline_material_')===0?String(key).slice('offline_material_'.length):'';
   await dbPut({
@@ -2012,11 +2012,12 @@ function musicDeleteTrack(id){
 }
 async function addOfflineFiles(input){
   var files=Array.prototype.slice.call((input&&input.files)||[]);if(!files.length)return;
-  var added=[],uploadedPaths=[];
+  var added=[],uploadedPaths=[],skippedEmpty=[];
   try{
     var user=navigator.onLine===false&&S.auth.user&&S.auth.user.id?S.auth.user:await requireMusicUser();
     for(var i=0;i<files.length;i++){
       var file=files[i],ext=(file.name.split('.').pop()||'').toLowerCase();
+      if(!Number(file.size)){skippedEmpty.push(file.name);continue;}
       var allowed=/^audio\//i.test(file.type)||['mp3','m4a','aac','wav','ogg','oga','opus','flac','weba','webm','aif','aiff','3gp'].indexOf(ext)>=0;
       if(!allowed){toast('Skipped unsupported file: '+file.name);continue;}
       if(file.size>NB_MUSIC_MAX_BYTES){toast('Skipped '+file.name+': maximum size is 50 MB.');continue;}
@@ -2035,14 +2036,18 @@ async function addOfflineFiles(input){
       }
       added.push(track);
     }
-    if(!added.length){if(input)input.value='';return;}
+    if(!added.length){
+      if(skippedEmpty.length)throw new Error('No audio data could be read from '+skippedEmpty.join(', ')+'. If the file is stored online, download it to this device first, then select it again.');
+      if(input)input.value='';return;
+    }
     S.offlineMusic=S.offlineMusic.concat(added);
     try{await persistMusicState();}catch(saveError){S.offlineMusic=S.offlineMusic.filter(function(t){return added.every(function(a){return a.id!==t.id;});});throw saveError;}
     toast(added.length+' track'+(added.length===1?'':'s')+' saved to your NEXTBYTE account.');
+    if(skippedEmpty.length)toast('Skipped '+skippedEmpty.length+' empty file'+(skippedEmpty.length===1?'':'s')+'. Download them to this device before uploading.');
   }catch(error){
     console.error('Cloud music upload failed',error);
     if(uploadedPaths.length&&dbClient){try{await dbClient.storage.from(NB_MUSIC_BUCKET).remove(uploadedPaths);}catch(_){} }
-    toast('Could not save music: '+(error&&error.message?error.message:'Unknown error')+'. Check the music bucket setup.');
+    toast('Could not save music: '+(error&&error.message?error.message:'Unknown error'));
   }finally{if(input)input.value='';render();}
 }
 function currentTrackDisplay(){return musicTrackById(S.music.localId);}
