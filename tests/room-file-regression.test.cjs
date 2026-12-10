@@ -38,6 +38,15 @@ const validate = vm.runInNewContext(
   { filename: 'index.html(room-file-validator)' }
 );
 
+const mimeSource = extract(html, 'function nb42Mime(file) {', '\n  function nb42Status(input, id) {');
+const mime = new Function('window', 'nb42Ext', `${mimeSource}\nreturn nb42Mime;`)(
+  {},
+  name => String(name || '').toLowerCase().split('.').pop()
+);
+assert.equal(mime({ name: 'lecture.mp4', type: 'application/octet-stream' }), 'video/mp4', 'generic browser MIME falls back to the video extension');
+assert.equal(mime({ name: 'clip.mov', type: '' }), 'video/quicktime', 'missing browser MIME falls back to the MOV MIME');
+assert.equal(mime({ name: 'lecture.webm', type: 'video/webm' }), 'video/webm', 'specific browser MIME is preserved');
+
 for (const name of ['lecture.pdf', 'notes.docx', 'diagram.png', 'lecture.mp4']) {
   assert.equal(validate({ name, size: 1024 }).ok, true, `${name} remains supported`);
 }
@@ -105,7 +114,13 @@ const messages = [
 ];
 
 for (const roomType of ['public', 'private']) {
-  const output = renderRoomFiles({ id: roomType, isShared: true, roomType, messages });
+  roomFileFolder[roomType] = 'folders';
+  const scopedMessages = messages.map(message => message.filePath ? { ...message, filePath: message.filePath.replace(/^room\//, roomType + '/') } : message);
+  const folderOutput = renderRoomFiles({ id: roomType, isShared: true, roomType, messages: scopedMessages });
+  assert.match(folderOutput, /nbv41-folder-count">5<\/span>/, `${roomType} All Files folder badge has the correct count`);
+  assert.doesNotMatch(folderOutput, /nbv41-room-file-card/, `${roomType} folder grid does not show file cards before a folder is opened`);
+  setRoomFileFolder(roomType, 'all');
+  const output = renderRoomFiles({ id: roomType, isShared: true, roomType, messages: scopedMessages });
   assert.equal((output.match(/nbv41-room-file-card/g) || []).length, 5, `${roomType} room deduplicates paths and includes note attachments`);
   assert.match(output, /report\.pdf/, `${roomType} All Files contains existing uploads`);
   assert.match(output, /photo\.png/, `${roomType} All Files contains image uploads`);
@@ -113,7 +128,6 @@ for (const roomType of ['public', 'private']) {
   assert.match(output, /worksheet\.docx/, `${roomType} All Files contains document uploads`);
   assert.match(output, /attachment\.docx/, `${roomType} room lists note attachments in Files`);
   assert.match(output, roomType === 'private' ? /5 file\(s\) saved in your private room/ : /5 uploaded file\(s\) in All Files/, `${roomType} All Files displays the deduplicated file count`);
-  assert.match(output, /nbv41-folder-count">5<\/span>/, `${roomType} All Files folder badge has the correct count`);
   assert.match(output, /1 shared link\(s\)/, `${roomType} shared links have a separate count`);
   assert.doesNotMatch(output, /Resource link/, `${roomType} links are not mixed into All Files`);
   assert.match(output, /Preview/, `${roomType} files retain preview actions`);
@@ -131,6 +145,7 @@ const longFileNames = [
   'ultra-long-filename-with-hyphens.and-a-very-long-extension-format'
 ];
 for (const roomType of ['public', 'private']) {
+  roomFileFolder[`long-filename-${roomType}-room`] = 'all';
   const longFilenameOutput = renderRoomFiles({
     id: `long-filename-${roomType}-room`,
     isShared: true,
@@ -161,9 +176,10 @@ assert.match(html, /\.nbv41-file-type\{[^}]*overflow-wrap:anywhere/, 'long file-
 assert.match(html, /\.nbv41-room-file-actions\{[^}]*repeat\(2,minmax\(0,1fr\)\)/, 'file actions use shrinkable responsive grid columns');
 assert.match(html, /\.nbv41-room-file-actions \.btn\{[^}]*min-width:0[^}]*overflow-wrap:anywhere/, 'action buttons can wrap without widening the card');
 
+roomFileFolder['owned-private-room'] = 'all';
 const ownedNoteOutput = renderRoomFiles({
   id: 'owned-private-room',
-  messages: [{ kind: 'shared-note', filePath: 'room/u/notes/own.pdf', fileName: 'own.pdf', me: true, dbId: 'owned-note' }]
+  messages: [{ kind: 'shared-note', filePath: 'owned-private-room/u/notes/own.pdf', fileName: 'own.pdf', me: true, dbId: 'owned-note' }]
 });
 assert.match(ownedNoteOutput, /nbRemoveRoomNoteAttachment/, 'the note creator gets the existing attachment-only removal action');
 
@@ -174,11 +190,13 @@ assert.equal(matchesFileCategory({ kind: 'shared-file', fileName: 'legacy.pdf', 
 assert.equal(matchesFileCategory({ kind: 'shared-file', fileName: 'legacy.pdf', filePath: 'room/legacy.pdf' }, 'pdf'), true, 'existing uploads without folder metadata match their file-type folder');
 assert.equal(matchesFileCategory({ kind: 'shared-file', fileName: 'new.pdf', filePath: 'room/new.pdf', folder: 'all' }, 'pdf'), true, 'new uploads remain visible in their matching category as well as All Files');
 setRoomFileFolder('legacy-public-room', 'pdf');
-const legacyPdfFolder = renderRoomFiles({ id: 'legacy-public-room', isShared: true, roomType: 'public', messages });
+const legacyMessages = messages.map(message => message.filePath ? { ...message, filePath: message.filePath.replace(/^room\//, 'legacy-public-room/') } : message);
+const legacyPdfFolder = renderRoomFiles({ id: 'legacy-public-room', isShared: true, roomType: 'public', messages: legacyMessages });
 assert.match(legacyPdfFolder, /report\.pdf/, 'legacy PDF uploads appear in their PDF folder');
 assert.doesNotMatch(legacyPdfFolder, /photo\.png|lecture\.mp4|worksheet\.docx/, 'the PDF folder filters out other legacy file types');
 assert.match(legacyPdfFolder, /1 file\(s\)/, 'the filtered PDF folder count deduplicates legacy uploads');
 
+roomFileFolder['my-room'] = 'all';
 const personalFiles = renderRoomFiles({
   id: 'my-room',
   isShared: false,
@@ -190,19 +208,32 @@ assert.match(personalFiles, /nbOpenPersonalRoomFile/, 'personal files use the ow
 assert.match(personalFiles, /nbDeletePersonalRoomFile/, 'personal files have a dedicated delete path');
 assert.match(renderRoomFiles({ id: 'private-cloud-room', isShared: true, roomType: 'private', messages: [] }), /Save a file to My Room/, 'owner-only cloud private rooms keep My Room upload language');
 
-const openedFolder = renderRoomFiles({ id: 'all-room', messages: [{ kind: 'shared-file', filePath: 'room/u/a.pdf', fileName: 'a.pdf' }] });
+const openedFolder = renderRoomFiles({ id: 'all-room', messages: [{ kind: 'shared-file', filePath: 'all-room/u/a.pdf', fileName: 'a.pdf' }] });
 assert.match(openedFolder, /nbv41-folder-grid/, 'main Files view displays all category folders');
+assert.doesNotMatch(openedFolder, /nbv41-room-file-card|a\.pdf/, 'the initial Files view shows folders without listing uploads');
+assert.doesNotMatch(openedFolder, /nbv41-room-file-list/, 'the initial Files view does not render a file list');
+setRoomFileFolder('isolated-room', 'all');
+const isolatedRoomFiles = renderRoomFiles({ id: 'isolated-room', isShared: true, roomType: 'public', messages: [
+  { kind: 'shared-file', filePath: 'isolated-room/u/inside.pdf', fileName: 'inside.pdf' },
+  { kind: 'shared-file', filePath: 'another-room/u/outside.pdf', fileName: 'outside.pdf' }
+] });
+assert.match(isolatedRoomFiles, /inside\.pdf/, 'the current room lists its own uploads');
+assert.doesNotMatch(isolatedRoomFiles, /outside\.pdf/, 'uploads from another room are excluded');
 setRoomFileFolder('folder-room', 'links');
-const folderRenderer = renderRoomFiles({ id: 'folder-room', messages: [{ kind: 'shared-file', filePath: 'room/u/a.pdf', fileName: 'a.pdf' }, { kind: 'link', url: 'https://example.test/link', title: 'Room link' }] });
+const folderRenderer = renderRoomFiles({ id: 'folder-room', messages: [{ kind: 'shared-file', filePath: 'folder-room/u/a.pdf', fileName: 'a.pdf' }, { kind: 'link', url: 'https://example.test/link', title: 'Room link' }] });
 assert.doesNotMatch(folderRenderer, /nbv41-folder-grid/, 'opening a category displays its contents without the main folder grid');
-assert.match(folderRenderer, /All Folders/, 'category view provides a return to the folder list');
+assert.match(folderRenderer, /Back to Folders/, 'category view provides a return to the folder list');
 assert.doesNotMatch(folderRenderer, /a\.pdf/, 'uploaded files do not appear in the Links folder');
 assert.match(folderRenderer, /Room link/, 'the separate Links folder displays links');
 setRoomFileFolder('folder-room', 'all');
-const allFolderRenderer = renderRoomFiles({ id: 'folder-room', messages: [{ kind: 'shared-file', filePath: 'room/u/a.pdf', fileName: 'a.pdf' }, { kind: 'link', url: 'https://example.test/link', title: 'Room link' }] });
+const allFolderRenderer = renderRoomFiles({ id: 'folder-room', messages: [{ kind: 'shared-file', filePath: 'folder-room/u/a.pdf', fileName: 'a.pdf' }, { kind: 'link', url: 'https://example.test/link', title: 'Room link' }] });
 assert.match(allFolderRenderer, /a\.pdf/, 'selecting All Files displays every uploaded room file');
 assert.doesNotMatch(allFolderRenderer, /Room link/, 'All Files does not include external links');
 assert.match(html, /if \(room && !room\.isShared && window\.UI && UI\.roomTab === 'files'\) return renderRoomFiles\(room\);/, 'local rooms are routed through the folder Files view');
+assert.match(html, /parts\[1\] === 'rooms'\) return;/, 'personal room uploads are excluded from global Cloud Storage');
+assert.doesNotMatch(html, /Include files from rooms where this account is a member/, 'shared room uploads are excluded from global Cloud Storage');
+assert.match(html, /var personalRoomMarker = '\/rooms\/' \+ String\(room\.id\) \+ '\/';/, 'personal room files must belong to the currently opened room');
+assert.match(html, /path\.indexOf\(roomPrefix\) !== 0/, 'shared room file paths must begin with the current room ID');
 
 const personalUploadSource = extract(
   html,
@@ -395,6 +426,7 @@ assert.ok(
 assert.match(html, /window\.nb42ValidateRoomFile = nb42Validate;/, 'the shared validator is available to offline upload handling');
 assert.match(offlineSource, /roomIsShared:isShared/, 'offline queue records distinguish local and shared room files');
 assert.match(offlineSource, /user-study-files'\)\.upload\(personalPath/, 'queued personal room uploads sync into the owner-private bucket');
+assert.match(offlineSource, /nb42MimeRoomFile==='function'\?window\.nb42MimeRoomFile\(file\)/, 'offline previews and queue records use canonical MIME detection');
 assert.match(offlineSource, /kind:isShared\?'shared-file':'personal-room-file',folder:'all'/, 'offline previews are assigned to All Files');
 assert.match(offlineSource, /kind:'personal-room-file',folder:'all'/, 'offline personal uploads persist All Files metadata');
 assert.match(offlineSource, /sharedPayload\('shared-file',\{id:item\.clientMutationId,folder:'all'/, 'offline shared uploads persist All Files metadata');
