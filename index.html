@@ -5628,8 +5628,9 @@ async function deleteRoomAny(id){
   }
   window.nb42ValidateRoomFile = nb42Validate;
   function nb42Mime(file) {
-    if (file && file.type) return file.type;
     var ext = nb42Ext(file && file.name);
+    var detected = String(file && file.type || '').toLowerCase().split(';')[0].trim();
+    if (detected && detected !== 'application/octet-stream' && detected !== 'binary/octet-stream') return detected;
     var map = {
       pdf:'application/pdf', doc:'application/msword',
       docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -5641,8 +5642,9 @@ async function deleteRoomAny(id){
       png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp',
       mp4:'video/mp4', webm:'video/webm', mov:'video/quicktime', m4v:'video/x-m4v'
     };
-    return map[ext] || 'application/octet-stream';
+    return map[ext] || detected || 'application/octet-stream';
   }
+  window.nb42MimeRoomFile = nb42Mime;
   function nb42Status(input, id) {
     if (!input || !input.parentNode) return null;
     var status = document.getElementById(id);
@@ -6740,6 +6742,8 @@ async function deleteRoomAny(id){
     await listStorageTree('user-study-files', userId, 5, personal);
     personal.forEach(function (file) {
       var parts = file.path.split('/');
+      // Room-owned uploads belong only in their room's Files tab, not Cloud Storage.
+      if (parts[1] === 'rooms') return;
       var subject = (S.subjects || []).filter(function (s) { return String(s.id) === String(parts[1] || ''); })[0];
       file.category = parts[2] === 'syllabus' ? 'Syllabus' : 'Study material';
       file.subjectName = subject ? (subject.code + ' · ' + subject.name) : 'Unlinked / older subject';
@@ -6753,29 +6757,8 @@ async function deleteRoomAny(id){
       file.category = 'Music'; file.subjectName = 'Personal music library'; file.canDelete = file.path.split('/')[0] === userId; result.push(file);
     });
 
-    // Include files from rooms where this account is a member. The Storage RLS policy
-    // still decides which objects can be listed and deleted.
-    var memberships = await dbClient.from('study_room_members').select('room_id').eq('user_id', userId);
-    if (memberships.error) throw memberships.error;
-    var roomIds = Array.from(new Set((memberships.data || []).map(function (row) { return String(row.room_id); })));
-    var ownerByRoom = Object.create(null);
-    (S.rooms || []).forEach(function (room) { if (room && room.isShared) ownerByRoom[String(room.id)] = String(room.ownerId || ''); });
-    if (roomIds.length) {
-      var roomInfo = await dbClient.from('study_rooms').select('id,owner_id,name').in('id', roomIds);
-      if (!roomInfo.error) (roomInfo.data || []).forEach(function (room) { ownerByRoom[String(room.id)] = String(room.owner_id || ''); });
-    }
-    for (var r = 0; r < roomIds.length; r++) {
-      var roomFiles = [];
-      try { await listStorageTree('study-room-files', roomIds[r], 4, roomFiles); }
-      catch (roomListError) { console.warn('Could not list room storage folder:', roomListError); }
-      roomFiles.forEach(function (file) {
-        var parts = file.path.split('/');
-        file.category = 'Shared room file';
-        file.subjectName = (S.rooms || []).filter(function (room) { return String(room.id) === roomIds[r]; })[0]?.name || 'Study room';
-        file.canDelete = String(parts[1] || '') === userId || ownerByRoom[roomIds[r]] === userId;
-        result.push(file);
-      });
-    }
+    // Study Room uploads are intentionally omitted here. They are visible only
+    // from the Files tab of their own room, where membership and room scope apply.
     result.sort(function (a, b) { return String(b.createdAt || '').localeCompare(String(a.createdAt || '')); });
     return result;
   }
@@ -12112,7 +12095,7 @@ async function deleteRoomAny(id){
     return category === key;
   }
   window.nbV41SetRoomFileFolder = function (roomId, key) {
-    roomFileFolder[String(roomId)] = fileCategories.some(function (item) { return item.key === key; }) ? key : 'all';
+    roomFileFolder[String(roomId)] = key === 'folders' || fileCategories.some(function (item) { return item.key === key; }) ? key : 'folders';
     if (typeof window.render === 'function') window.render();
   };
   function renderRoomFiles(room) {
@@ -12130,10 +12113,10 @@ async function deleteRoomAny(id){
       seenFilePaths[path] = true;
       return true;
     });
-    var selected = roomFileFolder[String(room.id)] || 'all';
-    if (!fileCategories.some(function (item) { return item.key === selected; })) selected = 'all';
+    var selected = roomFileFolder[String(room.id)] || 'folders';
+    if (selected !== 'folders' && !fileCategories.some(function (item) { return item.key === selected; })) selected = 'folders';
     var allFiles = files.filter(function (file) { return matchesFileCategory(file, 'all'); });
-    var visible = selected === 'all' ? allFiles : files.filter(function (file) { return matchesFileCategory(file, selected); });
+    var visible = selected === 'folders' ? [] : (selected === 'all' ? allFiles : files.filter(function (file) { return matchesFileCategory(file, selected); }));
     var folders = fileCategories.map(function (category) {
       var count = files.filter(function (file) { return matchesFileCategory(file, category.key); }).length;
       return '<button type="button" class="nbv41-folder-card" onclick="nbV41SetRoomFileFolder(' + inlineJsArg(room.id) + ',' + inlineJsArg(category.key) + ')" aria-pressed="' + (selected === category.key ? 'true' : 'false') + '">' +
@@ -12189,14 +12172,13 @@ async function deleteRoomAny(id){
       return '<article class="card padc nbv41-room-file-card"><div class="nbv41-room-file-heading"><span class="nbv41-file-type">' + escHtml(kind) + '</span><div class="grow minw"><strong title="' + escHtml(displayName) + '">' + escHtml(displayName) + '</strong><p class="txs muted mt1">' + escHtml(file.from || 'Room member') + ' · ' + escHtml(dateLabel) + (sizeLabel ? ' · ' + escHtml(sizeLabel) : '') + (file.kind === 'shared-note' ? ' · Note attachment' : '') + (file.syncState ? ' · ' + escHtml(file.syncState) : '') + '</p></div></div><div class="nbv41-room-file-actions">' + actions + remove + '</div></article>';
     }).join('');
     var personalRoom = !room.isShared || room.roomType === 'private';
-    var content = selected === 'all' && !allFiles.length
+    var content = selected === 'folders' ? '' : (selected === 'all' && !allFiles.length
       ? '<div class="empty"><p class="txm semi">No files shared yet</p><p class="txs muted mt1">Upload a document, image, or video to make it available to room members.</p></div>'
-      : (!visible.length ? '<div class="empty"><p class="txm semi">This folder is empty</p><p class="txs muted mt1">' + (selected === 'links' ? 'Shared links appear here.' : 'Matching uploads appear in this folder.') + '</p></div>' : fileCards);
+      : (!visible.length ? '<div class="empty"><p class="txm semi">This folder is empty</p><p class="txs muted mt1">' + (selected === 'links' ? 'Shared links appear here.' : 'Matching uploads appear in this folder.') + '</p></div>' : fileCards));
     var countLabel = selected === 'links' ? 'link(s)' : 'file(s)';
     var links = files.filter(function (file) { return categoryOf(file) === 'links'; });
-    return '<div class="nbv41-room-files nb-room-scroll-page"><section class="card padc"><h2 class="txl semi">' + (personalRoom ? 'My Room Files' : 'Room Files') + '</h2><p class="txs muted mt1">' + allFiles.length + (personalRoom ? ' file(s) saved in your private room.' : ' uploaded file(s) in All Files.') + (links.length ? ' ' + links.length + ' shared link(s).' : '') + (selected === 'all' ? ' Choose a folder to browse files and shared links.' : '') + '</p></section>' +
-      (selected === 'all' ? '<section class="nbv41-folder-grid" aria-label="Room file folders">' + folders + '</section>' : '') +
-      '<section class="nbv41-room-file-list"><header class="nbv41-folder-list-heading"><div><h3 class="txm semi">' + escHtml(selectedCategory.label) + '</h3><p class="txs muted mt1">' + visible.length + ' ' + countLabel + '</p></div>' + (selected !== 'all' ? '<button type="button" class="btn btn-secondary btn-sm" onclick="nbV41SetRoomFileFolder(' + inlineJsArg(room.id) + ',\'all\')">All Folders</button>' : '') + '</header>' + content + '</section>' +
+    return '<div class="nbv41-room-files nb-room-scroll-page"><section class="card padc"><h2 class="txl semi">' + (personalRoom ? 'My Room Files' : 'Room Files') + '</h2><p class="txs muted mt1">' + allFiles.length + (personalRoom ? ' file(s) saved in your private room.' : ' uploaded file(s) in All Files.') + (links.length ? ' ' + links.length + ' shared link(s).' : '') + (selected === 'folders' ? ' Choose a folder to browse files and shared links.' : '') + '</p></section>' +
+      (selected === 'folders' ? '<section class="nbv41-folder-grid" aria-label="Room file folders">' + folders + '</section>' : '<section class="nbv41-room-file-list"><header class="nbv41-folder-list-heading"><div><h3 class="txm semi">' + escHtml(selectedCategory.label) + '</h3><p class="txs muted mt1">' + visible.length + ' ' + countLabel + '</p></div><button type="button" class="btn btn-secondary btn-sm" onclick="nbV41SetRoomFileFolder(' + inlineJsArg(room.id) + ',\\'folders\\')">Back to Folders</button></header>' + content + '</section>') +
       '<section class="card padc nbv41-room-upload"><h3 class="txm semi">' + (personalRoom ? 'Save a file to My Room' : 'Share a file') + '</h3><p class="txs muted mt1">' + (personalRoom ? 'Files stay private to your account and room permissions.' : 'Uploaded files remain in the private Supabase room bucket. External links are listed separately.') + '</p><input id="roomFileInput" type="file" class="input mt2" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp,.mp4,.webm,.mov,.m4v"><button type="button" class="btn btn-primary btn-block mt2" onclick="nbChooseRoomFile(' + inlineJsArg(room.id) + ')">' + (personalRoom ? 'Choose and save file' : 'Choose and upload file') + '</button></section></div>';
   }
 
