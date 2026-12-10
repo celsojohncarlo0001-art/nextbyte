@@ -29,6 +29,8 @@ jobs:
         run: node tests/supabase-config.test.cjs
       - name: Run profile avatar storage tests
         run: node tests/profile-avatar-storage.test.cjs
+      - name: Run music storage regression tests
+        run: node tests/music-storage-regression.test.cjs
       - name: Run whiteboard regression tests
         run: node tests/v44-whiteboard-regression.test.cjs
       - name: Run link preview regression tests
