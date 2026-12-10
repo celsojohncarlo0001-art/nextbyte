@@ -230,3 +230,12 @@ commit;
 --     'study_room_messages_user_client_mutation_uidx',
 --     'study_room_board_events_user_client_mutation_uidx'
 --   );
+
+-- Rollback (run only after staging review; does not delete existing rows):
+-- drop policy if exists "NEXTBYTE enforce room creation boundary V44" on public.study_rooms;
+-- drop policy if exists "NEXTBYTE enforce whiteboard event validation V44" on public.study_room_board_events;
+-- drop policy if exists "NEXTBYTE members append own whiteboard events" on public.study_room_board_events;
+-- drop function if exists public.nb_user_owns_whiteboard_undo_target(text, uuid, uuid, uuid);
+-- drop index if exists public.study_room_messages_user_client_mutation_uidx;
+-- drop index if exists public.study_room_board_events_user_client_mutation_uidx;
+-- Keep client_mutation_id columns unless the staging team decides to remove them.

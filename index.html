@@ -4414,8 +4414,12 @@ async function deleteRoomAny(id){
     return S && S.auth && S.auth.user && S.auth.user.id ? String(S.auth.user.id) : null;
   }
   function nbProfileName() {
-    return (S && S.auth && S.auth.user && S.auth.user.name) || 'Member';
+    var user = S && S.auth && S.auth.user ? S.auth.user : null;
+    var profileName = user && (user.name || user.displayName || user.fullName);
+    if (!profileName && user && user.email) profileName = String(user.email).split('@')[0];
+    return String(profileName || 'Member').trim() || 'Member';
   }
+  window.nbProfileName = nbProfileName;
   function nbOpenSignedFile(bucket, path, fileName, download) {
     if (!dbClient || !path) { toast('The file reference is missing.'); return; }
     var openedWindow=null;
@@ -11840,9 +11844,35 @@ async function deleteRoomAny(id){
       try {
         var latestRoom = roomFor(id);
         var latestNote = latestRoom && (latestRoom.messages || []).find(function (item) { return item.kind === 'shared-note' && String(item.dbId) === String(dbId); });
-        if (!latestNote || !latestNote.me || String(latestNote.userId) !== String(window.S && S.auth && S.auth.user && S.auth.user.id || '')) throw new Error('The note owner could not be verified. Reopen this note and try again.');
+        if (!latestRoom) throw new Error('The room could not be found. Reopen the room and try again.');
         var user = await verifiedMembership(id, latestRoom);
-        if (String(user.id) !== String(latestNote.userId)) throw new Error('Only the original note creator can add or replace this attachment.');
+        var serverNote = await dbClient.from('study_room_messages')
+          .select('id,room_id,user_id,body,created_at')
+          .eq('id', String(dbId)).eq('room_id', id).maybeSingle();
+        if (serverNote.error) throw new Error('Could not verify the note owner: ' + serverNote.error.message);
+        if (!serverNote.data) throw new Error('The note could not be found. Reopen this note and try again.');
+        var serverUserId = String(serverNote.data.user_id || '');
+        if (!serverUserId || String(serverUserId) !== String(user.id)) {
+          throw new Error('Only the original note creator can add or replace this attachment.');
+        }
+        var serverPayload = parse(serverNote.data.body || '');
+        if (String(serverPayload.kind || '') !== 'shared-note') {
+          throw new Error('The selected record is not a shared note.');
+        }
+        if (!latestRoom || !latestNote) {
+          latestNote = noteItemFromRow(serverNote.data, user, false);
+          upsertRoomNote(latestRoom, latestNote);
+        } else {
+          latestNote = Object.assign({}, latestNote, serverPayload, {
+            dbId: serverNote.data.id,
+            userId: serverUserId,
+            me: true
+          });
+          upsertRoomNote(latestRoom, latestNote);
+        }
+        if (String(latestNote.userId) !== String(user.id) || !latestNote.me) {
+          throw new Error('The note owner could not be verified. Reopen this note and try again.');
+        }
         previousPath = latestNote.filePath || null;
         newPath = id + '/' + user.id + '/notes/' + String(latestNote.id || dbId) + '_' + Date.now() + '_' + uniqueToken() + '_' + safeName(selectedFile.name);
         setStatus('Uploading ' + selectedFile.name + ' to private room storage…', false);

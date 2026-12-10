@@ -205,6 +205,8 @@ assert.ok(
 assert.match(html, /window\.nb42ValidateRoomFile = nb42Validate;/, 'the shared validator is available to offline upload handling');
 assert.match(offlineSource, /roomIsShared:isShared/, 'offline queue records distinguish local and shared room files');
 assert.match(offlineSource, /user-study-files'\)\.upload\(personalPath/, 'queued personal room uploads sync into the owner-private bucket');
+assert.match(html, /function nbProfileName\(\) \{[\s\S]*?user\.displayName[\s\S]*?window\.nbProfileName = nbProfileName;/, 'room file/profile labels have a safe initialized fallback');
+assert.match(html, /select\('id,room_id,user_id,body,created_at'\)[\s\S]*?eq\('id', String\(dbId\)\)[\s\S]*?Only the original note creator/, 'saved-note attachment updates verify ownership from the database row');
 assert.match(html, /window\.nbChooseRoomFile = function \(roomId\)/, 'the upload action opens the picker and retries failed selected files');
 assert.match(html, /roomInput\.addEventListener\('change'[\s\S]*?window\.nbUploadRoomFile\(roomId\)/, 'selecting an accepted file begins upload');
 const chooseFileSource = extract(
