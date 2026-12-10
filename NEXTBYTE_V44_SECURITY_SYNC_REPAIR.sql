@@ -26,11 +26,30 @@ begin
     select 1
       from pg_proc p
       join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'auth'
+       and p.proname = 'uid'
+       and pg_get_function_identity_arguments(p.oid) = ''
+       and pg_get_function_result(p.oid) = 'uuid'
+  ) or (
+    select count(*) from pg_roles where rolname in ('anon', 'authenticated')
+  ) <> 2 then
+    raise exception 'Missing required Supabase auth.uid() -> uuid function or anon/authenticated roles.';
+  end if;
+
+  if not exists (
+    select 1
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public'
        and p.proname = 'is_study_room_member'
        and pg_get_function_identity_arguments(p.oid) = 'uuid'
        and pg_get_function_result(p.oid) = 'boolean'
        and p.prosecdef
+       and coalesce(array_to_string(p.proconfig, ','), '') like '%search_path=""%'
+       and regexp_replace(
+         regexp_replace(lower(btrim(p.prosrc)), '[[:space:]]+', ' ', 'g'),
+         ';$', ''
+       ) = 'select (select auth.uid()) is not null and exists ( select 1 from public.study_room_members m join public.study_rooms r on r.id = m.room_id where m.room_id = p_room_id and m.user_id = (select auth.uid()) and (r.room_type = ''public'' or r.owner_id = (select auth.uid())) )'
   ) or not exists (
     select 1
       from pg_proc p
@@ -40,11 +59,21 @@ begin
        and pg_get_function_identity_arguments(p.oid) = 'uuid'
        and pg_get_function_result(p.oid) = 'boolean'
        and p.prosecdef
+       and coalesce(array_to_string(p.proconfig, ','), '') like '%search_path=""%'
+       and regexp_replace(
+         regexp_replace(lower(btrim(p.prosrc)), '[[:space:]]+', ' ', 'g'),
+         ';$', ''
+       ) = 'select (select auth.uid()) is not null and exists ( select 1 from public.study_rooms r where r.id = p_room_id and r.owner_id = (select auth.uid()) )'
   ) then
-    raise exception 'Room authorization helpers must be SECURITY DEFINER boolean functions with signature (uuid) returning boolean.';
+    raise exception 'Room authorization helpers do not match the expected SECURITY DEFINER (uuid) -> boolean definitions, including empty search_path and owner/private-room restrictions.';
   end if;
 
   if not exists (
+    select 1
+      from information_schema.columns
+     where table_schema = 'public' and table_name = 'study_rooms'
+       and column_name = 'id' and data_type = 'uuid'
+  ) or not exists (
     select 1
       from information_schema.columns
      where table_schema = 'public' and table_name = 'study_room_members'
@@ -59,8 +88,23 @@ begin
       from information_schema.columns
      where table_schema = 'public' and table_name = 'study_room_messages'
        and column_name = 'user_id' and data_type = 'uuid'
+  ) or not exists (
+    select 1
+      from information_schema.columns
+     where table_schema = 'public' and table_name = 'study_room_messages'
+       and column_name = 'room_id' and data_type = 'uuid'
+  ) or not exists (
+    select 1
+      from information_schema.columns
+     where table_schema = 'public' and table_name = 'study_room_messages'
+       and column_name = 'id' and data_type = 'uuid'
+  ) or not exists (
+    select 1
+      from information_schema.columns
+     where table_schema = 'public' and table_name = 'study_room_messages'
+       and column_name = 'body' and data_type = 'text'
   ) then
-    raise exception 'Missing required UUID columns on study_room_members or study_room_messages.';
+    raise exception 'Missing required study_room_members or study_room_messages columns or expected UUID/text data types.';
   end if;
 
   if not exists (
@@ -73,23 +117,27 @@ begin
       from information_schema.columns
      where table_schema = 'public' and table_name = 'study_rooms'
        and column_name = 'room_type'
+        and data_type = 'text'
   ) or not exists (
     select 1
       from information_schema.columns
      where table_schema = 'public' and table_name = 'study_rooms'
        and column_name = 'is_discoverable'
+       and data_type = 'boolean'
   ) or not exists (
     select 1
       from information_schema.columns
      where table_schema = 'public' and table_name = 'study_rooms'
        and column_name = 'invite_code'
+       and data_type = 'text'
   ) or not exists (
     select 1
       from information_schema.columns
      where table_schema = 'public' and table_name = 'study_rooms'
        and column_name = 'max_capacity'
+       and data_type = 'integer'
   ) then
-    raise exception 'Missing required columns on study_rooms. Apply/review the existing visibility migration first.';
+    raise exception 'Missing required study_rooms columns or expected UUID/text/boolean/integer data types. Apply/review the existing visibility migration first.';
   end if;
 
   if not exists (
@@ -140,6 +188,56 @@ begin
     raise exception 'Missing required columns on study_room_board_events (id, room_id, board_id, user_id, event_type, event_data).';
   end if;
 
+  if exists (
+    select 1
+      from information_schema.columns
+     where table_schema = 'public'
+       and table_name in ('study_room_messages', 'study_room_board_events')
+       and column_name = 'client_mutation_id'
+       and data_type <> 'uuid'
+  ) then
+    raise exception 'Existing client_mutation_id columns must use UUID on study_room_messages and study_room_board_events.';
+  end if;
+
+  if exists (
+    select 1
+      from (values
+        ('study_room_messages', 'study_room_messages_user_client_mutation_uidx'),
+        ('study_room_board_events', 'study_room_board_events_user_client_mutation_uidx')
+      ) as required(table_name, index_name)
+      join pg_class idx on idx.relname = required.index_name
+      join pg_namespace idx_schema on idx_schema.oid = idx.relnamespace
+     where idx_schema.nspname = 'public'
+       and not exists (
+         select 1
+           from pg_index i
+          where i.indexrelid = idx.oid
+            and i.indrelid = to_regclass('public.' || required.table_name)
+            and i.indisunique
+            and i.indisvalid
+            and i.indisready
+            and i.indpred is null
+            and i.indnkeyatts = 2
+            and i.indnatts = 2
+            and i.indkey[0] = (
+              select a.attnum
+                from pg_attribute a
+               where a.attrelid = i.indrelid
+                 and a.attname = 'user_id'
+                 and not a.attisdropped
+            )
+            and i.indkey[1] = (
+              select a.attnum
+                from pg_attribute a
+               where a.attrelid = i.indrelid
+                 and a.attname = 'client_mutation_id'
+                 and not a.attisdropped
+            )
+       )
+  ) then
+    raise exception 'An existing idempotency index name does not match its required valid unique (user_id, client_mutation_id) definition.';
+  end if;
+
   if not exists (
     select 1
       from pg_class c
@@ -177,6 +275,38 @@ begin
        and c.relrowsecurity
   ) then
     raise exception 'RLS must be enabled on all NEXTBYTE room, message, board, member, and event tables before V44.';
+  end if;
+
+  if exists (
+    select 1
+      from pg_policies
+     where schemaname = 'public'
+       and tablename = 'study_room_board_events'
+       and cmd in ('INSERT', 'ALL')
+       and policyname not in (
+         'NEXTBYTE members append own whiteboard events',
+         'NEXTBYTE enforce whiteboard event validation V44'
+       )
+  ) then
+    raise exception 'Unexpected INSERT/ALL policy exists on study_room_board_events. Review every live policy for recursive event-table access and remove or safely rewrite it before applying V44.';
+  end if;
+
+  if not exists (
+    select 1
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      join pg_roles r on r.oid = c.relowner
+     where n.nspname = 'public'
+       and c.relname = 'study_room_board_events'
+       and (
+         r.rolbypassrls
+         or r.rolsuper
+         or (r.rolname = current_user and not c.relforcerowsecurity)
+       )
+  ) and not exists (
+    select 1 from pg_roles where rolname = current_user and rolbypassrls
+  ) then
+    raise exception 'The migration role cannot own a SECURITY DEFINER validator that bypasses event-table RLS. Use a reviewed owner with BYPASSRLS or table-owner privileges and do not enable FORCE ROW LEVEL SECURITY.';
   end if;
 end;
 $$;
@@ -250,6 +380,74 @@ revoke all on function public.nb_user_owns_whiteboard_undo_target(text, uuid, uu
   from public, anon;
 grant execute on function public.nb_user_owns_whiteboard_undo_target(text, uuid, uuid, uuid)
   to authenticated;
+
+do $$
+declare
+  v_function oid := to_regprocedure('public.nb_user_owns_whiteboard_undo_target(text,uuid,uuid,uuid)')::oid;
+  v_function_owner oid;
+  v_table_owner oid;
+  v_force_rls boolean;
+begin
+  select p.proowner
+    into v_function_owner
+    from pg_proc p
+   where p.oid = v_function;
+  if v_function is null or v_function_owner is null then
+    raise exception 'Could not verify the whiteboard undo validator after creation.';
+  end if;
+
+  if not exists (
+    select 1
+      from pg_proc p
+     where p.oid = v_function
+       and p.prosecdef
+       and pg_get_function_result(p.oid) = 'boolean'
+       and coalesce(array_to_string(p.proconfig, ','), '') like '%search_path=""%'
+  ) then
+    raise exception 'The whiteboard undo validator must remain SECURITY DEFINER with a restricted empty search_path and boolean return type.';
+  end if;
+
+  select c.relowner, c.relforcerowsecurity
+    into v_table_owner, v_force_rls
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public'
+     and c.relname = 'study_room_board_events';
+
+  if not exists (
+    select 1
+      from pg_roles r
+     where r.oid = v_function_owner
+       and (
+         r.rolbypassrls
+         or r.rolsuper
+         or (v_function_owner = v_table_owner and not v_force_rls)
+       )
+  ) then
+    raise exception 'The undo validator owner cannot bypass study_room_board_events RLS. Review function/table ownership and FORCE ROW LEVEL SECURITY before continuing.';
+  end if;
+
+  if has_function_privilege('anon', v_function, 'EXECUTE')
+     or exists (
+       select 1
+         from pg_proc p,
+              lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) as acl
+        where p.oid = v_function
+          and acl.privilege_type = 'EXECUTE'
+             and acl.grantee not in (
+               0,
+               (select oid from pg_roles where rolname = 'anon'),
+               (select oid from pg_roles where rolname = 'authenticated'),
+               v_function_owner
+             )
+     ) then
+    raise exception 'The undo validator has an execution grant outside authenticated and its owner.';
+  end if;
+  if not has_function_privilege('authenticated', v_function, 'EXECUTE') then
+    raise exception 'The authenticated role cannot execute the whiteboard undo validator.';
+  end if;
+end;
+$$;
 
 -- Keep a permissive insert policy so PostgreSQL's permissive-policy gate is
 -- satisfied. The restrictive validator below ANDs with every permissive rule.
@@ -368,11 +566,19 @@ commit;
 --   from pg_proc p join pg_namespace n on n.oid=p.pronamespace
 --  where n.nspname='public'
 --    and p.proname='nb_user_owns_whiteboard_undo_target';
+-- select indexname, indexdef from pg_indexes
+--  where schemaname='public'
+--    and indexname in (
+--      'study_room_messages_user_client_mutation_uidx',
+--      'study_room_board_events_user_client_mutation_uidx'
+--    );
 
 -- ROLLBACK (run only in staging review; run inside begin/rollback or begin/commit
 -- after taking a verified backup). This does not delete application rows or Storage
 -- objects and restores the exact permissive V41 INSERT policy and its undo/redo
--- target validation.
+-- target validation. Compare the pre-rollback inventory with the saved pre-V44
+-- inventory. Drop the validator/indexes below only if V44 created them; restore
+-- saved definitions instead if same-named objects existed before V44.
 -- begin;
 -- drop policy if exists "NEXTBYTE enforce whiteboard event validation V44" on public.study_room_board_events;
 -- drop policy if exists "NEXTBYTE members append own whiteboard events" on public.study_room_board_events;
@@ -410,7 +616,9 @@ commit;
 -- );
 --
 -- drop policy if exists "NEXTBYTE enforce room creation boundary V44" on public.study_rooms;
+-- -- Only drop this function when it was absent in the saved pre-V44 inventory.
 -- drop function if exists public.nb_user_owns_whiteboard_undo_target(text, uuid, uuid, uuid);
+-- -- Only drop these indexes when they were absent in the saved pre-V44 inventory.
 -- drop index if exists public.study_room_messages_user_client_mutation_uidx;
 -- drop index if exists public.study_room_board_events_user_client_mutation_uidx;
 -- -- Keep client_mutation_id columns for compatibility with the offline queue.
