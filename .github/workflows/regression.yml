@@ -27,6 +27,8 @@ jobs:
         run: node tests/static-site-build.test.cjs
       - name: Run Supabase configuration tests
         run: node tests/supabase-config.test.cjs
+      - name: Run profile avatar storage tests
+        run: node tests/profile-avatar-storage.test.cjs
       - name: Run whiteboard regression tests
         run: node tests/v44-whiteboard-regression.test.cjs
       - name: Run link preview regression tests
