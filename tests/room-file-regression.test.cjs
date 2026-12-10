@@ -52,14 +52,7 @@ const rendererSource = extract(
 );
 const categories = [
   { key: 'all', label: 'All Files', hint: 'Every file', icon: '▦' },
-  { key: 'links', label: 'Links', hint: 'Links', icon: '↗' },
-  { key: 'pdf', label: 'PDF Documents', hint: 'PDF', icon: 'PDF' },
-  { key: 'image', label: 'Images', hint: 'Images', icon: 'IMG' },
-  { key: 'word', label: 'Word Documents', hint: 'Word', icon: 'DOC' },
-  { key: 'presentation', label: 'Presentations', hint: 'Presentations', icon: 'PPT' },
-  { key: 'spreadsheet', label: 'Spreadsheets', hint: 'Spreadsheets', icon: 'XLS' },
-  { key: 'text', label: 'Text Files', hint: 'Text', icon: 'TXT' },
-  { key: 'other', label: 'Other Files', hint: 'Other', icon: '…' }
+  { key: 'links', label: 'Links', hint: 'Links', icon: '↗' }
 ];
 const roomFileFolder = Object.create(null);
 const categorySource = extract(
@@ -67,11 +60,17 @@ const categorySource = extract(
   'function extensionOf(name) {',
   '\n  window.nbV41SetRoomFileFolder ='
 );
-const categoryOf = new Function(`${categorySource}\nreturn categoryOf;`)();
+const { categoryOf, folderOf } = new Function(`${categorySource}\nreturn { categoryOf, folderOf };`)();
+const folderSetterSource = extract(
+  html,
+  'window.nbV41SetRoomFileFolder = function (roomId, key) {',
+  '\n  function renderRoomFiles(room) {'
+);
 const renderRoomFiles = new Function(
   'roomFileFolder',
   'fileCategories',
   'categoryOf',
+  'folderOf',
   'inlineJsArg',
   'escHtml',
   'window',
@@ -80,27 +79,84 @@ const renderRoomFiles = new Function(
   roomFileFolder,
   categories,
   categoryOf,
+  folderOf,
   value => JSON.stringify(String(value)),
   value => String(value == null ? '' : value).replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[char]),
   { nbFileSize: size => `${size} B` }
 );
+const setRoomFileFolder = new Function(
+  'roomFileFolder',
+  'fileCategories',
+  'window',
+  `${folderSetterSource}\nreturn window.nbV41SetRoomFileFolder;`
+)(roomFileFolder, categories, { render() {} });
 
 const messages = [
-  { kind: 'shared-file', filePath: 'room/u/files/report.pdf', fileName: 'report.pdf', fileSize: 1024, from: 'You', me: true, dbId: 'file-1', createdAt: '2025-01-02T03:04:00Z' },
+  { kind: 'shared-file', filePath: 'room/u/files/report.pdf', fileName: 'report.pdf', fileType: 'application/pdf', fileSize: 1024, from: 'You', me: true, dbId: 'file-1', createdAt: '2025-01-02T03:04:00Z' },
   { kind: 'shared-file', filePath: 'room/u/files/report.pdf', fileName: 'report.pdf', fileSize: 1024, from: 'You', me: true, dbId: 'duplicate-file-row' },
-  { kind: 'shared-note', filePath: 'room/u/notes/attachment.docx', fileName: 'attachment.docx', fileSize: 2048, from: 'Member', me: false, dbId: 'note-1' }
+  { kind: 'shared-file', folder: 'all', filePath: 'room/u/files/photo.png', fileName: 'photo.png', fileType: 'image/png', fileSize: 1024, from: 'You', me: true, dbId: 'file-2' },
+  { kind: 'shared-file', folder: 'all', filePath: 'room/u/files/worksheet.docx', fileName: 'worksheet.docx', fileType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', fileSize: 1024, from: 'You', me: true, dbId: 'file-3' },
+  { kind: 'shared-note', filePath: 'room/u/notes/attachment.docx', fileName: 'attachment.docx', fileSize: 2048, from: 'Member', me: false, dbId: 'note-1' },
+  { kind: 'link', url: 'https://example.test/resource', title: 'Resource link', dbId: 'link-1' }
 ];
 
 for (const roomType of ['public', 'private']) {
-  const output = renderRoomFiles({ id: roomType, messages });
-  assert.equal((output.match(/nbv41-room-file-card/g) || []).length, 2, `${roomType} room deduplicates paths and includes note attachments`);
+  const output = renderRoomFiles({ id: roomType, isShared: true, roomType, messages });
+  assert.equal((output.match(/nbv41-room-file-card/g) || []).length, 4, `${roomType} room deduplicates paths and includes note attachments`);
+  assert.match(output, /report\.pdf/, `${roomType} All Files contains existing uploads`);
+  assert.match(output, /photo\.png/, `${roomType} All Files contains image uploads`);
+  assert.match(output, /worksheet\.docx/, `${roomType} All Files contains document uploads`);
   assert.match(output, /attachment\.docx/, `${roomType} room lists note attachments in Files`);
+  assert.match(output, roomType === 'private' ? /4 file\(s\) saved in your private room/ : /4 uploaded file\(s\) in All Files/, `${roomType} All Files displays the deduplicated file count`);
+  assert.match(output, /nbv41-folder-count">4<\/span>/, `${roomType} All Files folder badge has the correct count`);
+  assert.match(output, /1 shared link\(s\)/, `${roomType} shared links have a separate count`);
+  assert.doesNotMatch(output, /Resource link/, `${roomType} links are not mixed into All Files`);
+  assert.match(output, /Preview/, `${roomType} files retain preview actions`);
+  assert.match(output, /Download/, `${roomType} files retain download actions`);
+  assert.match(output, /Save offline/, `${roomType} files retain offline-save actions`);
+  assert.match(output, /Delete/, `${roomType} own uploads retain delete actions`);
   assert.match(output, /Note attachment/, `${roomType} room identifies a note attachment`);
   assert.match(output, /2025/, `${roomType} room shows the upload date`);
   assert.doesNotMatch(output, /nbRemoveRoomNoteAttachment/, `${roomType} room does not offer removal for another member's attachment`);
 }
+
+const longFileNames = [
+  'final review notes with spaces.pdf',
+  'archive_name_with_many_underscores_for_shared_room.png',
+  'ultra-long-filename-with-hyphens.and-a-very-long-extension-format'
+];
+for (const roomType of ['public', 'private']) {
+  const longFilenameOutput = renderRoomFiles({
+    id: `long-filename-${roomType}-room`,
+    isShared: true,
+    roomType,
+    messages: longFileNames.map((fileName, index) => ({
+      kind: 'shared-file',
+      filePath: `long-filename-${roomType}-room/user-${index}/${fileName}`,
+      fileName,
+      fileType: 'application/octet-stream',
+      me: true,
+      dbId: `long-file-${index}`
+    }))
+  });
+  assert.equal((longFilenameOutput.match(/nbv41-room-file-card/g) || []).length, longFileNames.length, `${roomType} long filenames render as separate adjacent cards`);
+  for (const fileName of longFileNames) {
+    assert.ok(longFilenameOutput.includes(`title="${fileName}"`), `${roomType} retains the full filename: ${fileName}`);
+  }
+  assert.equal(
+    (longFilenameOutput.match(/<\/article><article class="card padc nbv41-room-file-card">/g) || []).length,
+    longFileNames.length - 1,
+    `${roomType} long-name cards remain separate neighboring card elements`
+  );
+}
+assert.match(html, /\.nbv41-room-file-card\{[^}]*width:100%[^}]*min-width:0[^}]*max-width:100%/, 'file cards are constrained to their responsive container');
+assert.match(html, /\.nbv41-room-file-heading \.grow\{[^}]*min-width:0/, 'the filename column can shrink beside the file icon');
+assert.match(html, /\.nbv41-room-file-heading strong\{[^}]*overflow-wrap:anywhere/, 'filenames can wrap at spaces and unbroken characters');
+assert.match(html, /\.nbv41-file-type\{[^}]*overflow-wrap:anywhere/, 'long file-type labels remain inside the icon badge');
+assert.match(html, /\.nbv41-room-file-actions\{[^}]*repeat\(2,minmax\(0,1fr\)\)/, 'file actions use shrinkable responsive grid columns');
+assert.match(html, /\.nbv41-room-file-actions \.btn\{[^}]*min-width:0[^}]*overflow-wrap:anywhere/, 'action buttons can wrap without widening the card');
 
 const ownedNoteOutput = renderRoomFiles({
   id: 'owned-private-room',
@@ -110,6 +166,8 @@ assert.match(ownedNoteOutput, /nbRemoveRoomNoteAttachment/, 'the note creator ge
 
 assert.equal(categoryOf({ fileName: 'report.csv', fileType: 'text/csv' }), 'spreadsheet', 'CSV files are categorized as spreadsheets');
 assert.equal(categoryOf({ fileName: 'renamed.bin', fileType: 'image/png' }), 'image', 'known MIME type takes precedence over extension');
+assert.equal(folderOf({ kind: 'shared-file', fileName: 'legacy.pdf', filePath: 'room/legacy.pdf' }), 'all', 'existing uploads without folder metadata default to All Files');
+assert.equal(folderOf({ kind: 'shared-file', folder: 'all', fileName: 'new.pdf', filePath: 'room/new.pdf' }), 'all', 'new uploads remain assigned to All Files');
 
 const personalFiles = renderRoomFiles({
   id: 'my-room',
@@ -124,10 +182,16 @@ assert.match(renderRoomFiles({ id: 'private-cloud-room', isShared: true, roomTyp
 
 const openedFolder = renderRoomFiles({ id: 'all-room', messages: [{ kind: 'shared-file', filePath: 'room/u/a.pdf', fileName: 'a.pdf' }] });
 assert.match(openedFolder, /nbv41-folder-grid/, 'main Files view displays all category folders');
-roomFileFolder['folder-room'] = 'pdf';
-const folderRenderer = renderRoomFiles({ id: 'folder-room', messages: [{ kind: 'shared-file', filePath: 'room/u/a.pdf', fileName: 'a.pdf' }] });
+setRoomFileFolder('folder-room', 'links');
+const folderRenderer = renderRoomFiles({ id: 'folder-room', messages: [{ kind: 'shared-file', filePath: 'room/u/a.pdf', fileName: 'a.pdf' }, { kind: 'link', url: 'https://example.test/link', title: 'Room link' }] });
 assert.doesNotMatch(folderRenderer, /nbv41-folder-grid/, 'opening a category displays its contents without the main folder grid');
 assert.match(folderRenderer, /All Folders/, 'category view provides a return to the folder list');
+assert.doesNotMatch(folderRenderer, /a\.pdf/, 'uploaded files do not appear in the Links folder');
+assert.match(folderRenderer, /Room link/, 'the separate Links folder displays links');
+setRoomFileFolder('folder-room', 'all');
+const allFolderRenderer = renderRoomFiles({ id: 'folder-room', messages: [{ kind: 'shared-file', filePath: 'room/u/a.pdf', fileName: 'a.pdf' }, { kind: 'link', url: 'https://example.test/link', title: 'Room link' }] });
+assert.match(allFolderRenderer, /a\.pdf/, 'selecting All Files displays every uploaded room file');
+assert.doesNotMatch(allFolderRenderer, /Room link/, 'All Files does not include external links');
 assert.match(html, /if \(room && !room\.isShared && window\.UI && UI\.roomTab === 'files'\) return renderRoomFiles\(room\);/, 'local rooms are routed through the folder Files view');
 
 const personalUploadSource = extract(
@@ -193,6 +257,112 @@ async function testPersonalRoomUpload() {
   assert.deepEqual(cleanupCalls[0], ['user-study-files', 'account-1/rooms/my-room/stable-file-id_lost.pdf'], 'orphaned Storage uploads are removed after metadata failure');
 }
 
+const sharedUploadSource = extract(
+  html,
+  "window.nbUploadRoomFile = async function (roomId) {\n    var key = 'room-file:'",
+  '\n\n  /* D. Shared notes may contain text'
+);
+
+async function testSharedRoomUploads() {
+  for (const roomType of ['public', 'private']) {
+    for (const file of [
+      { name: 'paper.pdf', type: 'application/pdf' },
+      { name: 'photo.png', type: 'image/png' },
+      { name: 'worksheet.docx', type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }
+    ]) {
+      const room = { id: `${roomType}-room`, isShared: true, roomType, messages: [] };
+      const uploaded = [];
+      const insertedRows = [];
+      let selectedFolder = null;
+      const button = {
+        disabled: false,
+        isConnected: true,
+        setAttribute() {},
+        removeAttribute() {}
+      };
+      const input = {
+        files: [{ ...file, size: 128 }],
+        dataset: {},
+        value: 'selected',
+        parentNode: { querySelector: () => button }
+      };
+      const context = {
+        window: {
+          nbV41SetRoomFileFolder(roomId, folder) {
+            assert.equal(roomId, room.id, 'upload selects a folder only in the authorized room');
+            selectedFolder = folder;
+          }
+        },
+        document: { getElementById: () => input },
+        nb42Lock: () => true,
+        nb42Unlock() {},
+        nb42Validate: () => ({ ok: true }),
+        nb42SetStatus() {},
+        toast() {},
+        nb42User: async () => ({ id: 'user-1' }),
+        S: { rooms: [room] },
+        nb42ResolveSharedRoom: async roomId => {
+          assert.equal(roomId, room.id);
+          return room;
+        },
+        uid: () => 'file-id',
+        nb42SafeName: name => name,
+        nb42Upload: async (bucket, key) => uploaded.push({ bucket, key }),
+        nbSharedPayload: (kind, metadata) => JSON.stringify({ ...metadata, kind }),
+        nb42Mime: selected => selected.type,
+        nbProfileName: () => 'You',
+        dbClient: {
+          from(table) {
+            assert.equal(table, 'study_room_messages');
+            return {
+              insert(row) {
+                insertedRows.push(row);
+                return {
+                  select() {
+                    return {
+                      single: async () => ({
+                        data: { ...row, id: 'db-file-id', created_at: '2025-01-02T03:04:00Z' },
+                        error: null
+                      })
+                    };
+                  }
+                };
+              }
+            };
+          }
+        },
+        nb42AppendUploadedRoomMessage(targetRoom, row, user, kind) {
+          assert.equal(targetRoom, room);
+          assert.equal(user.id, 'user-1');
+          assert.equal(kind, 'shared-file');
+          targetRoom.messages.push({ ...JSON.parse(row.body), dbId: row.id, me: true });
+        },
+        nb42Size: size => `${size} bytes`,
+        nb42StorageError: error => error.message,
+        nb42Remove: async () => {},
+        render() {},
+        Date
+      };
+      new Function(
+        ...Object.keys(context),
+        `${sharedUploadSource}\nreturn window.nbUploadRoomFile;`
+      )(...Object.values(context));
+      await context.window.nbUploadRoomFile(room.id);
+
+      assert.equal(uploaded.length, 1, `${roomType} ${file.name} uploads once`);
+      assert.equal(uploaded[0].bucket, 'study-room-files', 'room uploads retain the existing private bucket');
+      assert.match(uploaded[0].key, new RegExp(`^${room.id}/user-1/files/`), 'Storage paths remain scoped to the current room and uploader');
+      assert.equal(insertedRows[0].room_id, room.id, 'persistent metadata is scoped to the current room');
+      assert.equal(insertedRows[0].user_id, 'user-1', 'persistent metadata records the authenticated uploader');
+      assert.equal(room.messages[0].folder, 'all', 'uploaded file metadata persists All Files assignment');
+      assert.equal(selectedFolder, 'all', 'successful upload selects All Files immediately');
+      const listing = renderRoomFiles(room);
+      assert.match(listing, new RegExp(file.name.replace('.', '\\.')), `${roomType} upload appears in the All Files listing`);
+      assert.match(listing, /1 file\(s\)/, `${roomType} upload updates the visible file count`);
+    }
+  }
+}
+
 const offlineUpload = extract(
   offlineSource,
   "var upload=window.nbUploadRoomFile,wrappedUpload=async function(roomId)",
@@ -205,6 +375,14 @@ assert.ok(
 assert.match(html, /window\.nb42ValidateRoomFile = nb42Validate;/, 'the shared validator is available to offline upload handling');
 assert.match(offlineSource, /roomIsShared:isShared/, 'offline queue records distinguish local and shared room files');
 assert.match(offlineSource, /user-study-files'\)\.upload\(personalPath/, 'queued personal room uploads sync into the owner-private bucket');
+assert.match(offlineSource, /kind:isShared\?'shared-file':'personal-room-file',folder:'all'/, 'offline previews are assigned to All Files');
+assert.match(offlineSource, /kind:'personal-room-file',folder:'all'/, 'offline personal uploads persist All Files metadata');
+assert.match(offlineSource, /sharedPayload\('shared-file',\{id:item\.clientMutationId,folder:'all'/, 'offline shared uploads persist All Files metadata');
+assert.match(html, /folder: 'all', filePath: newPath/, 'saved note attachment replacement preserves the persistent All Files assignment');
+assert.match(html, /filePath: uploadedPath,[\s\S]*?folder: file \? 'all' : null/, 'publishing a new shared note persists attachment folder metadata');
+assert.match(html, /var body=nbSharedPayload\('shared-file',\{[\s\S]*?folder:'all'/, 'the legacy shared-room uploader also assigns files to All Files');
+assert.match(html, /roomNotePayload\(note, \{ filePath: null, folder: null/, 'removing a note attachment also clears its folder metadata');
+assert.ok(/select\('id,room_id,user_id,body,created_at'\)[\s\S]{0,80}\.eq\('room_id', room\.id\)/.test(html), 'room messages remain scoped to the current room');
 assert.match(html, /function nbProfileName\(\) \{[\s\S]*?user\.displayName[\s\S]*?window\.nbProfileName = nbProfileName;/, 'room file/profile labels have a safe initialized fallback');
 assert.match(html, /select\('id,room_id,user_id,body,created_at'\)[\s\S]*?eq\('id', String\(dbId\)\)[\s\S]*?Only the original note creator/, 'saved-note attachment updates verify ownership from the database row');
 assert.match(html, /window\.nbChooseRoomFile = function \(roomId\)/, 'the upload action opens the picker and retries failed selected files');
@@ -344,8 +522,8 @@ async function testOfflineStatusBanner() {
 
 testFilePickerAndRetry();
 testIndeterminateProgress();
-testPersonalRoomUpload().then(testOfflineStatusBanner).then(() => {
-  console.log('PASS room file validation, local/public/private Files listing, note attachment inclusion, folder navigation, deduplication, offline validation, personal Storage upload, and banner visibility');
+testPersonalRoomUpload().then(testSharedRoomUploads).then(testOfflineStatusBanner).then(() => {
+  console.log('PASS room file validation, local/public/private Files listing, All Files upload metadata/counts, note attachments, folder navigation, deduplication, offline validation, Storage uploads, and banner visibility');
 }).catch(error => {
   console.error(error);
   process.exitCode = 1;

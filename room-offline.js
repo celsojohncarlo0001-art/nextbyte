@@ -103,9 +103,9 @@
   async function enqueueFile(roomId,file,roomIsShared){
     var a=uid();if(!a)throw new Error('Sign in before queueing a room upload.');
     if(!file||!file.size)throw new Error('Choose a non-empty file.');if(file.size>MAX_FILE_BYTES)throw new Error('Room files must be 20 MB or smaller.');
-    var isShared=roomIsShared!==false,id=uuid(),preview={id:'offline-'+id,kind:isShared?'shared-file':'personal-room-file',filePath:'offline:'+id,offlineLocalId:id,offlinePending:true,fileName:file.name,fileType:file.type||'application/octet-stream',fileSize:file.size,from:(state().auth.user&&state().auth.user.name)||'You',time:new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),me:true,syncState:'pending'};
+    var isShared=roomIsShared!==false,id=uuid(),preview={id:'offline-'+id,kind:isShared?'shared-file':'personal-room-file',folder:'all',filePath:'offline:'+id,offlineLocalId:id,offlinePending:true,fileName:file.name,fileType:file.type||'application/octet-stream',fileSize:file.size,from:(state().auth.user&&state().auth.user.name)||'You',time:new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),me:true,syncState:'pending'};
     await put('outbox',{id:id,clientMutationId:id,type:'file',roomIsShared:isShared,accountId:a,roomId:String(roomId),file:file,fileName:file.name,fileType:file.type||'application/octet-stream',fileSize:file.size,previewMessage:preview,createdAt:new Date().toISOString(),status:'pending',attempts:0});
-    var r=room(roomId);if(r){if(isShared){r.messages=r.messages||[];r.messages.push(preview);}else{r.files=r.files||[];r.files.push(preview);}}if(typeof window.render==='function')window.render();renderStatus();
+    var r=room(roomId);if(r){if(isShared){r.messages=r.messages||[];r.messages.push(preview);}else{r.files=r.files||[];r.files.push(preview);}}if(typeof window.nbV41SetRoomFileFolder==='function')window.nbV41SetRoomFileFolder(roomId,'all');else if(typeof window.render==='function')window.render();renderStatus();
   }
   async function enqueueBoardEvent(data){
     var a=uid();if(!a)throw new Error('Sign in before drawing on a shared whiteboard.');
@@ -152,7 +152,7 @@
           try{await client().storage.from('user-study-files').remove([personalPath]);}catch(cleanupError){console.warn('Queued personal room file cleanup failed:',cleanupError);}
           throw new Error('Storage did not confirm the personal room file path.');
         }
-        var personalFile={id:item.clientMutationId,kind:'personal-room-file',bucket:'user-study-files',filePath:personalUpload.data.path,fileName:item.fileName,fileType:item.fileType,fileSize:item.fileSize,from:(state().auth.user&&state().auth.user.name)||'You',createdAt:item.createdAt,me:true};
+        var personalFile={id:item.clientMutationId,kind:'personal-room-file',folder:'all',bucket:'user-study-files',filePath:personalUpload.data.path,fileName:item.fileName,fileType:item.fileType,fileSize:item.fileSize,from:(state().auth.user&&state().auth.user.name)||'You',createdAt:item.createdAt,me:true};
         localRoom.files=(localRoom.files||[]).filter(function(file){return String(file.id)!==String(item.clientMutationId)&&String(file.offlineLocalId)!==String(item.id);});
         localRoom.files.push(personalFile);
         var saved=await window.saveWorkspaceNow();
@@ -167,7 +167,7 @@
       await verifyRoomAccess(user,item.roomId);
       var path=String(item.roomId)+'/'+String(user.id)+'/files/'+item.clientMutationId+'_'+safe;
       var up=await client().storage.from('study-room-files').upload(path,item.file,{upsert:true,contentType:item.fileType||'application/octet-stream'});if(up.error)throw up.error;
-      await upsertMessage(item,user,sharedPayload('shared-file',{id:item.clientMutationId,filePath:path,fileName:item.fileName,fileType:item.fileType,fileSize:item.fileSize,from:(state().auth.user&&state().auth.user.name)||'Member'}));
+      await upsertMessage(item,user,sharedPayload('shared-file',{id:item.clientMutationId,folder:'all',filePath:path,fileName:item.fileName,fileType:item.fileType,fileSize:item.fileSize,from:(state().auth.user&&state().auth.user.name)||'Member'}));
       var roomNow=room(item.roomId);if(roomNow)roomNow.messages=(roomNow.messages||[]).filter(function(m){return m.offlineMutationId!==item.id&&m.offlineLocalId!==item.id;});
       return;
     }
