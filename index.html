@@ -12109,6 +12109,13 @@ async function deleteRoomAny(id){
     })).filter(function (file) {
       if (!file.filePath) return true;
       var path = String(file.filePath);
+      var roomPrefix = String(room.id) + '/';
+      var personalRoomMarker = '/rooms/' + String(room.id) + '/';
+      if (file.kind === 'personal-room-file' && path.indexOf(personalRoomMarker) < 0) return false;
+      if ((file.kind === 'shared-file' || file.kind === 'shared-note') &&
+          !file.offlinePending && path.indexOf(roomPrefix) !== 0) return false;
+      if ((file.kind === 'shared-file' || file.kind === 'shared-note') &&
+          file.offlinePending && path.indexOf('offline:') !== 0 && path.indexOf(roomPrefix) !== 0) return false;
       if (seenFilePaths[path]) return false;
       seenFilePaths[path] = true;
       return true;
@@ -12178,7 +12185,7 @@ async function deleteRoomAny(id){
     var countLabel = selected === 'links' ? 'link(s)' : 'file(s)';
     var links = files.filter(function (file) { return categoryOf(file) === 'links'; });
     return '<div class="nbv41-room-files nb-room-scroll-page"><section class="card padc"><h2 class="txl semi">' + (personalRoom ? 'My Room Files' : 'Room Files') + '</h2><p class="txs muted mt1">' + allFiles.length + (personalRoom ? ' file(s) saved in your private room.' : ' uploaded file(s) in All Files.') + (links.length ? ' ' + links.length + ' shared link(s).' : '') + (selected === 'folders' ? ' Choose a folder to browse files and shared links.' : '') + '</p></section>' +
-      (selected === 'folders' ? '<section class="nbv41-folder-grid" aria-label="Room file folders">' + folders + '</section>' : '<section class="nbv41-room-file-list"><header class="nbv41-folder-list-heading"><div><h3 class="txm semi">' + escHtml(selectedCategory.label) + '</h3><p class="txs muted mt1">' + visible.length + ' ' + countLabel + '</p></div><button type="button" class="btn btn-secondary btn-sm" onclick="nbV41SetRoomFileFolder(' + inlineJsArg(room.id) + ',\\'folders\\')">Back to Folders</button></header>' + content + '</section>') +
+      (selected === 'folders' ? '<section class="nbv41-folder-grid" aria-label="Room file folders">' + folders + '</section>' : '<section class="nbv41-room-file-list"><header class="nbv41-folder-list-heading"><div><h3 class="txm semi">' + escHtml(selectedCategory.label) + '</h3><p class="txs muted mt1">' + visible.length + ' ' + countLabel + '</p></div><button type="button" class="btn btn-secondary btn-sm" onclick="nbV41SetRoomFileFolder(' + inlineJsArg(room.id) + ',' + inlineJsArg('folders') + ')">Back to Folders</button></header>' + content + '</section>') +
       '<section class="card padc nbv41-room-upload"><h3 class="txm semi">' + (personalRoom ? 'Save a file to My Room' : 'Share a file') + '</h3><p class="txs muted mt1">' + (personalRoom ? 'Files stay private to your account and room permissions.' : 'Uploaded files remain in the private Supabase room bucket. External links are listed separately.') + '</p><input id="roomFileInput" type="file" class="input mt2" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp,.mp4,.webm,.mov,.m4v"><button type="button" class="btn btn-primary btn-block mt2" onclick="nbChooseRoomFile(' + inlineJsArg(room.id) + ')">' + (personalRoom ? 'Choose and save file' : 'Choose and upload file') + '</button></section></div>';
   }
 
