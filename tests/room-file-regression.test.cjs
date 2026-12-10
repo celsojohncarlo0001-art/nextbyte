@@ -38,6 +38,15 @@ const validate = vm.runInNewContext(
   { filename: 'index.html(room-file-validator)' }
 );
 
+const mimeSource = extract(html, 'function nb42Mime(file) {', '\\n  function nb42Status(input, id) {');
+const mime = new Function('window', 'nb42Ext', `${mimeSource}\\nreturn nb42Mime;`)(
+  {},
+  name => String(name || '').toLowerCase().split('.').pop()
+);
+assert.equal(mime({ name: 'lecture.mp4', type: 'application/octet-stream' }), 'video/mp4', 'generic browser MIME falls back to the video extension');
+assert.equal(mime({ name: 'clip.mov', type: '' }), 'video/quicktime', 'missing browser MIME falls back to the MOV MIME');
+assert.equal(mime({ name: 'lecture.webm', type: 'video/webm' }), 'video/webm', 'specific browser MIME is preserved');
+
 for (const name of ['lecture.pdf', 'notes.docx', 'diagram.png', 'lecture.mp4']) {
   assert.equal(validate({ name, size: 1024 }).ok, true, `${name} remains supported`);
 }
@@ -133,6 +142,7 @@ const longFileNames = [
   'ultra-long-filename-with-hyphens.and-a-very-long-extension-format'
 ];
 for (const roomType of ['public', 'private']) {
+  roomFileFolder[`long-filename-${roomType}-room`] = 'all';
   const longFilenameOutput = renderRoomFiles({
     id: `long-filename-${roomType}-room`,
     isShared: true,
@@ -406,6 +416,7 @@ assert.ok(
 assert.match(html, /window\.nb42ValidateRoomFile = nb42Validate;/, 'the shared validator is available to offline upload handling');
 assert.match(offlineSource, /roomIsShared:isShared/, 'offline queue records distinguish local and shared room files');
 assert.match(offlineSource, /user-study-files'\)\.upload\(personalPath/, 'queued personal room uploads sync into the owner-private bucket');
+assert.match(offlineSource, /nb42MimeRoomFile==='function'\?window\.nb42MimeRoomFile\(file\)/, 'offline previews and queue records use canonical MIME detection');
 assert.match(offlineSource, /kind:isShared\?'shared-file':'personal-room-file',folder:'all'/, 'offline previews are assigned to All Files');
 assert.match(offlineSource, /kind:'personal-room-file',folder:'all'/, 'offline personal uploads persist All Files metadata');
 assert.match(offlineSource, /sharedPayload\('shared-file',\{id:item\.clientMutationId,folder:'all'/, 'offline shared uploads persist All Files metadata');
