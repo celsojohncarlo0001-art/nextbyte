@@ -1,0 +1,37 @@
+name: NEXTBYTE regression tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run authentication regression tests
+        run: node tests/auth-regression.test.cjs
+      - name: Run room file regression tests
+        run: node tests/room-file-regression.test.cjs
+      - name: Run static site build tests
+        run: node tests/static-site-build.test.cjs
+      - name: Run Supabase configuration tests
+        run: node tests/supabase-config.test.cjs
+      - name: Run whiteboard regression tests
+        run: node tests/v44-whiteboard-regression.test.cjs
+      - name: Run link preview regression tests
+        run: node tests/link-preview-regression.test.cjs
+      - name: Run room link regression tests
+        run: node tests/room-link-regression.test.cjs
+      - name: Check offline module syntax
+        run: node --check room-offline.js

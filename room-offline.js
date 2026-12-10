@@ -133,8 +133,12 @@
 
   async function markItem(item,status,error){item.status=status;item.lastError=error?String(error.message||error).slice(0,500):'';item.updatedAt=new Date().toISOString();item.attempts=(item.attempts||0)+1;await put('outbox',item);}
   async function upsertMessage(item,user,body){
-    var r=await client().from('study_room_messages').upsert({room_id:String(item.roomId),user_id:String(user.id),body:body,client_mutation_id:item.clientMutationId},{onConflict:'user_id,client_mutation_id',ignoreDuplicates:true}).select('id').maybeSingle();
+    var c=client();
+    var r=await c.from('study_room_messages').upsert({room_id:String(item.roomId),user_id:String(user.id),body:body,client_mutation_id:item.clientMutationId},{onConflict:'user_id,client_mutation_id',ignoreDuplicates:true});
     if(r.error)throw r.error;
+    var confirmed=await c.from('study_room_messages').select('id').eq('user_id',String(user.id)).eq('client_mutation_id',String(item.clientMutationId)).maybeSingle();
+    if(confirmed.error)throw confirmed.error;
+    if(!confirmed.data||!confirmed.data.id)throw new Error('Supabase did not confirm the room message. The item remains queued for retry.');
   }
   async function syncItem(item,user){
     if(item.type==='message'){await verifyRoomAccess(user,item.roomId);await upsertMessage(item,user,item.body);return;}
@@ -201,7 +205,7 @@
       for(var i=0;i<items.length;i++){
         if(navigator.onLine===false)break;
         try{await markItem(items[i],'syncing');await syncItem(items[i],user);await del('outbox',items[i].id);}
-        catch(error){await markItem(items[i],'failed',error);console.warn('Room synchronization remains pending:',error);break;}
+        catch(error){await markItem(items[i],'failed',error);console.warn('Room synchronization remains pending:',error);continue;}
       }
       var route=routeNow(),r=route&&route.view==='room'?room(route.id):null;
       if(r&&r.isShared&&typeof window.nbLoadMessages==='function'){try{await window.nbLoadMessages(r,true);}catch(error){console.warn(error);}}

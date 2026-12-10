@@ -59,12 +59,24 @@ async function resolveSafeHost(hostname) {
   }
   return { address: records[0].address, family: records[0].family };
 }
+function createPinnedLookup(address, family) {
+  return (_hostname, options, callback) => {
+    // Node may request all DNS results when using a custom Agent lookup.
+    // Match dns.lookup's callback shape for both `all: true` and single-result calls.
+    if (options && typeof options === 'object' && options.all) {
+      callback(null, [{ address, family }]);
+      return;
+    }
+    callback(null, address, family);
+  };
+}
 function requestLimited(url, depth) {
   return resolveSafeHost(url.hostname).then(({ address, family }) => new Promise((resolve, reject) => {
     const transport = url.protocol === 'https:' ? https : http;
+    const lookup = createPinnedLookup(address, family);
     const agent = url.protocol === 'https:'
-      ? new https.Agent({ keepAlive: false, lookup: (_host, _opts, callback) => callback(null, address, family) })
-      : new http.Agent({ keepAlive: false, lookup: (_host, _opts, callback) => callback(null, address, family) });
+      ? new https.Agent({ keepAlive: false, lookup })
+      : new http.Agent({ keepAlive: false, lookup });
     const request = transport.request({
       protocol: url.protocol, hostname: url.hostname, port: url.port || undefined,
       path: url.pathname + url.search, method: 'GET', agent,
