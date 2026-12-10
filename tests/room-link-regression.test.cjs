@@ -11,10 +11,23 @@ const migration = fs.readFileSync(path.join(root, 'supabase/migrations/202612100
 
 assert.match(html, /m\.kind==='link'\|\|m\.kind==='file'/, 'room chat includes shared links and external file links');
 
-assert.match(html, /\.nb-room-file-actions \\[data-note-action="preview"\\]\\{[\\s\\S]*?background-color:var\\(--primary\\)!important;[\\s\\S]*?color:var\\(--on-primary\\)!important;/,
-  'shared-note Preview action has a visible primary background and readable text');
-assert.match(html, /\.nb-room-file-actions \\[data-note-action="replace"\\]\\{[\\s\\S]*?background-color:var\\(--secondary\\)!important;[\\s\\S]*?color:var\\(--fg\\)!important;/,
-  'shared-note Replace file action has a visible secondary background and readable text');
+const previewStyleStart = html.indexOf('.nb-room-file-actions [data-note-action="preview"]{');
+const previewStyleEnd = html.indexOf('}', previewStyleStart);
+const previewStyle = html.slice(previewStyleStart, previewStyleEnd + 1);
+assert.notEqual(previewStyleStart, -1, 'shared-note Preview style exists');
+assert.match(previewStyle, /background-color:var\(--primary\)!important;/,
+  'shared-note Preview action has a visible primary background');
+assert.match(previewStyle, /color:var\(--on-primary\)!important;/,
+  'shared-note Preview action has readable text');
+
+const replaceStyleStart = html.indexOf('.nb-room-file-actions [data-note-action="replace"]{');
+const replaceStyleEnd = html.indexOf('}', replaceStyleStart);
+const replaceStyle = html.slice(replaceStyleStart, replaceStyleEnd + 1);
+assert.notEqual(replaceStyleStart, -1, 'shared-note Replace file style exists');
+assert.match(replaceStyle, /background-color:var\(--secondary\)!important;/,
+  'shared-note Replace file action has a visible secondary background');
+assert.match(replaceStyle, /color:var\(--fg\)!important;/,
+  'shared-note Replace file action has readable text');
 assert.match(html, /function safeRoomMessageHref\(value\)/, 'shared-link renderer validates destination URLs');
 assert.match(html, /url\.protocol==='https:'\|\|url\.protocol==='http:'/,
   'shared-link renderer only permits HTTP and HTTPS destinations');
