@@ -209,10 +209,6 @@ const openedFolder = renderRoomFiles({ id: 'all-room', messages: [{ kind: 'share
 assert.match(openedFolder, /nbv41-folder-grid/, 'main Files view displays all category folders');
 assert.doesNotMatch(openedFolder, /nbv41-room-file-card|a\.pdf/, 'the initial Files view shows folders without listing uploads');
 assert.doesNotMatch(openedFolder, /nbv41-room-file-list/, 'the initial Files view does not render a file list');
-const isolatedRoom = renderRoomFiles({ id: 'isolated-room', isShared: true, roomType: 'public', messages: [
-  { kind: 'shared-file', filePath: 'isolated-room/u/inside.pdf', fileName: 'inside.pdf' },
-  { kind: 'shared-file', filePath: 'another-room/u/outside.pdf', fileName: 'outside.pdf' }
-] });
 setRoomFileFolder('isolated-room', 'all');
 const isolatedRoomFiles = renderRoomFiles({ id: 'isolated-room', isShared: true, roomType: 'public', messages: [
   { kind: 'shared-file', filePath: 'isolated-room/u/inside.pdf', fileName: 'inside.pdf' },
