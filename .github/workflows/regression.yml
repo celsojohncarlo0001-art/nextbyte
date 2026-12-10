@@ -33,6 +33,8 @@ jobs:
         run: node tests/profile-avatar-storage.test.cjs
       - name: Run music storage regression tests
         run: node tests/music-storage-regression.test.cjs
+      - name: Run music player and YouTube queue regression tests
+        run: node tests/music-player-regression.test.cjs
       - name: Run whiteboard regression tests
         run: node tests/v44-whiteboard-regression.test.cjs
       - name: Run link preview regression tests
