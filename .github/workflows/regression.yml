@@ -31,5 +31,7 @@ jobs:
         run: node tests/v44-whiteboard-regression.test.cjs
       - name: Run link preview regression tests
         run: node tests/link-preview-regression.test.cjs
+      - name: Run room link regression tests
+        run: node tests/room-link-regression.test.cjs
       - name: Check offline module syntax
         run: node --check room-offline.js
