@@ -114,8 +114,12 @@ const messages = [
 ];
 
 for (const roomType of ['public', 'private']) {
-  roomFileFolder[roomType] = 'all';
+  roomFileFolder[roomType] = 'folders';
   const scopedMessages = messages.map(message => message.filePath ? { ...message, filePath: message.filePath.replace(/^room\//, roomType + '/') } : message);
+  const folderOutput = renderRoomFiles({ id: roomType, isShared: true, roomType, messages: scopedMessages });
+  assert.match(folderOutput, /nbv41-folder-count">5<\/span>/, `${roomType} All Files folder badge has the correct count`);
+  assert.doesNotMatch(folderOutput, /nbv41-room-file-card/, `${roomType} folder grid does not show file cards before a folder is opened`);
+  setRoomFileFolder(roomType, 'all');
   const output = renderRoomFiles({ id: roomType, isShared: true, roomType, messages: scopedMessages });
   assert.equal((output.match(/nbv41-room-file-card/g) || []).length, 5, `${roomType} room deduplicates paths and includes note attachments`);
   assert.match(output, /report\.pdf/, `${roomType} All Files contains existing uploads`);
@@ -124,7 +128,6 @@ for (const roomType of ['public', 'private']) {
   assert.match(output, /worksheet\.docx/, `${roomType} All Files contains document uploads`);
   assert.match(output, /attachment\.docx/, `${roomType} room lists note attachments in Files`);
   assert.match(output, roomType === 'private' ? /5 file\(s\) saved in your private room/ : /5 uploaded file\(s\) in All Files/, `${roomType} All Files displays the deduplicated file count`);
-  assert.match(output, /nbv41-folder-count">5<\/span>/, `${roomType} All Files folder badge has the correct count`);
   assert.match(output, /1 shared link\(s\)/, `${roomType} shared links have a separate count`);
   assert.doesNotMatch(output, /Resource link/, `${roomType} links are not mixed into All Files`);
   assert.match(output, /Preview/, `${roomType} files retain preview actions`);
