@@ -1338,7 +1338,23 @@ function validateBrowserSupabaseConfig(config){
 var SUPABASE_CONFIG_ERROR=validateBrowserSupabaseConfig(SUPABASE_CONFIG);
 var SUPABASE_URL=SUPABASE_CONFIG_ERROR?'':SUPABASE_CONFIG.url;
 var SUPABASE_ANON_KEY=SUPABASE_CONFIG_ERROR?'':SUPABASE_CONFIG.anonKey;
-var dbClient=(!SUPABASE_CONFIG_ERROR&&window.supabase)?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.sessionStorage}}):null;
+/* Supabase sessions must survive browser/app restarts. Migrate any session
+   created by the previous tab-only configuration before the client initializes. */
+var SUPABASE_AUTH_STORAGE_KEY='';
+try{
+  if(SUPABASE_URL){
+    var _authProjectRef=new URL(SUPABASE_URL).hostname.split('.')[0];
+    if(/^[a-z0-9]+$/i.test(_authProjectRef))SUPABASE_AUTH_STORAGE_KEY='sb-'+_authProjectRef+'-auth-token';
+  }
+  if(SUPABASE_AUTH_STORAGE_KEY&&window.sessionStorage&&window.localStorage){
+    var _tabSession=window.sessionStorage.getItem(SUPABASE_AUTH_STORAGE_KEY);
+    if(_tabSession&&!window.localStorage.getItem(SUPABASE_AUTH_STORAGE_KEY)){
+      window.localStorage.setItem(SUPABASE_AUTH_STORAGE_KEY,_tabSession);
+    }
+    window.sessionStorage.removeItem(SUPABASE_AUTH_STORAGE_KEY);
+  }
+}catch(storageError){console.warn('Existing sign-in session could not be migrated to persistent browser storage:',storageError);}
+var dbClient=(!SUPABASE_CONFIG_ERROR&&window.supabase)?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}}):null;
 var environmentIndicator=document.getElementById('nextbyte-environment-indicator');
 if(environmentIndicator){
   if(SUPABASE_CONFIG_ERROR){
@@ -1369,13 +1385,9 @@ function supabaseAuthStorageKey(){
   var authProjectRef=new URL(SUPABASE_URL).hostname.split('.')[0];
   return/^[a-z0-9]+$/i.test(authProjectRef)?'sb-'+authProjectRef+'-auth-token':'';
 }
-try{
-  var legacyAuthKey=supabaseAuthStorageKey();
-  if(legacyAuthKey)localStorage.removeItem(legacyAuthKey);
-}catch(storageError){console.warn('Legacy local authentication storage could not be cleared:',storageError);}
 function clearSupabaseSessionCache(){
-  try{var authKey=supabaseAuthStorageKey();if(authKey)window.sessionStorage.removeItem(authKey);}
-  catch(storageError){console.warn('Local Supabase session cache could not be cleared:',storageError);}
+  try{var authKey=supabaseAuthStorageKey();if(authKey)window.localStorage.removeItem(authKey);}
+  catch(storageError){console.warn('Persistent Supabase session cache could not be cleared:',storageError);}
 }
 
 function defaultState(){return{
