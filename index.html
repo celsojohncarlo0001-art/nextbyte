@@ -2111,6 +2111,7 @@ function updateMusicUI(){
   var audio=getAudio(),isYoutube=S.music.active==='youtube',isPlaying=isYoutube?!!S.music.youtubePlaying:!!S.music.playing,mini=document.getElementById('miniPlayBtn');
   if(mini)mini.innerHTML=isPlaying?icf('pause',16):icf('play',16);
   var big=document.getElementById('musicBigPlay');if(big)big.innerHTML=isPlaying?icf('pause',22):icf('play',22);
+  var expandedPlay=document.getElementById('musicExpandedPlay');if(expandedPlay)expandedPlay.innerHTML=isPlaying?icf('pause',21):icf('play',21);
   var cover=document.getElementById('miniCover');if(cover)cover.innerHTML=isPlaying?'<span class="eq"><i></i><i></i><i></i></span>':ic('music',18);
   var title=document.getElementById('dashMusicTitle');if(title)title.textContent=currentTrackName()||'Nothing playing';
   var sub=document.getElementById('dashMusicSub');if(sub)sub.textContent=currentTrackSub()||'Open Music to start';
@@ -2208,7 +2209,7 @@ function youtubeLoadIntoPlayer(track,autoplay){
   try{
     var key=youtubeTrackKey(track),same=NB_YT_LOADED_KEY===key;
     if(same){if(autoplay)NB_YT_PLAYER.playVideo();return true;}
-    NB_YT_LOADED_KEY=key;NB_YT_LAST_ENDED_KEY='';NB_YT_PENDING_AUTOPLAY=!!autoplay;S.music.youtubeStatus=autoplay?'loading':'ready';
+    NB_YT_LOADED_KEY=key;NB_YT_LAST_ENDED_KEY='';NB_YT_ERROR_KEY='';NB_YT_PENDING_AUTOPLAY=!!autoplay;S.music.youtubeStatus=autoplay?'loading':'ready';
     if(track.listId){
       var options={list:track.listId,listType:'playlist',index:Math.max(0,Number(track.index)||0)};
       if(autoplay)NB_YT_PLAYER.loadPlaylist(options);else NB_YT_PLAYER.cuePlaylist(options);
@@ -2275,7 +2276,8 @@ function youtubeOnPlayerError(event){
   if(NB_YT_ERROR_KEY===key)return;NB_YT_ERROR_KEY=key;
   var message=code===100?'This video is private or unavailable.':(code===101||code===150?'The video owner does not allow embedded playback. Open it in YouTube.':(code===153?'YouTube could not verify the embed request. Check the website connection.':'This video cannot be played in the embedded player.'));
   toast(message);S.music.youtubePlaying=false;S.music.youtubeStatus='unavailable';save();updateYoutubePlayerStatus();
-  if((S.music.youtubeQueue||[]).length)setTimeout(function(){youtubeNext(true);},350);
+  var saved=S.music.youtubeSaved||[],currentIndex=saved.findIndex(function(item){return youtubeTrackKey(item)===key;});
+  if((S.music.youtubeQueue||[]).length||(currentIndex>=0&&currentIndex<saved.length-1))setTimeout(function(){youtubeNext(true);},350);
 }
 function youtubeOnEnded(){
   var endedTrack=S.music.youtubeNowPlaying,endedKey=endedTrack?youtubeTrackKey(endedTrack):'';
