@@ -11281,6 +11281,29 @@ async function deleteRoomAny(id){
     .nb-room-file-actions .btn svg,.nb-room-record-actions .btn svg,.nb-room-no-attachment .btn svg,.nb-room-note-dialog-actions .btn svg{width:16px;height:16px;flex:0 0 16px}
     .nb-room-file-actions .btn:focus-visible,.nb-room-record-actions .btn:focus-visible,.nb-room-no-attachment .btn:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
     .nb-room-file-actions .btn{width:100%}
+    /* Keep attachment actions visibly filled in light and dark themes. */
+    .nb-room-file-actions [data-note-action="preview"]{
+      background-color:var(--primary)!important;
+      color:var(--on-primary)!important;
+      border-color:var(--primary)!important;
+    }
+    .nb-room-file-actions [data-note-action="preview"]:hover{
+      background-color:var(--primary-press)!important;
+      border-color:var(--primary-press)!important;
+    }
+    .nb-room-file-actions [data-note-action="replace"]{
+      background-color:var(--secondary)!important;
+      color:var(--fg)!important;
+      border:1px solid var(--border)!important;
+    }
+    .nb-room-file-actions [data-note-action="replace"]:hover{
+      background-color:var(--muted)!important;
+    }
+    .nb-room-file-actions [data-note-action="preview"]:focus-visible,
+    .nb-room-file-actions [data-note-action="replace"]:focus-visible{
+      outline:3px solid var(--primary)!important;
+      outline-offset:2px;
+    }
     .nb-room-file-actions .btn span:last-child,.nb-room-record-actions .btn span:last-child{min-width:0}
     .nb-room-record-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,360px)}
     .nb-room-meta-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
