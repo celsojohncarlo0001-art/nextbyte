@@ -1,0 +1,77 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+
+function sourceBetween(start, end) {
+  const from = html.indexOf(start);
+  const to = html.indexOf(end, from);
+  assert.notEqual(from, -1, 'source anchor exists: ' + start);
+  assert.notEqual(to, -1, 'source end exists: ' + end);
+  return html.slice(from, to);
+}
+
+const player = sourceBetween('function activePlayerCard(){', 'function vMusic()');
+assert.match(player, /function toggleMusicControls\(\)/);
+assert.match(player, /UI\.musicControlsOpen/);
+assert.match(player, /expanded\?'<div class="nb-music-expanded"/);
+assert.match(player, /id="musicBigPlay"/);
+assert.match(player, /id="musicExpandedPlay"/);
+assert.match(player, /oninput="musicVolume\(this\.value\)"/);
+assert.match(player, /oninput="window\.NB_MUSIC_SEEKING=true;musicSeek\(this\.value\)/);
+assert.match(player, /Playback continues when this panel is closed/);
+assert.match(html, /function updateMusicUI\(\)[\s\S]*?musicExpandedPlay[\s\S]*?expandedPlay\.innerHTML/);
+
+const youtubeSummary = sourceBetween('function youtubeNowPlayingSummary(){', 'function updateYoutubePlayerStatus()');
+assert.match(youtubeSummary, /function toggleYoutubeControls\(\)/);
+assert.match(youtubeSummary, /UI\.youtubeControlsOpen/);
+assert.match(youtubeSummary, /youtube-expanded/);
+assert.match(youtubeSummary, /youtubeVolume\(this\.value\)/);
+assert.match(html, /function youtubeVolume\(value\)[\s\S]*?NB_YT_PLAYER\.setVolume/);
+assert.match(html, /event\.target\.setVolume\(/, 'YouTube player starts at the saved volume');
+assert.match(html, /NB_YT_ERROR_KEY='';NB_YT_PENDING_AUTOPLAY/, 'replaying a track resets its previous error guard');
+assert.match(html, /youtubeNext\(true\);\},350\)/, 'unavailable saved tracks can advance to the next saved item');
+
+const nextSource = sourceBetween('function youtubeNext(automatic){', 'function youtubePrevious()');
+const context = {
+  S: { music: { youtubeQueue: [], youtubeSaved: [], youtubeNowPlaying: null, youtubeShuffle: false, youtubeRepeat: 'off', youtubePlaying: true, youtubeStatus: 'playing' } },
+  save() {},
+  render() {},
+  youtubeTrackKey(track) { return track && track.videoId ? 'video:' + track.videoId : 'none'; },
+  youtubePlayTrack(track) { context.played.push(track.videoId); },
+  played: []
+};
+vm.runInNewContext(nextSource, context);
+const first = { videoId: 'first01' }, second = { videoId: 'second2' }, third = { videoId: 'third003' };
+context.S.music.youtubeSaved = [first, second, third];
+context.S.music.youtubeNowPlaying = first;
+context.youtubeNext(true);
+assert.deepEqual(context.played, ['second2'], 'automatic playback advances to the next saved YouTube link with an empty queue');
+
+context.played.length = 0;
+context.S.music.youtubeNowPlaying = third;
+context.S.music.youtubeRepeat = 'off';
+context.youtubeNext(true);
+assert.deepEqual(context.played, [], 'Repeat Off stops after the final saved item');
+
+context.S.music.youtubeRepeat = 'all';
+context.youtubeNext(true);
+assert.deepEqual(context.played, ['first01'], 'Repeat All wraps to the first saved item');
+
+context.played.length = 0;
+context.S.music.youtubeRepeat = 'off';
+context.S.music.youtubeQueue = [{ videoId: 'queued01', queueId: 'q1' }];
+context.S.music.youtubeNowPlaying = first;
+context.youtubeNext(true);
+assert.deepEqual(context.played, ['queued01'], 'Up Next queue has priority over the saved playlist');
+
+console.log('PASS compact player keeps advanced controls hidden until expanded');
+console.log('PASS local player controls reflect live playback state');
+console.log('PASS YouTube controls expand on demand and support volume');
+console.log('PASS unavailable YouTube links can advance automatically');
+console.log('PASS YouTube saved links advance sequentially without a manual queue');
+console.log('PASS Repeat Off, Repeat All, and Up Next ordering behave correctly');
