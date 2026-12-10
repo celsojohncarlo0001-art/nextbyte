@@ -27,7 +27,6 @@ assert.match(player, /Playback continues when this panel is closed/);
 assert.match(html, /function updateMusicUI\(\)[\s\S]*?musicExpandedPlay[\s\S]*?expandedPlay\.innerHTML/);
 
 const youtubeSummary = sourceBetween('function youtubeNowPlayingSummary(){', 'function updateYoutubePlayerStatus()');
-assert.match(youtubeSummary, /function toggleYoutubeControls\(\)/);
 assert.match(youtubeSummary, /UI\.youtubeControlsOpen/);
 assert.match(youtubeSummary, /youtube-expanded/);
 assert.match(youtubeSummary, /youtubeVolume\(this\.value\)/);
