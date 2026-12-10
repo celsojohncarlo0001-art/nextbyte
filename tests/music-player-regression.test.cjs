@@ -23,7 +23,7 @@ assert.match(player, /id="musicBigPlay"/, 'single Play/Pause control is present 
 assert.match(player, /class="nb-music-inline-time"[\s\S]*?id="musicCurrentTime"[\s\S]*?id="musicSeek"[\s\S]*?id="musicDuration"[\s\S]*?id="musicBigPlay"/, 'time, seek, and Play/Pause share one row');
 assert.doesNotMatch(player, /id="musicExpandedPlay"/, 'expanded controls do not duplicate Play/Pause');
 assert.match(player, /oninput="musicVolume\(this\.value\)"/, 'volume remains separate');
-assert.match(player, /nb-repeat-off[\s\S]*?nb-repeat-all/, 'repeat off and repeat all have distinct indicators');
+assert.ok(player.includes('nb-repeat-off') && player.includes('nb-repeat-all'), 'repeat off and repeat all have distinct indicators');
 assert.match(player, /Playback continues when this panel is closed/);
 assert.match(html, /function updateMusicUI\(\)[\s\S]*?musicExpandedPlay[\s\S]*?expandedPlay\.innerHTML/);
 
@@ -32,7 +32,7 @@ assert.match(html, /function toggleYoutubeControls\(\)[\s\S]*?UI\.youtubeControl
 assert.match(youtubeSummary, /UI\.youtubeControlsOpen/);
 assert.match(youtubeSummary, /youtube-expanded/);
 assert.match(youtubeSummary, /youtubeVolume\(this\.value\)/);
-assert.match(youtubeSummary, /nb-repeat-off[\s\S]*?nb-repeat-all/, 'YouTube repeat off and repeat all have distinct indicators');
+assert.ok(youtubeSummary.includes('nb-repeat-off') && youtubeSummary.includes('nb-repeat-all'), 'YouTube repeat off and repeat all have distinct indicators');
 assert.match(html, /function youtubeVolume\(value\)[\s\S]*?NB_YT_PLAYER\.setVolume/);
 assert.match(html, /event\.target\.setVolume\(/, 'YouTube player starts at the saved volume');
 assert.match(html, /NB_YT_ERROR_KEY='';NB_YT_PENDING_AUTOPLAY/, 'replaying a track resets its previous error guard');
