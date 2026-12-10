@@ -10,6 +10,11 @@ const offline = fs.readFileSync(path.join(root, 'room-offline.js'), 'utf8');
 const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261210075919_fix_room_message_outbox_and_private_links.sql'), 'utf8');
 
 assert.match(html, /m\.kind==='link'\|\|m\.kind==='file'/, 'room chat includes shared links and external file links');
+
+assert.match(html, /\.nb-room-file-actions \\[data-note-action="preview"\\]\\{[\\s\\S]*?background-color:var\\(--primary\\)!important;[\\s\\S]*?color:var\\(--on-primary\\)!important;/,
+  'shared-note Preview action has a visible primary background and readable text');
+assert.match(html, /\.nb-room-file-actions \\[data-note-action="replace"\\]\\{[\\s\\S]*?background-color:var\\(--secondary\\)!important;[\\s\\S]*?color:var\\(--fg\\)!important;/,
+  'shared-note Replace file action has a visible secondary background and readable text');
 assert.match(html, /function safeRoomMessageHref\(value\)/, 'shared-link renderer validates destination URLs');
 assert.match(html, /url\.protocol==='https:'\|\|url\.protocol==='http:'/,
   'shared-link renderer only permits HTTP and HTTPS destinations');
