@@ -16,7 +16,7 @@ function sourceBetween(start, end) {
 }
 
 const player = sourceBetween('function activePlayerCard(){', 'function vMusic()');
-assert.match(player, /function toggleMusicControls\(\)/);
+assert.match(html, /function toggleMusicControls\(\)[\s\S]*?UI\.musicControlsOpen/);
 assert.match(player, /UI\.musicControlsOpen/);
 assert.match(player, /expanded\?'<div class="nb-music-expanded"/);
 assert.match(player, /id="musicBigPlay"/);
@@ -27,6 +27,7 @@ assert.match(player, /Playback continues when this panel is closed/);
 assert.match(html, /function updateMusicUI\(\)[\s\S]*?musicExpandedPlay[\s\S]*?expandedPlay\.innerHTML/);
 
 const youtubeSummary = sourceBetween('function youtubeNowPlayingSummary(){', 'function updateYoutubePlayerStatus()');
+assert.match(html, /function toggleYoutubeControls\(\)[\s\S]*?UI\.youtubeControlsOpen/);
 assert.match(youtubeSummary, /UI\.youtubeControlsOpen/);
 assert.match(youtubeSummary, /youtube-expanded/);
 assert.match(youtubeSummary, /youtubeVolume\(this\.value\)/);
