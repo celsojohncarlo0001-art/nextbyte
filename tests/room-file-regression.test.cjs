@@ -38,8 +38,8 @@ const validate = vm.runInNewContext(
   { filename: 'index.html(room-file-validator)' }
 );
 
-const mimeSource = extract(html, 'function nb42Mime(file) {', '\\n  function nb42Status(input, id) {');
-const mime = new Function('window', 'nb42Ext', `${mimeSource}\\nreturn nb42Mime;`)(
+const mimeSource = extract(html, 'function nb42Mime(file) {', '\n  function nb42Status(input, id) {');
+const mime = new Function('window', 'nb42Ext', `${mimeSource}\nreturn nb42Mime;`)(
   {},
   name => String(name || '').toLowerCase().split('.').pop()
 );
@@ -209,6 +209,17 @@ const openedFolder = renderRoomFiles({ id: 'all-room', messages: [{ kind: 'share
 assert.match(openedFolder, /nbv41-folder-grid/, 'main Files view displays all category folders');
 assert.doesNotMatch(openedFolder, /nbv41-room-file-card|a\.pdf/, 'the initial Files view shows folders without listing uploads');
 assert.doesNotMatch(openedFolder, /nbv41-room-file-list/, 'the initial Files view does not render a file list');
+const isolatedRoom = renderRoomFiles({ id: 'isolated-room', isShared: true, roomType: 'public', messages: [
+  { kind: 'shared-file', filePath: 'isolated-room/u/inside.pdf', fileName: 'inside.pdf' },
+  { kind: 'shared-file', filePath: 'another-room/u/outside.pdf', fileName: 'outside.pdf' }
+] });
+setRoomFileFolder('isolated-room', 'all');
+const isolatedRoomFiles = renderRoomFiles({ id: 'isolated-room', isShared: true, roomType: 'public', messages: [
+  { kind: 'shared-file', filePath: 'isolated-room/u/inside.pdf', fileName: 'inside.pdf' },
+  { kind: 'shared-file', filePath: 'another-room/u/outside.pdf', fileName: 'outside.pdf' }
+] });
+assert.match(isolatedRoomFiles, /inside\.pdf/, 'the current room lists its own uploads');
+assert.doesNotMatch(isolatedRoomFiles, /outside\.pdf/, 'uploads from another room are excluded');
 setRoomFileFolder('folder-room', 'links');
 const folderRenderer = renderRoomFiles({ id: 'folder-room', messages: [{ kind: 'shared-file', filePath: 'folder-room/u/a.pdf', fileName: 'a.pdf' }, { kind: 'link', url: 'https://example.test/link', title: 'Room link' }] });
 assert.doesNotMatch(folderRenderer, /nbv41-folder-grid/, 'opening a category displays its contents without the main folder grid');
