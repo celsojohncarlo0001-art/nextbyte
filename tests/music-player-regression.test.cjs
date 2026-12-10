@@ -19,10 +19,11 @@ const player = sourceBetween('function activePlayerCard(){', 'function vMusic()'
 assert.match(html, /function toggleMusicControls\(\)[\s\S]*?UI\.musicControlsOpen/);
 assert.match(player, /UI\.musicControlsOpen/);
 assert.match(player, /expanded\?'<div class="nb-music-expanded"/);
-assert.match(player, /id="musicBigPlay"/);
-assert.match(player, /id="musicExpandedPlay"/);
-assert.match(player, /oninput="musicVolume\(this\.value\)"/);
-assert.match(player, /oninput="window\.NB_MUSIC_SEEKING=true;musicSeek\(this\.value\)/);
+assert.match(player, /id="musicBigPlay"/, 'single Play/Pause control is present in the combined progress row');
+assert.match(player, /class="nb-music-inline-time"[\s\S]*?id="musicCurrentTime"[\s\S]*?id="musicSeek"[\s\S]*?id="musicDuration"[\s\S]*?id="musicBigPlay"/, 'time, seek, and Play/Pause share one row');
+assert.doesNotMatch(player, /id="musicExpandedPlay"/, 'expanded controls do not duplicate Play/Pause');
+assert.match(player, /oninput="musicVolume\(this\.value\)"/, 'volume remains separate');
+assert.ok(player.includes('nb-repeat-off') && player.includes('nb-repeat-all'), 'repeat off and repeat all have distinct indicators');
 assert.match(player, /Playback continues when this panel is closed/);
 assert.match(html, /function updateMusicUI\(\)[\s\S]*?musicExpandedPlay[\s\S]*?expandedPlay\.innerHTML/);
 
@@ -31,6 +32,7 @@ assert.match(html, /function toggleYoutubeControls\(\)[\s\S]*?UI\.youtubeControl
 assert.match(youtubeSummary, /UI\.youtubeControlsOpen/);
 assert.match(youtubeSummary, /youtube-expanded/);
 assert.match(youtubeSummary, /youtubeVolume\(this\.value\)/);
+assert.ok(youtubeSummary.includes('nb-repeat-off') && youtubeSummary.includes('nb-repeat-all'), 'YouTube repeat off and repeat all have distinct indicators');
 assert.match(html, /function youtubeVolume\(value\)[\s\S]*?NB_YT_PLAYER\.setVolume/);
 assert.match(html, /event\.target\.setVolume\(/, 'YouTube player starts at the saved volume');
 assert.match(html, /NB_YT_ERROR_KEY='';NB_YT_PENDING_AUTOPLAY/, 'replaying a track resets its previous error guard');
