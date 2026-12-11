@@ -6768,13 +6768,13 @@ async function deleteRoomAny(id){
   var repairStyle = document.createElement('style');
   repairStyle.id = 'nexbyte-v42-repair-style';
   repairStyle.textContent = `
-    .btn{height:auto;min-height:44px;padding:10px 14px;line-height:1.22;white-space:normal;text-align:center;overflow-wrap:anywhere;max-width:100%;}
+    .btn{height:auto;min-height:44px;padding:10px 14px;line-height:1.22;white-space:nowrap;text-align:center;overflow-wrap:normal;word-break:normal;max-width:100%;}
     .btn-sm{height:auto;min-height:38px;padding:8px 12px;font-size:12px;line-height:1.2;}
     .btn-block{display:flex;width:100%;}
     .btn:disabled,.iconbtn:disabled,.chip:disabled{opacity:.58;cursor:not-allowed;transform:none;box-shadow:none;}
     .btn svg,.btn .icon{flex:0 0 auto;}
     .nb-record-actions{display:flex;flex-wrap:wrap;gap:8px;min-width:0;}
-    .nb-record-actions .btn{flex:1 1 96px;min-width:0;height:auto;min-height:38px;}
+    .nb-record-actions .btn{flex:1 1 96px;min-width:0;height:auto;min-height:38px;white-space:normal;overflow-wrap:anywhere;}
     input[type=file].input{display:block;width:100%;max-width:100%;height:auto;min-height:44px;padding:9px 10px;white-space:normal;}
     .nb-board-wrap{width:100%;height:100%;min-height:0;box-sizing:border-box;overflow:auto;}
     .nb-board-canvas-wrap{display:flex;align-items:stretch;justify-content:stretch;width:100%;height:clamp(320px,56dvh,680px);min-height:280px;flex:0 0 auto;background:#fff;overflow:hidden;touch-action:none;}
