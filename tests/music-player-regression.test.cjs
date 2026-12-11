@@ -7,11 +7,11 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
-const renderSource = html.slice(html.indexOf('var NB_LAST_RENDER_ROUTE = null;'), html.indexOf('function miniPlayerHtml()'));
-assert.match(renderSource, /NB_LAST_RENDER_ROUTE===renderRouteKey\?nbCaptureRenderScroll\(\):null/, 'scroll is captured only for same-view rerenders');
+const renderSource = html.slice(html.indexOf('function nbCaptureRenderScroll()'), html.indexOf('function miniPlayerHtml()'));
+assert.match(renderSource, /previousRenderRoute===renderRouteKey\\?nbCaptureRenderScroll\\(\\):null/, 'scroll is captured only for same-view rerenders');
 assert.match(renderSource, /node\.scrollTop=item\.top/);
 assert.match(renderSource, /node\.scrollLeft=item\.left/);
-assert.match(renderSource, /NB_LAST_RENDER_ROUTE=renderRouteKey/);
+assert.match(renderSource, /render\\._lastRoute=renderRouteKey/);
 assert.match(renderSource, /requestAnimationFrame\(function\(\)\{nbRestoreRenderScroll\(preservedScroll\);\}\)/, 'scroll restoration runs after the replacement DOM is rendered');
 assert.match(renderSource, /if\(preservedScroll\)/, 'new-route navigation does not restore the previous route scroll position');
 
