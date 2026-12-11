@@ -2515,7 +2515,6 @@ function resolve(){
 var AUTH_VIEWS=['welcome','login','register','reset-password'];
 var FULLSCREEN=['welcome','login','register','reset-password','lockin','room'];
 
-var NB_LAST_RENDER_ROUTE = null;
 function nbCaptureRenderScroll(){
   var snapshot={windowX:window.pageXOffset||0,windowY:window.pageYOffset||0,containers:[]};
   var root=document.getElementById('app');
@@ -2546,7 +2545,8 @@ function nbRestoreRenderScroll(snapshot){
 function render(){
   var R=resolve();
   var renderRouteKey=R.view+'|'+(R.id||'');
-  var preservedScroll=NB_LAST_RENDER_ROUTE===renderRouteKey?nbCaptureRenderScroll():null;
+  var previousRenderRoute=render._lastRoute||null;
+  var preservedScroll=previousRenderRoute===renderRouteKey?nbCaptureRenderScroll():null;
   if(R.view==='reset-password'&&!UI.passwordRecovery){location.hash=S.auth.isAuthenticated?'#/dashboard':'#/login';return;}
   if(!S.auth.isAuthenticated&&AUTH_VIEWS.indexOf(R.view)<0){location.hash='#/welcome';return;}
   if(S.auth.isAuthenticated&&AUTH_VIEWS.indexOf(R.view)>=0&&R.view!=='reset-password'){location.hash='#/dashboard';return;}
@@ -2565,7 +2565,7 @@ function render(){
   var shellClass=AUTH_VIEWS.indexOf(R.view)>=0?'auth-shell':'app-shell';
   document.getElementById('app').innerHTML='<div class="wrap"><div class="phone '+shellClass+'">'+body+mini+'</div></div>';
   afterRender(R);updateMusicUI();
-  NB_LAST_RENDER_ROUTE=renderRouteKey;
+  render._lastRoute=renderRouteKey;
   if(preservedScroll){
     requestAnimationFrame(function(){nbRestoreRenderScroll(preservedScroll);});
   }
