@@ -32,9 +32,17 @@ assert.ok(flexibleActions.includes('overflow-wrap:anywhere'), 'long record-actio
 
 assert.ok(css.includes('.btn svg,.btn .icon{flex:0 0 auto;}'), 'button icons do not shrink unexpectedly');
 assert.ok(html.includes('nbJoinPublicRoom') && html.includes('Join room'), 'the public-room join action remains implemented');
+
+const roomFilePickerButtons = html.match(/onclick="nbChooseRoomFile\\(/g) || [];
+assert.equal(roomFilePickerButtons.length, 4, 'all room file upload buttons open the shared file picker');
+assert.ok(!html.includes('onclick="nbUploadRoomFile('), 'room file buttons do not try uploading before a file is selected');
+assert.ok(html.includes('window.nbChooseRoomFile = function (roomId) {'), 'the room file picker and retry handler exists');
+assert.ok(html.includes("roomInput.addEventListener('change'") && html.includes('window.nbUploadRoomFile(roomId);'), 'choosing a valid file starts the upload');
+
 assert.ok(sw.includes('nextbyte-pwa-v46-button-text-wrap'), 'the PWA app-shell cache is versioned for the repaired button stylesheet');
 console.log('PASS shared button labels do not split words');
 console.log('PASS flexible record actions retain intentional responsive wrapping');
 console.log('PASS button icons retain their size');
 console.log('PASS public room join action remains present');
+console.log('PASS room file buttons open the picker and upload after selection');
 console.log('PASS PWA cache version is bumped for installed clients');
