@@ -1146,6 +1146,10 @@ html.dark .nbx-pdf-canvas { background-color: #FFFFFF; }
 .nb-youtube-add-card{border:1px solid var(--border);background:var(--card);box-shadow:var(--shadow-sm)}
 .nb-youtube-section{padding:0 2px;min-width:0}
 .nb-youtube-section h3{margin:0}
+.nb-youtube-recent-heading{gap:10px;flex-wrap:wrap}
+.nb-youtube-clear-history{width:auto;min-width:112px;min-height:38px;padding:0 12px;white-space:nowrap}
+.nb-youtube-clear-history:focus-visible{outline-offset:3px}
+@media(max-width:360px){.nb-youtube-recent-heading{align-items:flex-start}.nb-youtube-clear-history{margin-left:auto}}
 .nb-youtube-sort{width:auto;min-width:132px;height:38px;padding:6px 10px;font-size:12px}
 .nb-youtube-saved-list,.nb-youtube-queue-list,.nb-youtube-recent-list{display:flex;flex-direction:column;gap:9px;min-width:0}
 .nb-youtube-track{display:flex;align-items:center;gap:11px;min-width:0;padding:11px;border:1px solid var(--border);border-radius:16px;background:var(--card);box-shadow:var(--shadow-sm)}
@@ -2434,7 +2438,24 @@ function youtubeSavedRows(){
 }
 function playYoutubeSaved(id){var track=youtubeSavedTrack(id);if(track)youtubePlayTrack(track);}
 function youtubeQueueRows(){var queue=S.music.youtubeQueue||[];if(!queue.length)return '<div class="nb-youtube-queue-empty"><span class="nb-youtube-queue-empty-icon" aria-hidden="true">'+ic('queueList',24)+'</span><div class="nb-youtube-queue-empty-copy"><strong>Nothing queued</strong><small>Add songs from My YouTube Playlist to build your next-up list.</small></div></div>';return queue.map(function(item,index){var thumb=item.thumbnail||(item.videoId?'https://i.ytimg.com/vi/'+item.videoId+'/hqdefault.jpg':'');return '<div class="nb-youtube-queue-row"><span class="nb-youtube-queue-index">'+(index+1)+'</span><div class="nb-youtube-queue-thumb">'+(thumb?'<img src="'+esc(thumb)+'" alt="" loading="lazy">':ic('music',16))+'</div><div class="nb-youtube-info"><strong>'+esc(item.title||'YouTube video')+'</strong><small>'+esc(item.author||'YouTube')+'</small></div><div class="nb-youtube-actions compact"><button class="iconbtn" onclick="youtubePlayQueueItem(\''+esc(item.queueId)+'\')" aria-label="Play queued song">'+ic('play',15)+'</button><button class="iconbtn" onclick="youtubeMoveQueueItem(\''+esc(item.queueId)+'\',-1)" aria-label="Move up" '+(index===0?'disabled':'')+'>'+ic('chevronUp',15)+'</button><button class="iconbtn" onclick="youtubeMoveQueueItem(\''+esc(item.queueId)+'\',1)" aria-label="Move down" '+(index===queue.length-1?'disabled':'')+'>'+ic('chevronDown',15)+'</button><button class="iconbtn danger" onclick="youtubeRemoveQueueItem(\''+esc(item.queueId)+'\')" aria-label="Remove from queue">'+ic('x',15)+'</button></div></div>';}).join('');}
-function youtubeRecentRows(){var recent=S.music.youtubeRecent||[];if(!recent.length)return '<p class="txs muted">Songs you finish or switch away from will appear here.</p>';return recent.slice(0,8).map(function(item){return '<div class="nb-youtube-recent-row"><span class="nb-youtube-recent-icon">'+ic('history',15)+'</span><div class="nb-youtube-info"><strong>'+esc(item.title||'YouTube video')+'</strong><small>'+new Date(Number(item.playedAt||item.addedAt||Date.now())).toLocaleString()+'</small></div><button class="iconbtn" onclick="youtubePlayRecent(\''+esc(item.id)+'\',\''+esc(youtubeTrackKey(item))+'\')" aria-label="Play again">'+ic('play',15)+'</button></div>';}).join('');}
+function youtubeRecentRows(){var recent=S.music.youtubeRecent||[];if(!recent.length)return '<div class="empty nb-youtube-empty"><div class="em">'+ic('history',22)+'</div><h3 class="txm semi">No recently played songs</h3><p class="txs muted mt1">Your YouTube listening history will appear here when you play music.</p></div>';return recent.slice(0,8).map(function(item){return '<div class="nb-youtube-recent-row"><span class="nb-youtube-recent-icon">'+ic('history',15)+'</span><div class="nb-youtube-info"><strong>'+esc(item.title||'YouTube video')+'</strong><small>'+new Date(Number(item.playedAt||item.addedAt||Date.now())).toLocaleString()+'</small></div><button class="iconbtn" onclick="youtubePlayRecent(\\''+esc(item.id)+'\\',\\''+esc(youtubeTrackKey(item))+'\\')" aria-label="Play again">'+ic('play',15)+'</button></div>';}).join('');}
+async function youtubeClearRecentHistory(){
+  var recent=S.music.youtubeRecent||[];
+  if(!recent.length)return;
+  confirmSheet({title:'Clear YouTube listening history?',message:'This removes entries from Recently Played only. Your saved YouTube links, Up Next queue, uploaded audio, favorites, and other account data will remain unchanged.',confirmLabel:'Clear history',danger:true,onConfirm:async function(){
+    var previous=recent.slice();
+    S.music.youtubeRecent=[];
+    var result=await saveWorkspaceNow();
+    if(!result||!result.ok){
+      S.music.youtubeRecent=previous;
+      cacheWorkspaceSnapshot();
+      toast('Could not clear listening history. Your history has been restored.');
+      return;
+    }
+    render();
+    toast(result.offline?'History cleared on this device. It will sync when you reconnect.':'YouTube listening history cleared.');
+  }});
+}
 function youtubePlayRecent(id,key){var item=(S.music.youtubeRecent||[]).filter(function(t){return t.id===id&&youtubeTrackKey(t)===key;})[0];if(item)youtubePlayTrack(item);}
 function youtubeNowPlayingSummary(){
   var track=S.music.youtubeNowPlaying;if(!track)return '<div class="nb-youtube-now-empty"><span>'+ic('headphones',20)+'</span><div><strong>Nothing playing yet</strong><small>Choose a saved link or paste one above to start.</small></div></div>';
@@ -2448,7 +2469,7 @@ function youtubeTab(){
   h+='<section class="nb-youtube-section"><div class="f jb aic mb2"><div><h3 class="txl semi">Now Playing</h3><p class="txs muted">Your current YouTube playback</p></div><span class="tag">'+(S.music.youtubePlaying?'Playing':(S.music.youtubeStatus==='loading'?'Loading':'Ready'))+'</span></div><div id="youtubeNowPlayingSummary">'+youtubeNowPlayingSummary()+'</div></section>';
   h+='<section class="nb-youtube-section"><div class="f jb aic mb2"><div><h3 class="txl semi">My YouTube Playlist</h3><p class="txs muted">'+(S.music.youtubeSaved||[]).length+' saved link(s)</p></div><span class="tag">Private to your account</span></div><div class="searchbar"><span>'+ic('search',16)+'</span><input type="search" value="'+esc(UI.youtubeQuery||'')+'" placeholder="Search saved music…" oninput="youtubeFilterList(this.value)" aria-label="Search YouTube playlist"/></div><div class="f jb aic mt2 mb2"><span class="txs muted">Sort saved links</span><select class="input nb-youtube-sort" onchange="youtubeSetSort(this.value)" aria-label="Sort playlist"><option value="newest" '+(UI.youtubeSort==='newest'?'selected':'')+'>Newest first</option><option value="oldest" '+(UI.youtubeSort==='oldest'?'selected':'')+'>Oldest first</option><option value="title" '+(UI.youtubeSort==='title'?'selected':'')+'>Title A–Z</option></select></div><div class="nb-youtube-saved-list" id="youtubeSavedList">'+youtubeSavedRows()+'</div></section>';
   h+='<section class="nb-youtube-section nb-youtube-queue-panel"><div class="f jb aic mb2"><div><h3 class="txl semi">Up Next</h3><p class="txs muted">'+(S.music.youtubeQueue||[]).length+' song(s) waiting</p></div>'+(S.music.youtubeQueue&&S.music.youtubeQueue.length?'<button class="seeall" onclick="youtubeClearQueue()">Clear queue</button>':'')+'</div><div class="nb-youtube-queue-list">'+youtubeQueueRows()+'</div></section>';
-  h+='<section class="nb-youtube-section"><div class="f jb aic mb2"><div><h3 class="txl semi">Recently Played</h3><p class="txs muted">Your listening history</p></div></div><div class="nb-youtube-recent-list">'+youtubeRecentRows()+'</div></section></div>';
+  h+='<section class="nb-youtube-section"><div class="f jb aic mb2 nb-youtube-recent-heading"><div><h3 class="txl semi">Recently Played</h3><p class="txs muted">Your listening history</p></div>'+((S.music.youtubeRecent||[]).length?'<button class="btn btn-sm btn-soft-danger nb-youtube-clear-history" onclick="youtubeClearRecentHistory()" aria-label="Clear YouTube listening history">'+ic('trash',14)+' Clear History</button>':'')+'</div><div class="nb-youtube-recent-list">'+youtubeRecentRows()+'</div></section></div>';
   return h;
 }
 function setMusicTab(tab){UI.musicTab=tab;render();}
