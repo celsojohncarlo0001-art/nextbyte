@@ -32,7 +32,17 @@ assert.match(html, /function toggleYoutubeControls\(\)[\s\S]*?UI\.youtubeControl
 assert.match(youtubeSummary, /UI\.youtubeControlsOpen/);
 assert.match(youtubeSummary, /youtube-expanded/);
 assert.match(youtubeSummary, /youtubeVolume\(this\.value\)/);
-assert.ok(youtubeSummary.includes('nb-repeat-off') && youtubeSummary.includes('nb-repeat-all'), 'YouTube repeat off and repeat all have distinct indicators');
+assert.match(youtubeSummary, /expanded\?'':'<button class="playbtn" onclick="youtubeTogglePlay\(\)"/, 'collapsed YouTube summary retains an accessible Play/Pause control');
+assert.match(youtubeSummary, /nb-music-transport nb-youtube-transport/);
+assert.match(youtubeSummary, /youtubeToggleShuffle[\s\S]*?youtubePrevious[\s\S]*?youtubeExpandedPlay[\s\S]*?youtubeNext\(false\)[\s\S]*?youtubeCycleRepeat/, 'YouTube controls follow Shuffle, Previous, Play/Pause, Next, Repeat order');
+assert.match(youtubeSummary, /id="youtubeExpandedPlay"/);
+assert.doesNotMatch(youtubeSummary, /nb-repeat-off/, 'Repeat Off has no badge');
+assert.ok(youtubeSummary.includes('nb-repeat-one') && youtubeSummary.includes('nb-repeat-all'), 'YouTube Repeat One and Repeat All have distinct badges');
+assert.match(youtubeSummary, /S\.music\.youtubeRepeat==='one'\?'<span class="nb-repeat-one"/);
+assert.match(youtubeSummary, /S\.music\.youtubeRepeat==='all'\?'<span class="nb-repeat-all"/);
+assert.match(html, /function youtubeQueueRows\(\)[\s\S]*?ic\('list',24\)[\s\S]*?Nothing queued/, 'queue empty state uses one centered list icon');
+assert.match(html, /nextbyte-youtube-transport-queue-fix-v1/);
+assert.match(html, /nb-youtube-expanded \.nb-youtube-transport\{display:grid!important;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/, 'YouTube transport uses a responsive five-column layout');
 assert.match(html, /function youtubeVolume\(value\)[\s\S]*?NB_YT_PLAYER\.setVolume/);
 assert.match(html, /event\.target\.setVolume\(/, 'YouTube player starts at the saved volume');
 assert.match(html, /NB_YT_ERROR_KEY='';NB_YT_PENDING_AUTOPLAY/, 'replaying a track resets its previous error guard');
