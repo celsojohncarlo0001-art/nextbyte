@@ -15,6 +15,61 @@ assert.ok(renderSource.includes('render._lastRoute=renderRouteKey'));
 assert.ok(renderSource.includes('requestAnimationFrame(function(){nbRestoreRenderScroll(preservedScroll);})'), 'scroll restoration runs after the replacement DOM is rendered');
 assert.ok(renderSource.includes('if(preservedScroll)'), 'new-route navigation does not restore the previous route scroll position');
 
+// Exercise the scroll helpers against a replaced DOM tree, including an id-less nested scroller.
+const scrollHelpers = html.slice(html.indexOf('function nbCaptureRenderScroll()'), html.indexOf('function render(){'));
+const scrollContext = {
+  window: { pageXOffset: 7, pageYOffset: 11 },
+  document: {
+    getElementById(id) { return findById(scrollRoot, id); },
+    get scrollingElement() { return documentScroller; },
+    documentElement: null
+  },
+  Array
+};
+function makeNode(id, metrics) {
+  const node = Object.assign({
+    id: id || '',
+    children: [],
+    parentElement: null,
+    scrollTop: 0,
+    scrollLeft: 0,
+    scrollHeight: 0,
+    clientHeight: 0,
+    scrollWidth: 0,
+    clientWidth: 0,
+    style: {},
+    querySelectorAll() { return descendants(this); }
+  }, metrics || {});
+  return node;
+}
+function append(parent, child) { child.parentElement = parent; parent.children.push(child); return child; }
+function descendants(node) { return node.children.reduce((all, child) => all.concat(child, descendants(child)), []); }
+function findById(node, id) { return [node].concat(descendants(node)).find(item => item.id === id) || null; }
+function makeScrollTree() {
+  const root = makeNode('app');
+  const main = append(root, makeNode('mainScroll', { scrollHeight: 1800, clientHeight: 600, scrollTop: 420, scrollLeft: 3 }));
+  const nested = append(main, makeNode('', { scrollHeight: 900, clientHeight: 300, scrollTop: 125, scrollWidth: 700, clientWidth: 250, scrollLeft: 80 }));
+  return { root, main, nested };
+}
+let scrollRoot = makeScrollTree().root;
+const documentScroller = makeNode('documentScroller', { style: {} });
+vm.runInNewContext(scrollHelpers, scrollContext);
+const scrollSnapshot = scrollContext.nbCaptureRenderScroll();
+assert.equal(scrollSnapshot.containers.length, 2, 'captures both the main page scroller and an id-less nested scroller');
+assert.deepEqual(Array.from(scrollSnapshot.containers[1].path), [0, 0], 'stores a stable DOM path for an id-less nested scroller');
+scrollRoot = makeScrollTree().root;
+const replacementMain = scrollRoot.children[0];
+const replacementNested = replacementMain.children[0];
+replacementMain.scrollTop = 0; replacementMain.scrollLeft = 0;
+replacementNested.scrollTop = 0; replacementNested.scrollLeft = 0;
+scrollContext.nbRestoreRenderScroll(scrollSnapshot);
+assert.equal(replacementMain.scrollTop, 420, 'restores the main scroll position after DOM replacement');
+assert.equal(replacementMain.scrollLeft, 3, 'restores the main horizontal offset');
+assert.equal(replacementNested.scrollTop, 125, 'restores an id-less nested vertical scroller');
+assert.equal(replacementNested.scrollLeft, 80, 'restores an id-less nested horizontal scroller');
+assert.equal(documentScroller.scrollTop, 11, 'restores document scroll position');
+assert.equal(documentScroller.scrollLeft, 7, 'restores document horizontal position');
+
 function sourceBetween(start, end) {
   const from = html.indexOf(start);
   const to = html.indexOf(end, from);
