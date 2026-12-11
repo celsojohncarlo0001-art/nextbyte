@@ -33,7 +33,7 @@ assert.ok(flexibleActions.includes('overflow-wrap:anywhere'), 'long record-actio
 assert.ok(css.includes('.btn svg,.btn .icon{flex:0 0 auto;}'), 'button icons do not shrink unexpectedly');
 assert.ok(html.includes('nbJoinPublicRoom') && html.includes('Join room'), 'the public-room join action remains implemented');
 
-const roomFilePickerButtons = html.match(/onclick="nbChooseRoomFile\\(/g) || [];
+const roomFilePickerButtons = html.match(/onclick="nbChooseRoomFile\(/g) || [];
 assert.equal(roomFilePickerButtons.length, 4, 'all room file upload buttons open the shared file picker');
 assert.ok(!html.includes('onclick="nbUploadRoomFile('), 'room file buttons do not try uploading before a file is selected');
 assert.ok(html.includes('window.nbChooseRoomFile = function (roomId) {'), 'the room file picker and retry handler exists');
