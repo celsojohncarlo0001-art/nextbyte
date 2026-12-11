@@ -6,6 +6,12 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const inlineScripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
+inlineScripts.forEach((match, index) => {
+  if (!/\\bsrc\\s*=/.test(match[1])) {
+    new vm.Script(match[2], { filename: 'index.html:inline-script-' + (index + 1) });
+  }
+});
 
 const renderSource = html.slice(html.indexOf('function nbCaptureRenderScroll()'), html.indexOf('function miniPlayerHtml()'));
 assert.ok(renderSource.includes('var preservedScroll=previousRenderRoute===renderRouteKey?nbCaptureRenderScroll():null;'), 'scroll is captured only for same-view rerenders');
