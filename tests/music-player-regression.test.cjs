@@ -70,6 +70,54 @@ assert.equal(replacementNested.scrollLeft, 80, 'restores an id-less nested horiz
 assert.equal(documentScroller.scrollTop, 11, 'restores document scroll position');
 assert.equal(documentScroller.scrollLeft, 7, 'restores document horizontal position');
 
+// YouTube Recently Played clear-history behavior and data-isolation coverage.
+assert.match(html, /Recently Played[\\s\\S]*?Your listening history[\\s\\S]*?Clear History/, 'Recently Played heading includes a Clear History action');
+assert.match(html, /No recently played songs[\\s\\S]*?Your YouTube listening history will appear here when you play music/, 'cleared history has a dedicated empty state');
+assert.match(html, /function youtubeTab\\(\\)[\\s\\S]*?nb-youtube-clear-history[\\s\\S]*?youtubeClearRecentHistory/, 'Clear History is rendered only when recent history exists');
+const clearHistorySource = sourceBetween('async function youtubeClearRecentHistory(){', 'function youtubePlayRecent');
+const clearHistoryContext = {
+  S: { music: {
+    youtubeRecent: [{ id: 'recent-1', url: 'https://youtube.com/watch?v=recent01' }],
+    youtubeSaved: [{ id: 'saved-1', url: 'https://youtube.com/watch?v=saved01' }],
+    youtubeQueue: [{ queueId: 'queue-1', url: 'https://youtube.com/watch?v=queue01' }],
+    favorites: ['favorite-1']
+  }, offlineMusic: [{ id: 'upload-1' }] },
+  confirmSheet(options) { clearHistoryContext.confirmation = options; },
+  async saveWorkspaceNow() { return clearHistoryContext.saveResult; },
+  cacheWorkspaceSnapshot() { clearHistoryContext.cacheCalls++; },
+  toast(message) { clearHistoryContext.messages.push(message); },
+  render() { clearHistoryContext.renderCalls++; },
+  confirmation: null, saveResult: { ok: true }, cacheCalls: 0, renderCalls: 0, messages: []
+};
+vm.runInNewContext(clearHistorySource, clearHistoryContext);
+clearHistoryContext.youtubeClearRecentHistory();
+assert.equal(clearHistoryContext.confirmation.confirmLabel, 'Clear history', 'confirmation offers a clear-history action');
+assert.match(clearHistoryContext.confirmation.message, /saved YouTube links, Up Next queue, uploaded audio, favorites/);
+assert.equal(clearHistoryContext.S.music.youtubeRecent.length, 1, 'history remains intact until confirmation');
+clearHistoryContext.confirmation.onConfirm().then(async () => {
+  assert.equal(clearHistoryContext.S.music.youtubeRecent.length, 0, 'confirmation clears only Recently Played');
+  assert.equal(clearHistoryContext.S.music.youtubeSaved.length, 1, 'saved playlist links are preserved');
+  assert.equal(clearHistoryContext.S.music.youtubeQueue.length, 1, 'Up Next queue is preserved');
+  assert.equal(clearHistoryContext.S.music.favorites.length, 1, 'favorites are preserved');
+  assert.equal(clearHistoryContext.S.offlineMusic.length, 1, 'uploaded audio is preserved');
+  assert.equal(clearHistoryContext.renderCalls, 1, 'successful clear refreshes the visible empty state');
+  assert.match(clearHistoryContext.messages[0], /history cleared/i);
+
+  const failureContext = Object.assign({}, clearHistoryContext, {
+    S: { music: { youtubeRecent: [{ id: 'keep-me' }] } },
+    confirmation: null, saveResult: { ok: false, error: new Error('offline sync failed') },
+    cacheCalls: 0, renderCalls: 0, messages: []
+  });
+  vm.runInNewContext(clearHistorySource, failureContext);
+  failureContext.youtubeClearRecentHistory();
+  await failureContext.confirmation.onConfirm();
+  assert.equal(failureContext.S.music.youtubeRecent.length, 1, 'failed persistence restores the original history');
+  assert.equal(failureContext.cacheCalls, 1, 'restored history is written back to the local workspace snapshot');
+  assert.equal(failureContext.renderCalls, 0, 'failed clear does not display a false success state');
+  assert.match(failureContext.messages[0], /could not clear/i);
+  console.log('PASS YouTube Recently Played clear-history confirmation, persistence, rollback, and data isolation');
+}).catch(error => { console.error(error); process.exitCode = 1; });
+
 function sourceBetween(start, end) {
   const from = html.indexOf(start);
   const to = html.indexOf(end, from);
