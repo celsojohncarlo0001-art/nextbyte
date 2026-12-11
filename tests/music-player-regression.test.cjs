@@ -19,11 +19,13 @@ const player = sourceBetween('function activePlayerCard(){', 'function vMusic()'
 assert.match(html, /function toggleMusicControls\(\)[\s\S]*?UI\.musicControlsOpen/);
 assert.match(player, /UI\.musicControlsOpen/);
 assert.match(player, /expanded\?'<div class="nb-music-expanded"/);
-assert.match(player, /id="musicBigPlay"/, 'single Play/Pause control is present in the combined progress row');
-assert.match(player, /class="nb-music-inline-time"[\s\S]*?id="musicCurrentTime"[\s\S]*?id="musicSeek"[\s\S]*?id="musicDuration"[\s\S]*?id="musicBigPlay"/, 'time, seek, and Play/Pause share one row');
-assert.doesNotMatch(player, /id="musicExpandedPlay"/, 'expanded controls do not duplicate Play/Pause');
+assert.doesNotMatch(player, /id="musicBigPlay"/, 'progress row contains only time and seeking controls');
+assert.match(player, /class="nb-music-inline-time"[\s\S]*?id="musicCurrentTime"[\s\S]*?id="musicSeek"[\s\S]*?id="musicDuration"/, 'time and seek controls remain together');
+assert.match(player, /id="musicExpandedPlay"/, 'expanded controls contain one central Play/Pause button');
+assert.match(player, /musicToggleShuffle[\s\S]*?musicPrev\(\)[\s\S]*?musicExpandedPlay[\s\S]*?musicNext\(false\)[\s\S]*?musicCycleRepeat/, 'local controls follow Shuffle, Previous, Play/Pause, Next, Repeat order');
 assert.match(player, /oninput="musicVolume\(this\.value\)"/, 'volume remains separate');
-assert.ok(player.includes('nb-repeat-off') && player.includes('nb-repeat-all'), 'repeat off and repeat all have distinct indicators');
+assert.doesNotMatch(player, /nb-repeat-off/, 'Repeat Off has no badge');
+assert.ok(player.includes('nb-repeat-one') && player.includes('nb-repeat-all'), 'Repeat One and Repeat All have distinct badges');
 assert.match(player, /Playback continues when this panel is closed/);
 assert.match(html, /function updateMusicUI\(\)[\s\S]*?musicExpandedPlay[\s\S]*?expandedPlay\.innerHTML/);
 
