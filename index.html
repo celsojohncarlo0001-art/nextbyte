@@ -2519,27 +2519,46 @@ function nbCaptureRenderScroll(){
   var snapshot={windowX:window.pageXOffset||0,windowY:window.pageYOffset||0,containers:[]};
   var root=document.getElementById('app');
   if(!root)return snapshot;
-  var nodes=root.querySelectorAll('[id]');
+  var nodes=root.querySelectorAll('*');
   for(var i=0;i<nodes.length;i++){
     var node=nodes[i];
-    if(node.scrollHeight>node.clientHeight+1||node.scrollWidth>node.clientWidth+1){
-      snapshot.containers.push({id:node.id,top:node.scrollTop,left:node.scrollLeft});
+    if(node.scrollHeight<=node.clientHeight+1&&node.scrollWidth<=node.clientWidth+1)continue;
+    var path=[],child=node;
+    while(child&&child!==root){
+      var parent=child.parentElement;
+      if(!parent)break;
+      var index=Array.prototype.indexOf.call(parent.children,child);
+      if(index<0)break;
+      path.unshift(index);
+      child=parent;
     }
+    if(child===root)snapshot.containers.push({id:node.id||'',path:path,top:node.scrollTop,left:node.scrollLeft});
   }
   return snapshot;
 }
 function nbRestoreRenderScroll(snapshot){
   if(!snapshot)return;
+  var root=document.getElementById('app');
   for(var i=0;i<snapshot.containers.length;i++){
-    var item=snapshot.containers[i],node=document.getElementById(item.id);
+    var item=snapshot.containers[i],node=item.id?document.getElementById(item.id):null;
+    if(!node&&root){
+      node=root;
+      for(var j=0;j<item.path.length&&node;j++)node=node.children[item.path[j]]||null;
+    }
     if(!node)continue;
+    var previousBehavior=node.style?node.style.scrollBehavior:'';
+    if(node.style)node.style.scrollBehavior='auto';
     node.scrollTop=item.top;
     node.scrollLeft=item.left;
+    if(node.style)node.style.scrollBehavior=previousBehavior;
   }
   var scrolling=document.scrollingElement||document.documentElement;
   if(scrolling){
+    var previousDocumentBehavior=scrolling.style?scrolling.style.scrollBehavior:'';
+    if(scrolling.style)scrolling.style.scrollBehavior='auto';
     scrolling.scrollTop=snapshot.windowY;
     scrolling.scrollLeft=snapshot.windowX;
+    if(scrolling.style)scrolling.style.scrollBehavior=previousDocumentBehavior;
   }
 }
 function render(){
