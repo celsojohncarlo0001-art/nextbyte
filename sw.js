@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const CACHE_VERSION = 'nextbyte-pwa-v45-environment-config';
+const CACHE_VERSION = 'nextbyte-pwa-v46-button-text-wrap';
 const PDFJS_ASSET_CACHE = 'nexbyte-pdfjs-assets-6-5-438';
 const PDFJS_ASSET_PREFIX = '/npm/pdfjs-dist@6.5.438/';
 const SUPABASE_CONFIG_PATH = new URL('./supabase-config.js', self.registration.scope).pathname;
