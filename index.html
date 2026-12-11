@@ -2582,7 +2582,9 @@ function nbRestoreRenderScroll(snapshot){
     if(scrolling.style)scrolling.style.scrollBehavior=previousDocumentBehavior;
   }
 }
+var NB_BOOT_WATCHDOG=null;
 function render(){
+  if(NB_BOOT_WATCHDOG){clearTimeout(NB_BOOT_WATCHDOG);NB_BOOT_WATCHDOG=null;}
   var R=resolve();
   var renderRouteKey=R.view+'|'+(R.id||'');
   var previousRenderRoute=render._lastRoute||null;
@@ -3926,6 +3928,26 @@ bootstrapAuth=async function(){await nbOriginalBootstrapAuth();setTimeout(functi
 applyTheme();
 ensureMediaHost();
 if(!location.hash)location.hash='#/welcome';
+/* Keep the app from remaining as a blank background if session restoration or
+   the first workspace request stalls on a slow mobile connection. Prefer the
+   account-scoped local snapshot; never expose another account's cached data. */
+NB_BOOT_WATCHDOG=setTimeout(function(){
+  var appRoot=document.getElementById('app');
+  if(!appRoot||appRoot.querySelector('.phone'))return;
+  var cachedUserId=null,restored=false;
+  try{cachedUserId=localStorage.getItem(LAST_AUTH_USER_KEY);}catch(storageError){console.warn('Startup recovery could not read the account marker:',storageError);}
+  if(cachedUserId){
+    try{restored=!!restoreWorkspaceSnapshot(cachedUserId);}catch(snapshotError){console.warn('Startup recovery could not restore the local workspace:',snapshotError);}
+  }
+  if(!restored){
+    S=defaultState();
+    if(AUTH_VIEWS.indexOf(resolve().view)<0)location.hash='#/welcome';
+  }
+  requestAnimationFrame(function(){
+    if(!appRoot.querySelector('.phone'))render();
+    toast(restored?'Connection is taking longer than expected. Showing your last saved workspace on this device.':'Connection is taking longer than expected. Please sign in again or reload when your connection is stable.');
+  });
+},10000);
 bootstrapAuth();
 
 async function deleteRoomAny(id){
