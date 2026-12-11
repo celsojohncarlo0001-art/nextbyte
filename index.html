@@ -2174,7 +2174,7 @@ function updateMusicUI(){
   var audio=getAudio(),isYoutube=S.music.active==='youtube',isPlaying=isYoutube?!!S.music.youtubePlaying:!!S.music.playing,mini=document.getElementById('miniPlayBtn');
   if(mini)mini.innerHTML=isPlaying?icf('pause',16):icf('play',16);
   var big=document.getElementById('musicBigPlay');if(big)big.innerHTML=isPlaying?icf('pause',22):icf('play',22);
-  var expandedPlay=document.getElementById('musicExpandedPlay');if(expandedPlay)expandedPlay.innerHTML=isPlaying?icf('pause',21):icf('play',21);
+  var expandedPlay=document.getElementById('musicExpandedPlay');if(expandedPlay){expandedPlay.innerHTML=isPlaying?icf('pause',22):icf('play',22);expandedPlay.setAttribute('aria-label',isPlaying?'Pause':'Play');}
   var cover=document.getElementById('miniCover');if(cover)cover.innerHTML=isPlaying?'<span class="eq"><i></i><i></i><i></i></span>':ic('music',18);
   var title=document.getElementById('dashMusicTitle');if(title)title.textContent=currentTrackName()||'Nothing playing';
   var sub=document.getElementById('dashMusicSub');if(sub)sub.textContent=currentTrackSub()||'Open Music to start';
