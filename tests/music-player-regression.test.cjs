@@ -8,12 +8,12 @@ const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
 const renderSource = html.slice(html.indexOf('function nbCaptureRenderScroll()'), html.indexOf('function miniPlayerHtml()'));
-assert.match(renderSource, /previousRenderRoute===renderRouteKey\?nbCaptureRenderScroll\(\):null/, 'scroll is captured only for same-view rerenders');
-assert.match(renderSource, /node\.scrollTop=item\.top/);
-assert.match(renderSource, /node\.scrollLeft=item\.left/);
-assert.match(renderSource, /render\._lastRoute=renderRouteKey/);
-assert.match(renderSource, /requestAnimationFrame\(function\(\)\{nbRestoreRenderScroll\(preservedScroll\);\}\)/, 'scroll restoration runs after the replacement DOM is rendered');
-assert.match(renderSource, /if\(preservedScroll\)/, 'new-route navigation does not restore the previous route scroll position');
+assert.ok(renderSource.includes('var preservedScroll=previousRenderRoute===renderRouteKey?nbCaptureRenderScroll():null;'), 'scroll is captured only for same-view rerenders');
+assert.ok(renderSource.includes('node.scrollTop=item.top'));
+assert.ok(renderSource.includes('node.scrollLeft=item.left'));
+assert.ok(renderSource.includes('render._lastRoute=renderRouteKey'));
+assert.ok(renderSource.includes('requestAnimationFrame(function(){nbRestoreRenderScroll(preservedScroll);})'), 'scroll restoration runs after the replacement DOM is rendered');
+assert.ok(renderSource.includes('if(preservedScroll)'), 'new-route navigation does not restore the previous route scroll position');
 
 function sourceBetween(start, end) {
   const from = html.indexOf(start);
