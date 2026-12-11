@@ -2584,7 +2584,6 @@ function nbRestoreRenderScroll(snapshot){
 }
 var NB_BOOT_WATCHDOG=null;
 function render(){
-  if(NB_BOOT_WATCHDOG){clearTimeout(NB_BOOT_WATCHDOG);NB_BOOT_WATCHDOG=null;}
   var R=resolve();
   var renderRouteKey=R.view+'|'+(R.id||'');
   var previousRenderRoute=render._lastRoute||null;
@@ -2606,6 +2605,7 @@ function render(){
   }
   var shellClass=AUTH_VIEWS.indexOf(R.view)>=0?'auth-shell':'app-shell';
   document.getElementById('app').innerHTML='<div class="wrap"><div class="phone '+shellClass+'">'+body+mini+'</div></div>';
+  if(NB_BOOT_WATCHDOG){clearTimeout(NB_BOOT_WATCHDOG);NB_BOOT_WATCHDOG=null;}
   afterRender(R);updateMusicUI();
   render._lastRoute=renderRouteKey;
   if(preservedScroll){
@@ -3944,7 +3944,11 @@ NB_BOOT_WATCHDOG=setTimeout(function(){
     if(AUTH_VIEWS.indexOf(resolve().view)<0)location.hash='#/welcome';
   }
   requestAnimationFrame(function(){
-    if(!appRoot.querySelector('.phone'))render();
+    try{if(!appRoot.querySelector('.phone'))render();}
+    catch(renderError){console.error('Startup recovery could not render the workspace:',renderError);}
+    if(!appRoot.querySelector('.phone')){
+      appRoot.innerHTML='<div class="wrap"><div class="phone auth-shell"><main class="main" style="display:flex;align-items:center;justify-content:center;padding:24px"><section class="card padc" style="width:100%;max-width:360px;text-align:center"><h2 class="txxl semi">NEXTBYTE could not finish loading</h2><p class="muted mt2">Your saved account data has not been deleted. Check your connection and reload the app.</p><button class="btn btn-primary mt4" onclick="location.reload()">Reload NEXTBYTE</button></section></main></div></div>';
+    }
     toast(restored?'Connection is taking longer than expected. Showing your last saved workspace on this device.':'Connection is taking longer than expected. Please sign in again or reload when your connection is stable.');
   });
 },10000);
