@@ -42,7 +42,7 @@ assert.doesNotMatch(youtubeSummary, /nb-repeat-off/, 'Repeat Off has no badge');
 assert.ok(youtubeSummary.includes('nb-repeat-one') && youtubeSummary.includes('nb-repeat-all'), 'YouTube Repeat One and Repeat All have distinct badges');
 assert.match(youtubeSummary, /S\.music\.youtubeRepeat==='one'\?'<span class="nb-repeat-one"/);
 assert.match(youtubeSummary, /S\.music\.youtubeRepeat==='all'\?'<span class="nb-repeat-all"/);
-assert.match(html, /function youtubeQueueRows\(\)[\s\S]*?ic\('list',24\)[\s\S]*?Nothing queued/, 'queue empty state uses one centered list icon');
+assert.match(html, /queueList:'<rect x="3" y="4" width="18" height="16" rx="3"\/>[\s\S]*?function youtubeQueueRows\(\)[\s\S]*?ic\('queueList',24\)[\s\S]*?Nothing queued/, 'queue empty state uses a dedicated clean list icon');
 assert.match(html, /nextbyte-youtube-transport-queue-fix-v1/);
 assert.match(html, /nb-youtube-expanded \.nb-youtube-transport\{display:grid!important;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/, 'YouTube transport uses a responsive five-column layout');
 assert.match(html, /function youtubeVolume\(value\)[\s\S]*?NB_YT_PLAYER\.setVolume/);
