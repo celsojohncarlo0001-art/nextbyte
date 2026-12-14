@@ -3459,6 +3459,10 @@ function scheduleSave(){
 }
 
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&UI.notesDrawerOpen){nbCloseNotesDrawer();}},true);
+window.addEventListener('online',function(){
+  if(resolve().view!=='notes'||!NOTE_DIRTY)return;
+  setTimeout(function(){if(resolve().view==='notes')nbFlushActiveNote().then(function(result){if(result.ok)toast('Your note is synced.');else nbSetNoteSaveStatus('offline','Sync pending · retry');}).catch(function(error){console.warn('Notes retry sync failed:',error);nbSetNoteSaveStatus('failed','Save failed · retry');});},500);
+});
 window.addEventListener('beforeunload',function(e){
   if(!NOTE_DIRTY)return;
   e.preventDefault();e.returnValue='';
