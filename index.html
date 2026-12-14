@@ -3393,8 +3393,16 @@ function vNotes(){
   h+='<button class="nb-notes-overlay'+(UI.notesDrawerOpen?' visible':'')+'" id="nbNotesOverlay" type="button" onclick="nbCloseNotesDrawer()" aria-label="Close notes menu overlay"></button><main class="nb-notes-editor-pane">'+(active?noteEditor(active):noteEmpty())+'</main></div></section>';
   return h;
 }
-function nbToggleNotesDrawer(){UI.notesDrawerOpen=!UI.notesDrawerOpen;nbSyncNotesDrawer();}
-function nbCloseNotesDrawer(){UI.notesDrawerOpen=false;nbSyncNotesDrawer();}
+var NB_NOTES_DRAWER_HISTORY=false;
+function nbToggleNotesDrawer(){
+  UI.notesDrawerOpen=!UI.notesDrawerOpen;
+  if(UI.notesDrawerOpen&&!NB_NOTES_DRAWER_HISTORY){try{history.pushState({nbNotesDrawer:true},'',location.href);NB_NOTES_DRAWER_HISTORY=true;}catch(e){}}
+  nbSyncNotesDrawer();
+}
+function nbCloseNotesDrawer(){
+  var hadHistory=NB_NOTES_DRAWER_HISTORY;NB_NOTES_DRAWER_HISTORY=false;UI.notesDrawerOpen=false;nbSyncNotesDrawer();
+  if(hadHistory){try{history.back();}catch(e){}}
+}
 function nbSyncNotesDrawer(){var drawer=document.getElementById('nbNotesDrawer'),overlay=document.getElementById('nbNotesOverlay');if(drawer)drawer.classList.toggle('open',!!UI.notesDrawerOpen);if(overlay)overlay.classList.toggle('visible',!!UI.notesDrawerOpen);var btn=document.querySelector('.nb-notes-menu-btn');if(btn)btn.setAttribute('aria-expanded',String(!!UI.notesDrawerOpen));}
 function nbNotesBackAction(){if(UI.notesDrawerOpen){nbCloseNotesDrawer();return true;}return false;}
 
@@ -3463,26 +3471,56 @@ window.addEventListener('online',function(){
   if(resolve().view!=='notes'||!NOTE_DIRTY)return;
   setTimeout(function(){if(resolve().view==='notes')nbFlushActiveNote().then(function(result){if(result.ok)toast('Your note is synced.');else nbSetNoteSaveStatus('offline','Sync pending · retry');}).catch(function(error){console.warn('Notes retry sync failed:',error);nbSetNoteSaveStatus('failed','Save failed · retry');});},500);
 });
+window.addEventListener('popstate',function(){
+  if(UI.notesDrawerOpen){NB_NOTES_DRAWER_HISTORY=false;UI.notesDrawerOpen=false;nbSyncNotesDrawer();}
+});
 window.addEventListener('beforeunload',function(e){
   if(!NOTE_DIRTY)return;
   e.preventDefault();e.returnValue='';
 });
 
 /* FIX 1: also guard newNote and openNote against losing dirty edits */
-function newNote(){
-  if(NOTE_DIRTY){confirmSheet({title:'Discard unsaved changes?',message:'You have edits that are not saved. Create a new note anyway?',confirmLabel:'Discard',onConfirm:function(){NOTE_DIRTY=false;UI.activeNoteId=null;go('/notes');render();setTimeout(function(){var t=document.getElementById('noteTitle');if(t){t.focus();t.select();}},50);}});return;}
-  var id=uid();S.notes.unshift({id:id,title:'Untitled note',content:'',subjectId:S.subjects[0]?S.subjects[0].id:null,color:'#2563EB',visibility:'personal',tags:[],updatedAt:'Just now'});UI.activeNoteId=id;save();render();setTimeout(function(){var t=document.getElementById('noteTitle');if(t){t.focus();t.select();}},50);
+var NOTE_NEW_PENDING=false;
+async function newNote(){
+  if(NOTE_NEW_PENDING)return;
+  NOTE_NEW_PENDING=true;
+  try{
+    if(NOTE_DIRTY){
+      var pending=await nbFlushActiveNote();
+      if(!pending.ok){toast(pending.offline?'Offline: reconnect before creating another note.':'Could not confirm save; current note remains open.');return;}
+    }
+    var id=uid();
+    S.notes.unshift({id:id,title:'Untitled note',content:'',subjectId:S.subjects[0]?S.subjects[0].id:null,color:'#2563EB',visibility:'personal',tags:[],updatedAt:'Just now'});
+    UI.activeNoteId=id;NOTE_DIRTY=false;UI.notesDrawerOpen=false;save();render();
+    setTimeout(function(){var t=document.getElementById('noteTitle');if(t){t.focus();t.select();}},50);
+  }finally{NOTE_NEW_PENDING=false;}
 }
+
 function newNoteFor(subjectId){
   if(NOTE_DIRTY){confirmSheet({title:'Discard unsaved changes?',message:'You have edits that are not saved. Create a new note anyway?',confirmLabel:'Discard',onConfirm:function(){NOTE_DIRTY=false;_createNoteFor(subjectId);}});return;}
   _createNoteFor(subjectId);
 }
 function _createNoteFor(subjectId){var id=uid();var s=subjectById(subjectId);S.notes.unshift({id:id,title:'Untitled note',content:'',subjectId:subjectId,color:s?s.color:'#2563EB',visibility:'personal',tags:[],updatedAt:'Just now'});UI.activeNoteId=id;save();go('/notes');}
-function openNote(id){
-  if(NOTE_DIRTY&&UI.activeNoteId&&UI.activeNoteId!==id){confirmSheet({title:'Discard unsaved changes?',message:'You have edits that are not saved. Open the other note?',confirmLabel:'Discard',onConfirm:function(){NOTE_DIRTY=false;UI.activeNoteId=id;go('/notes');render();}});return;}
-  UI.activeNoteId=id;go('/notes');render();
+async function openNote(id){
+  if(NOTE_DIRTY&&UI.activeNoteId&&String(UI.activeNoteId)!==String(id)){
+    var pending=await nbFlushActiveNote();
+    if(!pending.ok){toast('Could not confirm save; your current note remains open.');return;}
+  }
+  UI.activeNoteId=id;UI.notesDrawerOpen=false;go('/notes');render();
 }
-function deleteNote(id){confirmSheet({title:'Delete this note?',message:'This note will be permanently removed.',onConfirm:function(){S.notes=S.notes.filter(function(n){return n.id!==id;});if(UI.activeNoteId===id)UI.activeNoteId=null;NOTE_DIRTY=false;save();toast('Note deleted');render();}});}
+
+async function deleteNote(id){
+  var note=S.notes.filter(function(n){return String(n.id)===String(id);})[0];if(!note)return;
+  if(NOTE_DIRTY&&String(UI.activeNoteId)===String(id)){
+    var pending=await nbFlushActiveNote();
+    if(!pending.ok){toast('Save this note successfully before deleting it.');return;}
+  }
+  confirmSheet({title:'Delete this note?',message:'This note will be permanently removed.',onConfirm:function(){
+    S.notes=S.notes.filter(function(n){return String(n.id)!==String(id);});
+    if(String(UI.activeNoteId)===String(id))UI.activeNoteId=null;
+    NOTE_DIRTY=false;save();toast('Note deleted');render();
+  }});
+}
 
 function vTasks(){
   var c=taskCounts();
