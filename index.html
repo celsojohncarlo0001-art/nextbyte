@@ -13067,10 +13067,11 @@ window.nbLockDurationValid=function(value){var n=Math.floor(Number(value));retur
     for(var d=6;d>=0;d--){var date=new Date(now);date.setDate(now.getDate()-d);var key=date.toISOString().slice(0,10);days.push({key:key,label:date.toLocaleDateString(undefined,{weekday:'short'}),seconds:0});}
     sessions.forEach(function(session){
       var sec=Math.max(0,Number(session.seconds)||0),date=String(session.date||'');
-      totalSec+=sec;if(date===today)todaySec+=sec;
+      if(date===today)todaySec+=sec;
       if(date>=weekStart.toISOString().slice(0,10))weekSec+=sec;
       var day=days.filter(function(x){return x.key===date;})[0];if(day)day.seconds+=sec;
     });
+    totalSec=(S.subjects||[]).reduce(function(sum,subject){return sum+Math.max(0,Number(subject.loggedSeconds)||0);},0);
     var max=Math.max(1,...days.map(function(x){return x.seconds;}));
     var bars=days.map(function(x){return '<div style="flex:1;min-width:0;text-align:center"><span class="nb-lock-bar" style="display:block;height:'+Math.max(4,Math.round(x.seconds/max*64))+'px"></span><small>'+x.label+'</small></div>';}).join('');
     var periods={Morning:0,Afternoon:0,Evening:0};
