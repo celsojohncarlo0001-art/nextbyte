@@ -12887,7 +12887,7 @@ window.nbLockDurationValid=function(value){var n=Math.floor(Number(value));retur
   function userKey(){return 'nextbyte_lockin_v2_'+String(S.auth&&S.auth.user&&S.auth.user.id||'guest');}
   function snapshot(){return {subjectId:LOCK.subjectId,phase:LOCK.phase,duration:LOCK.duration,left:LOCK.left,running:LOCK.running,strict:LOCK.strict,chime:LOCK.chime,mode:LOCK.mode,roomId:LOCK.roomId,startedAt:LOCK.startedAt,endsAt:LOCK.endsAt,goal:LOCK.goal,breakEnabled:LOCK.breakEnabled,breakDuration:LOCK.breakDuration,wakeEnabled:LOCK.wakeEnabled,updatedAt:Date.now()};}
   function remainingSeconds(now){
-    if(!LOCK.running||!LOCK.endsAt)return window.nbLockRemainingSeconds(LOCK,now);
+    return window.nbLockRemainingSeconds(LOCK,now);
   }
   function persistEnhanced(sync){
     var data=snapshot();
