@@ -13144,6 +13144,7 @@ window.nbLockDurationValid=function(value){var n=Math.floor(Number(value));retur
   if(window.NEXTBYTE_LOCKIN_MUSIC_LIBRARY)return;
   window.NEXTBYTE_LOCKIN_MUSIC_LIBRARY=true;
   var previewUrl=null;
+  function lockLibraryCloudSize(bytes){var n=Number(bytes);if(!Number.isFinite(n)||n<0)return 'Size unavailable';if(n<1024)return n+' B';var units=['KB','MB','GB','TB'];var value=n/1024,index=0;while(value>=1024&&index<units.length-1){value/=1024;index++;}return (value>=10?value.toFixed(1):value.toFixed(2))+' '+units[index];}
   function ext(name){var p=String(name||'').toLowerCase().split('.');return p.length>1?p.pop():'';}
   function isAudio(file){return String(file.mime||'').toLowerCase().indexOf('audio/')===0||['mp3','m4a','aac','wav','ogg','oga','opus','flac','weba','webm','aif','aiff','3gp'].indexOf(ext(file.name))>=0;}
   function escapeHtml(value){return esc(String(value==null?'':value));}
@@ -13174,7 +13175,7 @@ window.nbLockDurationValid=function(value){var n=Math.floor(Number(value));retur
       var seen=Object.create(null);files=files.filter(function(file){var key=file.bucket+'|'+file.path;if(seen[key])return false;seen[key]=true;return true;});
       status.textContent=files.length+' file(s) found in your personal cloud storage. Room files remain available only inside their authorized room.';
       if(!files.length){host.innerHTML='<div class="empty"><p class="txm muted">No uploaded files were found.</p></div>';return;}
-      host.innerHTML=files.map(function(file,index){var audio=isAudio(file);return '<article class="card padc"><div class="f jb aic g2"><div class="grow minw"><p class="txm semi" style="overflow-wrap:anywhere">'+escapeHtml(file.name)+'</p><p class="txs muted mt1">'+escapeHtml(file.category||file.bucket)+' · '+escapeHtml(cloudSize(file.size))+'</p></div><span class="badge">'+(audio?'AUDIO':'FILE')+'</span></div><div class="f g2 mt2"><button type="button" class="btn btn-secondary btn-sm" data-preview="'+index+'">Preview</button>'+(audio?'<button type="button" class="btn btn-primary btn-sm" data-select="'+index+'">Use as music</button>':'')+'</div></article>';}).join('');
+      host.innerHTML=files.map(function(file,index){var audio=isAudio(file);return '<article class="card padc"><div class="f jb aic g2"><div class="grow minw"><p class="txm semi" style="overflow-wrap:anywhere">'+escapeHtml(file.name)+'</p><p class="txs muted mt1">'+escapeHtml(file.category||file.bucket)+' · '+escapeHtml(lockLibraryCloudSize(file.size))+'</p></div><span class="badge">'+(audio?'AUDIO':'FILE')+'</span></div><div class="f g2 mt2"><button type="button" class="btn btn-secondary btn-sm" data-preview="'+index+'">Preview</button>'+(audio?'<button type="button" class="btn btn-primary btn-sm" data-select="'+index+'">Use as music</button>':'')+'</div></article>';}).join('');
       host.querySelectorAll('[data-preview]').forEach(function(button){button.addEventListener('click',function(){preview(files[Number(button.dataset.preview)],overlay);});});
       host.querySelectorAll('[data-select]').forEach(function(button){button.addEventListener('click',function(){select(files[Number(button.dataset.select)]);});});
     }catch(error){console.error('Lock-In file library failed:',error);status.textContent='Could not load your files: '+(error.message||'Check your sign-in and private Storage permissions.');}
