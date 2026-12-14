@@ -25,6 +25,8 @@ jobs:
         run: node tests/auth-persistence-regression.test.cjs
       - name: Run room file regression tests
         run: node tests/room-file-regression.test.cjs
+      - name: Run Notes responsive and autosave regression tests
+        run: node tests/notes-responsive-regression.test.cjs
       - name: Run static site build tests
         run: node tests/static-site-build.test.cjs
       - name: Run Supabase configuration tests
