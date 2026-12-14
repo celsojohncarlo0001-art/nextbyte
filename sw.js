@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const CACHE_VERSION = 'nextbyte-pwa-v48-preview-refresh';
+const CACHE_VERSION = 'nextbyte-pwa-v49-notes-mobile-layout';
 const PDFJS_ASSET_CACHE = 'nexbyte-pdfjs-assets-6-5-438';
 const PDFJS_ASSET_PREFIX = '/npm/pdfjs-dist@6.5.438/';
 const SUPABASE_CONFIG_PATH = new URL('./supabase-config.js', self.registration.scope).pathname;
@@ -15,7 +15,8 @@ const APP_SHELL = [
   './icon-512.png',
   './nextbyte-background.png',
   './nextbyte-dark-mode-background.png',
-  './room-offline.js'
+  './room-offline.js',
+  './notes-mobile-layout.js'
 ];
 
 self.addEventListener('install', (event) => {
