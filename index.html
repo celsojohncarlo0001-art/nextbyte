@@ -1368,6 +1368,17 @@ html.dark .nb-youtube-add-card{background:#111C31;border-color:#263752}
 }
 @media(min-width:761px) and (max-width:1050px){.nb-notes-drawer{width:230px;flex-basis:230px}}
 </style>
+<style id="nb-notes-mobile-shell-fix">
+/* Let the Notes pane inherit the app's remaining viewport height; do not cover global bottom navigation. */
+.nb-notes-workspace{height:100%;max-height:100%;min-height:0;box-sizing:border-box}
+.nb-notes-body{min-height:0}
+.nb-notes-editor-pane>.hdr+div{min-height:0!important}
+@media(max-width:760px){
+ .nb-notes-workspace{height:100%;max-height:100%;padding-bottom:0}
+ .nb-notes-drawer{bottom:0}
+ .nb-notes-editor-pane #noteEditor{min-height:min(48vh,520px)!important}
+}
+</style>
 </head>
 <body>
 <div id="nextbyte-environment-indicator" role="status" aria-live="polite" hidden></div>
