@@ -48,6 +48,8 @@ assert.ok(html.includes("S.focus.activeSession=(data.phase==='running'||data.pha
   'active focus state is included in the existing synchronized workspace state');
 assert.ok(html.includes('window.nbLockStartBreak') && html.includes('window.nbLockStartNextFocus'),
   'optional break and next-focus actions are implemented');
+assert.ok(html.includes('CURRENT FOCUS GOAL'),
+  'the selected focus objective remains visible during an active session');
 assert.ok(html.includes('window.nbLockToggleFullscreen') && html.includes('navigator.wakeLock.request'),
   'fullscreen and screen wake lock are optional browser integrations');
 assert.ok(html.includes('Notification.requestPermission()'),
