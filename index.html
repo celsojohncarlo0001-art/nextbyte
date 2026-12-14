@@ -13078,7 +13078,8 @@ window.nbLockDurationValid=function(value){var n=Math.floor(Number(value));retur
     var bestPeriod=Object.keys(periods).sort(function(a,b){return periods[b]-periods[a];})[0];
     var completed=Number(S.focus&&S.focus.completedCount)||sessions.length,abandoned=Number(S.focus&&S.focus.abandonedCount)||0,closed=completed+abandoned;
     var completionRate=closed?Math.round(completed/closed*100)+'%':'—';
-    var stats='<section class="nb-lock-stats-wrap"><div class="f jb aic"><div><h2 class="txl semi">Focus statistics</h2><p class="txs muted">Your completed Lock-In sessions</p></div><span class="tag">Last 7 days</span></div><div class="nb-lock-stats"><div class="nb-lock-stat"><span class="txs muted">Today</span><strong>'+fmtHours(todaySec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Last 7 days</span><strong>'+fmtHours(weekSec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Total focus time</span><strong>'+fmtHours(totalSec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Completed sessions</span><strong>'+completed+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Completion rate</span><strong>'+completionRate+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Most productive period</span><strong style="font-size:16px">'+(periods[bestPeriod]?bestPeriod:'Not enough data')+'</strong></div></div><div class="card padc"><p class="txs semi muted">DAILY ACTIVITY</p><div class="nb-lock-week">'+bars+'</div></div></section>';
+    var history=sessions.slice(0,5).map(function(session){var subject=subjectById(session.subjectId);return '<div class="rowitem"><div class="grow minw"><p class="txm semi">'+esc(session.goal||'Focus session')+'</p><p class="txs muted">'+esc(subject?subject.code:'Study')+' · '+esc(session.date||'')+' · '+Math.round((Number(session.seconds)||0)/60)+' min</p></div><span class="badge">Done</span></div>';}).join('')||'<p class="txs muted">Your completed focus sessions will appear here.</p>';
+    var stats='<section class="nb-lock-stats-wrap"><div class="f jb aic"><div><h2 class="txl semi">Focus statistics</h2><p class="txs muted">Your completed Lock-In sessions</p></div><span class="tag">Last 7 days</span></div><div class="nb-lock-stats"><div class="nb-lock-stat"><span class="txs muted">Today</span><strong>'+fmtHours(todaySec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Last 7 days</span><strong>'+fmtHours(weekSec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Total focus time</span><strong>'+fmtHours(totalSec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Completed sessions</span><strong>'+completed+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Completion rate</span><strong>'+completionRate+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Most productive period</span><strong style="font-size:16px">'+(periods[bestPeriod]?bestPeriod:'Not enough data')+'</strong></div></div><div class="card padc"><p class="txs semi muted">DAILY ACTIVITY</p><div class="nb-lock-week">'+bars+'</div></div><div class="card padc mt3"><p class="txs semi muted">RECENT SESSIONS</p><div class="fc g1 mt2">'+history+'</div></div></section>';
     return html.replace('<div class="pad">',stats+'<div class="pad">');
   };
   var priorConfirmSheet=window.confirmSheet;
@@ -13095,6 +13096,16 @@ window.nbLockDurationValid=function(value){var n=Math.floor(Number(value));retur
     if(!route||route.view!=='lockin'){releaseWake();if(document.fullscreenElement)document.exitFullscreen().catch(function(){});}
     return result;
   };
+  var nbLockPreviousHash=location.hash;
+  window.addEventListener('hashchange',function(){
+    var nextView=typeof resolve==='function'?resolve().view:'';
+    var previousView=String(nbLockPreviousHash||'').split('/')[1]||'';
+    if(previousView==='lockin'&&nextView!=='lockin'&&LOCK.running){
+      var leave=window.confirm('Your focus timer will continue while you use another screen. Leave Lock-In now?');
+      if(!leave){location.hash=nbLockPreviousHash;return;}
+    }
+    nbLockPreviousHash=location.hash;
+  },true);
   document.addEventListener('visibilitychange',function(){
     if(document.visibilityState==='visible'&&LOCK.running&&LOCK.wakeEnabled&&'wakeLock' in navigator){
       navigator.wakeLock.request('screen').then(function(handle){wakeHandle=handle;}).catch(function(){LOCK.wakeEnabled=false;persistEnhanced(true);});
