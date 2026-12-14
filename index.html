@@ -1327,6 +1327,58 @@ html.dark .nb-youtube-add-card{background:#111C31;border-color:#263752}
 .nb-youtube-queue-empty-copy small{font-size:13px;line-height:1.5;margin:0}
 @media(max-width:380px){.nb-youtube-expanded .nb-youtube-transport{gap:2px}.nb-youtube-expanded .nb-youtube-transport>.iconbtn{width:38px;height:38px;min-width:38px}.nb-youtube-expanded .nb-youtube-transport>.nb-music-transport-play{width:46px;height:46px;min-width:46px;min-height:46px}}
 </style>
+<style id="nb-notes-responsive-v1">
+.nb-notes-workspace{height:100%;min-height:0;display:flex;flex-direction:column;min-width:0;background:var(--bg);overflow:hidden}
+.nb-notes-top{height:54px;min-height:54px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--border);background:var(--card);box-sizing:border-box}
+.nb-notes-menu-btn{display:inline-flex;align-items:center;gap:8px;border:0;background:transparent;color:var(--fg);font:600 14px Inter,sans-serif;padding:8px 10px;border-radius:11px;cursor:pointer}
+.nb-notes-menu-btn:active{background:var(--secondary)}
+.nb-notes-count{font-size:12px;color:var(--muted-fg)}
+.nb-notes-save{margin-left:auto;font-size:11px;font-weight:600;color:var(--muted-fg);white-space:nowrap}
+.nb-notes-save.saved{color:var(--ok)}.nb-notes-save.saving{color:var(--warn)}.nb-notes-save.failed{color:#ef4444}.nb-notes-save.offline{color:#d97706}
+.nb-notes-body{position:relative;display:flex;flex:1;min-height:0;min-width:0;overflow:hidden}
+.nb-notes-drawer{width:270px;flex:0 0 270px;display:flex;flex-direction:column;min-height:0;background:var(--card);border-right:1px solid var(--border);z-index:12;transition:transform .22s ease}
+.nb-drawer-head{height:52px;min-height:52px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);color:var(--fg)}
+.nb-notes-search{margin:12px;height:40px;box-sizing:border-box}.nb-notes-search input{min-width:0}
+.nb-note-filters{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 10px}.nb-note-filters .chip{font-size:11px;padding:6px 9px}
+.nb-new-note{margin:0 12px 10px;min-height:38px;border:1px solid var(--border);border-radius:10px;background:var(--primary-soft);color:var(--primary-text);font-weight:600;display:flex;align-items:center;justify-content:center;gap:7px}
+.nb-note-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.nb-notes-editor-pane{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.nb-notes-editor-pane>.hdr{flex-shrink:0}
+.nb-notes-editor-pane>.hdr+div{flex:1!important;min-height:0!important;overflow:auto!important;padding:clamp(12px,2vw,24px)!important}
+.nb-notes-editor-pane #noteTitle{font-size:clamp(17px,2vw,22px)!important;min-width:0}
+.nb-notes-editor-pane #noteEditor{width:100%;min-height:45vh!important;flex:1 1 auto;box-sizing:border-box;resize:none;line-height:1.75!important;font-size:16px!important;white-space:pre-wrap;overflow-wrap:anywhere}
+.nb-notes-editor-pane .f{min-width:0;flex-wrap:wrap}
+.nb-notes-overlay{display:none}
+.nb-notes-editor-pane .swatch{flex-shrink:0}
+@media(max-width:760px){
+ .nb-notes-workspace{height:100%;min-height:0;max-height:100%;padding-bottom:env(safe-area-inset-bottom);box-sizing:border-box}
+ .nb-notes-drawer{position:absolute;inset:0 auto 0 0;width:min(86vw,330px);max-width:calc(100vw - 52px);height:100%;transform:translateX(-105%);box-shadow:none}
+ .nb-notes-drawer.open{transform:translateX(0);box-shadow:18px 0 48px rgba(15,23,42,.20)}
+ .nb-notes-overlay{position:absolute;inset:0;border:0;background:rgba(2,6,23,.42);z-index:11;display:block;opacity:0;pointer-events:none;transition:opacity .2s}
+ .nb-notes-overlay.visible{opacity:1;pointer-events:auto}
+ .nb-notes-editor-pane{width:100%;flex:1 1 100%}
+ .nb-notes-editor-pane>.hdr+div{padding:12px!important;gap:10px!important}
+ .nb-notes-editor-pane #noteEditor{min-height:48vh!important}
+ .nb-notes-editor-pane .input{max-width:100%}
+ .nb-notes-top{padding-inline:8px;gap:7px}
+}
+@media(min-width:761px){
+ .nb-notes-overlay{display:none!important}
+ .nb-notes-drawer{transform:none!important}
+}
+@media(min-width:761px) and (max-width:1050px){.nb-notes-drawer{width:230px;flex-basis:230px}}
+</style>
+<style id="nb-notes-mobile-shell-fix">
+/* Let the Notes pane inherit the app's remaining viewport height; do not cover global bottom navigation. */
+.nb-notes-workspace{height:100%;max-height:100%;min-height:0;box-sizing:border-box}
+.nb-notes-body{min-height:0}
+.nb-notes-editor-pane>.hdr+div{min-height:0!important}
+@media(max-width:760px){
+ .nb-notes-workspace{height:100%;max-height:100%;padding-bottom:0}
+ .nb-notes-drawer{bottom:0}
+ .nb-notes-editor-pane #noteEditor{min-height:min(48vh,520px)!important}
+}
+</style>
 </head>
 <body>
 <div id="nextbyte-environment-indicator" role="status" aria-live="polite" hidden></div>
@@ -1528,7 +1580,7 @@ var S=defaultState(),saveTimer=null;
 var UI={
   loginErr:{},regErr:{},resetErr:{},loginNotice:'',loginEmail:'',regName:'',regEmail:'',resetBusy:false,loginBusy:false,registerBusy:false,oauthBusy:false,passwordRecovery:false,
   roomQuery:'',roomFilter:'live',roomTab:'chat',
-  noteQuery:'',noteFilter:'all',noteSubject:'All',activeNoteId:null,noteSaveState:'saved',
+  noteQuery:'',noteFilter:'all',noteSubject:'All',activeNoteId:null,noteSaveState:'saved',notesDrawerOpen:false,
   taskView:'kanban',taskFilter:'all',
   subjectTab:'syllabus',profileTab:'overview',
   musicTab:'offline',musicQuery:'',youtubeQuery:'',youtubeSort:'newest',musicControlsOpen:false,youtubeControlsOpen:false,searchQuery:'',lastView:'',
@@ -1598,26 +1650,16 @@ function restoreWorkspaceSnapshot(userId){
 }
 async function saveWorkspaceNow(){
   cacheWorkspaceSnapshot();
-  if(!dbClient||!S.auth.user||!S.auth.user.id){
-    if(typeof navigator!=='undefined'&&!navigator.onLine&&S.auth.user&&S.auth.user.id)return {ok:true,offline:true};
-    return {ok:false,error:new Error('You are not signed in or Supabase is not configured.')};
-  }
+  if(!dbClient||!S.auth.user||!S.auth.user.id)return {ok:false,local:true,offline:typeof navigator!=='undefined'&&navigator.onLine===false,error:new Error('Cloud sync unavailable; edits remain in the local workspace cache.')};
   clearTimeout(saveTimer);
   try{
-    var userId=S.auth.user.id;
-    var payload=clone(S);
+    var userId=S.auth.user.id,payload=clone(S);
     payload.auth={isAuthenticated:true,user:S.auth.user};
-    var result=await dbClient.from('user_workspaces').upsert(
-      {user_id:userId,state:payload,updated_at:new Date().toISOString()},
-      {onConflict:'user_id'}
-    );
-    if(result.error) throw result.error;
-    return {ok:true};
-  }catch(e){
-    console.error('Workspace sync failed',e);
-    if(typeof navigator!=='undefined'&&!navigator.onLine)return {ok:true,offline:true};
-    return {ok:false,error:e};
-  }
+    var result=await dbClient.from('user_workspaces').upsert({user_id:userId,state:payload,updated_at:new Date().toISOString()},{onConflict:'user_id'}).select('user_id,updated_at').single();
+    if(result.error)throw result.error;
+    if(!result.data||String(result.data.user_id)!==String(userId))throw new Error('Supabase did not confirm the saved workspace record.');
+    return {ok:true,confirmed:true,updatedAt:result.data.updated_at};
+  }catch(e){console.error('Workspace sync failed',e);return {ok:false,local:true,offline:typeof navigator!=='undefined'&&navigator.onLine===false,error:e};}
 }
 function save(){
   try{localStorage.setItem(KEY,JSON.stringify({theme:S.theme,settings:S.settings,notifications:S.notifications}));}catch(e){}
@@ -3354,12 +3396,27 @@ function leaveRoom(id){
 
 function vNotes(){
   var list=filteredNotes();
-  if(!UI.activeNoteId||!S.notes.filter(function(n){return n.id===UI.activeNoteId;}).length){UI.activeNoteId=list.length?list[0].id:(S.notes.length?S.notes[0].id:null);}
-  var active=S.notes.filter(function(n){return n.id===UI.activeNoteId;})[0];
-  var h='<div class="hdr"><div class="grow"><h1 class="txl semi">Notes</h1><p class="txs muted">'+S.notes.length+' notes · Markdown knowledge base</p></div><button class="iconbtn blue" onclick="newNote()">'+ic('plus',18)+'</button></div>';
-  h+='<div class="split"><div class="split-rail"><div style="padding:8px"><div class="searchbar" style="height:36px;border-radius:12px">'+ic('search',15)+'<input id="noteSearch" value="'+esc(UI.noteQuery)+'" oninput="onNoteSearch(this.value)" placeholder="Search…" style="font-size:12px"/></div><div class="hscroll mt2" style="gap:4px">'+[['all','All'],['personal','Mine'],['room','Room']].map(function(f){return '<button class="chip'+(UI.noteFilter===f[0]?' on':'')+'" style="padding:4px 9px;font-size:10px" onclick="setNoteFilter(\''+f[0]+'\')">'+f[1]+'</button>';}).join('')+'</div></div><div class="rail-scroll" id="noteRail">'+railItems(list)+'</div></div><div class="split-main">'+(active?noteEditor(active):noteEmpty())+'</div></div>';
+  if(!UI.activeNoteId||!S.notes.some(function(n){return String(n.id)===String(UI.activeNoteId);}))UI.activeNoteId=list.length?list[0].id:(S.notes.length?S.notes[0].id:null);
+  var active=S.notes.filter(function(n){return String(n.id)===String(UI.activeNoteId);})[0];
+  var h='<section class="nb-notes-workspace" aria-label="Notes workspace"><header class="nb-notes-top"><button class="nb-notes-menu-btn" type="button" onclick="nbToggleNotesDrawer()" aria-label="Open notes menu" aria-expanded="'+(!!UI.notesDrawerOpen)+'">'+ic('menu',19)+'<span>Notes</span></button><span class="nb-notes-count">'+S.notes.length+' notes</span><span class="nb-notes-save" id="saveState" aria-live="polite">'+(NOTE_DIRTY?'Unsaved changes':'Ready')+'</span><button class="iconbtn blue" type="button" onclick="newNote()" aria-label="Create note">'+ic('plus',18)+'</button></header>';
+  h+='<div class="nb-notes-body"><aside class="nb-notes-drawer'+(UI.notesDrawerOpen?' open':'')+'" id="nbNotesDrawer" aria-label="Notes navigation"><div class="nb-drawer-head"><strong>My notes</strong><button class="iconbtn" type="button" onclick="nbCloseNotesDrawer()" aria-label="Close notes menu">'+ic('x',18)+'</button></div>';
+  h+='<div class="nb-notes-search searchbar">'+ic('search',15)+'<input id="noteSearch" value="'+esc(UI.noteQuery)+'" oninput="onNoteSearch(this.value)" placeholder="Search notes…" aria-label="Search notes"/></div><div class="nb-note-filters">'+[['all','All notes'],['personal','My notes'],['room','Room notes']].map(function(v){return '<button type="button" class="chip'+(UI.noteFilter===v[0]?' on':'')+'" onclick="setNoteFilter(\''+v[0]+'\')">'+v[1]+'</button>';}).join('')+'</div><button type="button" class="nb-new-note" onclick="newNote()">'+ic('plus',16)+' New note</button><div class="nb-note-list" id="noteRail">'+railItems(list)+'</div></aside>';
+  h+='<button class="nb-notes-overlay'+(UI.notesDrawerOpen?' visible':'')+'" id="nbNotesOverlay" type="button" onclick="nbCloseNotesDrawer()" aria-label="Close notes menu overlay"></button><main class="nb-notes-editor-pane">'+(active?noteEditor(active):noteEmpty())+'</main></div></section>';
   return h;
 }
+var NB_NOTES_DRAWER_HISTORY=false;
+function nbToggleNotesDrawer(){
+  UI.notesDrawerOpen=!UI.notesDrawerOpen;
+  if(UI.notesDrawerOpen&&!NB_NOTES_DRAWER_HISTORY){try{history.pushState({nbNotesDrawer:true},'',location.href);NB_NOTES_DRAWER_HISTORY=true;}catch(e){}}
+  nbSyncNotesDrawer();
+}
+function nbCloseNotesDrawer(){
+  var hadHistory=NB_NOTES_DRAWER_HISTORY;NB_NOTES_DRAWER_HISTORY=false;UI.notesDrawerOpen=false;nbSyncNotesDrawer();
+  if(hadHistory){try{history.back();}catch(e){}}
+}
+function nbSyncNotesDrawer(){var drawer=document.getElementById('nbNotesDrawer'),overlay=document.getElementById('nbNotesOverlay');if(drawer)drawer.classList.toggle('open',!!UI.notesDrawerOpen);if(overlay)overlay.classList.toggle('visible',!!UI.notesDrawerOpen);var btn=document.querySelector('.nb-notes-menu-btn');if(btn)btn.setAttribute('aria-expanded',String(!!UI.notesDrawerOpen));}
+function nbNotesBackAction(){if(UI.notesDrawerOpen){nbCloseNotesDrawer();return true;}return false;}
+
 function filteredNotes(){var q=UI.noteQuery.toLowerCase();return S.notes.filter(function(n){if(UI.noteFilter==='personal'&&n.visibility!=='personal')return false;if(UI.noteFilter==='room'&&n.visibility!=='room')return false;if(UI.noteSubject!=='All'){var s=subjectById(n.subjectId);if(!s||s.code!==UI.noteSubject)return false;}return (n.title+' '+n.content+' '+n.tags.join(' ')).toLowerCase().indexOf(q)>=0;});}
 function railItems(list){if(!list.length)return '<p class="txs muted center" style="padding:24px 8px">No notes.</p>';return list.map(function(n){return '<button class="rail-item'+(n.id===UI.activeNoteId?' on':'')+'" onclick="selectNote(\''+n.id+'\')"><span class="stripe" style="background:'+n.color+'"></span><p class="txs semi trunc" style="padding-left:6px">'+esc(n.title)+'</p><p class="txs muted trunc" style="padding-left:6px;font-size:10px">'+esc(n.updatedAt)+'</p></button>';}).join('');}
 function noteEmpty(){return '<div class="empty" style="padding:40px 16px"><div class="em">📝</div><p class="txm muted">Select a note or create a new one.</p><button class="btn btn-sm mt4" style="background:#2563EB;color:#fff" onclick="newNote()">'+ic('plus',16)+' New note</button></div>';}
@@ -3368,15 +3425,16 @@ function noteEditor(n){
   return '<div class="hdr" style="height:auto;padding:10px 14px"><div class="grow minw"><input id="noteTitle" value="'+esc(n.title)+'" oninput="scheduleSave()" style="background:none;border:none;outline:none;font-size:16px;font-weight:700;width:100%;font-family:Poppins,Inter,sans-serif" placeholder="Untitled note"/></div><span id="saveState" class="autosave saved">'+ic('check',12)+' Saved</span></div><div style="flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px"><div class="f g2 wrapf"><select id="noteSubject" class="input" style="height:34px;border-radius:10px;font-size:12px;width:auto" onchange="changeNoteSubject(this.value)">'+subs.map(function(s){return '<option value="'+s.id+'"'+(n.subjectId===s.id?' selected':'')+'>'+esc(s.code)+'</option>';}).join('')+'</select><select id="noteVis" class="input" style="height:34px;border-radius:10px;font-size:12px;width:auto" onchange="changeNoteVis(this.value)"><option value="personal"'+(n.visibility==='personal'?' selected':'')+'>Personal</option><option value="room"'+(n.visibility==='room'?' selected':'')+'>Room Shared</option></select><div class="f g1">'+['#2563EB','#A78BFA','#2DD4BF','#FBBF24','#FF7A7A','#34D399'].map(function(c){return '<button class="swatch'+(n.color===c?' on':'')+'" style="background:'+c+';height:26px;width:26px" onclick="setNoteColor(\''+c+'\')"></button>';}).join('')+'</div></div><div class="f g1 wrapf">'+allTags.map(function(t){var on=n.tags.indexOf(t)>=0;return '<button class="tag" style="'+(on?'background:'+n.color+'22;color:'+n.color:'')+'" onclick="toggleTag(\''+t+'\')">'+esc(t)+'</button>';}).join('')+'</div><textarea id="noteEditor" class="input" style="flex:1;min-height:280px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px" oninput="scheduleSave()" placeholder="# Heading&#10;&#10;Write in Markdown…">'+esc(n.content)+'</textarea><div class="f jb aic"><span class="txs muted">'+esc(n.updatedAt)+'</span><button class="btn btn-sm" style="background:rgba(239,68,68,.1);color:#EF4444;height:34px" onclick="deleteNote(\''+n.id+'\')">'+ic('trash',14)+' Delete</button></div></div>';
 }
 /* FIX 1: dirty-check when leaving a note */
-function selectNote(id){
-  if(NOTE_DIRTY&&UI.activeNoteId&&UI.activeNoteId!==id){
-    confirmSheet({title:'Discard unsaved changes?',message:'You have edits that are not saved. Leave this note?',confirmLabel:'Discard',onConfirm:function(){NOTE_DIRTY=false;UI.activeNoteId=id;render();}});
-    return;
+async function selectNote(id){
+  if(NOTE_DIRTY&&String(UI.activeNoteId)!==String(id)){
+    var pending=await nbFlushActiveNote();
+    if(!pending.ok){toast(pending.offline?'Offline: edits remain saved on this device; reconnect before switching.':'Could not confirm save. Your edits are preserved; retry before switching.');return;}
   }
-  UI.activeNoteId=id;render();
+  UI.activeNoteId=id;nbCloseNotesDrawer();render();
 }
+
 function onNoteSearch(v){UI.noteQuery=v;var list=filteredNotes();var rail=document.getElementById('noteRail');if(rail)rail.innerHTML=railItems(list);}
-function setNoteFilter(f){UI.noteFilter=f;render();}
+function setNoteFilter(f){UI.noteFilter=f;render();nbSyncNotesDrawer();}
 function setNoteColor(c){var n=S.notes.filter(function(x){return x.id===UI.activeNoteId;})[0];if(!n)return;n.color=c;save();render();}
 function changeNoteSubject(id){var n=S.notes.filter(function(x){return x.id===UI.activeNoteId;})[0];if(!n)return;n.subjectId=id;save();render();}
 function changeNoteVis(v){var n=S.notes.filter(function(x){return x.id===UI.activeNoteId;})[0];if(!n)return;n.visibility=v;save();render();}
@@ -3388,103 +3446,88 @@ function toggleTag(t){var n=S.notes.filter(function(x){return x.id===UI.activeNo
    Auto-save OFF → keep edits in memory, show a manual Save button,
    and warn beforeunload if unsaved. No silent data loss.
    ============================================================ */
-var SAVE_TIMER=null;
-var NOTE_EDIT_VERSION=0;
+var SAVE_TIMER=null,NOTE_EDIT_VERSION=0,NOTE_SAVE_IN_FLIGHT=null,NOTE_LAST_CONFIRMED_VERSION=0;
 function _syncNoteFromDOM(){
-  var n=S.notes.filter(function(x){return x.id===UI.activeNoteId;})[0];
-  if(!n)return null;
-  var t=document.getElementById('noteTitle');
-  var c=document.getElementById('noteEditor');
-  if(t)n.title=(t.value||'').trim()||'Untitled note';
-  if(c)n.content=c.value;
-  n.updatedAt='Just now';
-  return n;
+  var n=S.notes.filter(function(x){return String(x.id)===String(UI.activeNoteId);})[0];if(!n)return null;
+  var t=document.getElementById('noteTitle'),c=document.getElementById('noteEditor');if(t)n.title=(t.value||'').trim()||'Untitled note';if(c)n.content=c.value;n.updatedAt='Just now';return n;
 }
+function nbSetNoteSaveStatus(kind,label){var el=document.getElementById('saveState');if(!el)return;el.className='nb-notes-save '+(kind||'');el.textContent=label;}
+async function nbWriteNoteRevision(version){
+  if(NOTE_SAVE_IN_FLIGHT)await NOTE_SAVE_IN_FLIGHT;
+  if(version!==NOTE_EDIT_VERSION)return {ok:false,stale:true};
+  if(typeof navigator!=='undefined'&&navigator.onLine===false){nbSetNoteSaveStatus('offline','Offline · waiting to sync');return {ok:false,offline:true,local:true};}
+  var request=saveWorkspaceNow();NOTE_SAVE_IN_FLIGHT=request;var result;
+  try{result=await request;}finally{if(NOTE_SAVE_IN_FLIGHT===request)NOTE_SAVE_IN_FLIGHT=null;}
+  if(!result.ok){nbSetNoteSaveStatus('failed','Save failed · retry');return result;}
+  NOTE_LAST_CONFIRMED_VERSION=version;
+  if(version===NOTE_EDIT_VERSION){NOTE_DIRTY=false;nbSetNoteSaveStatus('saved','Saved');var btn=document.getElementById('noteSaveBar');if(btn)btn.remove();}
+  else nbSetNoteSaveStatus('saving','Saving…');
+  var rail=document.getElementById('noteRail');if(rail)rail.innerHTML=railItems(filteredNotes());return result;
+}
+async function nbFlushActiveNote(){_syncNoteFromDOM();clearTimeout(SAVE_TIMER);if(!NOTE_DIRTY)return {ok:true,confirmed:true};if(!S.auth.user||!S.auth.user.id){cacheWorkspaceSnapshot();nbSetNoteSaveStatus('offline','Local only · not synced');return {ok:false,local:true};}return nbWriteNoteRevision(NOTE_EDIT_VERSION);}
 function ensureManualSaveButton(){
-  if(document.getElementById('noteSaveBar'))return;
-  var host=document.getElementById('saveState');
-  if(!host||!host.parentNode)return;
-  var btn=document.createElement('button');
-  btn.id='noteSaveBar';
-  btn.textContent='Save';
-  btn.style.cssText='background:#2563EB;color:#fff;height:26px;padding:0 12px;border-radius:999px;font-size:11px;font-weight:600;margin-left:8px;flex-shrink:0';
-  btn.onclick=manualSaveNote;
-  host.parentNode.appendChild(btn);
+  if(document.getElementById('noteSaveBar'))return;var host=document.getElementById('saveState');if(!host||!host.parentNode)return;
+  var btn=document.createElement('button');btn.id='noteSaveBar';btn.textContent='Retry save';btn.style.cssText='background:#2563EB;color:#fff;min-height:32px;padding:0 12px;border-radius:999px;font-size:12px;font-weight:600;margin-left:8px;flex-shrink:0';btn.onclick=manualSaveNote;host.parentNode.appendChild(btn);
 }
-async function manualSaveNote(){
-  var n=_syncNoteFromDOM();if(!n)return;
-  var saveVersion=NOTE_EDIT_VERSION;
-  var st=document.getElementById('saveState');
-  var btn=document.getElementById('noteSaveBar');
-  if(st){st.className='autosave saving';st.innerHTML=ic('clock',12)+' Saving…';}
-  if(btn){btn.disabled=true;btn.textContent='Saving…';}
-  clearTimeout(SAVE_TIMER);
-  var result=await saveWorkspaceNow();
-  if(!result.ok){
-    NOTE_DIRTY=true;
-    if(st){st.className='autosave';st.innerHTML=ic('alert',12)+' Save failed';}
-    if(btn){btn.disabled=false;btn.textContent='Retry save';}
-    toast('Note was not saved to the cloud. Check your connection and retry.');
-    return;
-  }
-  if(saveVersion===NOTE_EDIT_VERSION)NOTE_DIRTY=false;
-  if(st){st.className='autosave saved';st.innerHTML=ic('check',12)+' Saved';}
-  btn=document.getElementById('noteSaveBar');if(btn)btn.remove();
-  var rail=document.getElementById('noteRail');if(rail)rail.innerHTML=railItems(filteredNotes());
-  toast('Note saved');
-}
+async function manualSaveNote(){_syncNoteFromDOM();NOTE_EDIT_VERSION++;NOTE_DIRTY=true;clearTimeout(SAVE_TIMER);nbSetNoteSaveStatus('saving','Saving…');var result=await nbWriteNoteRevision(NOTE_EDIT_VERSION);if(!result.ok){ensureManualSaveButton();toast(result.offline?'Offline: note remains saved locally and will sync when connected.':'Save failed. Your note remains on this device; retry when connected.');return;}toast('Note saved to your account.');}
 function scheduleSave(){
-  var n=_syncNoteFromDOM();
-  if(!n)return;
-  NOTE_EDIT_VERSION++;
-  var scheduledVersion=NOTE_EDIT_VERSION;
-  NOTE_DIRTY=true;
-  var st=document.getElementById('saveState');
-  if(!S.settings.autoSave){
-    if(st){st.className='autosave';st.innerHTML=ic('edit',12)+' Unsaved changes';}
-    ensureManualSaveButton();
-    return;
-  }
-  if(st){st.className='autosave saving';st.innerHTML=ic('clock',12)+' Saving…';}
-  clearTimeout(SAVE_TIMER);
-  SAVE_TIMER=setTimeout(async function(){
-    var again=_syncNoteFromDOM();if(!again)return;
-    var result=await saveWorkspaceNow();
-    if(!result.ok){
-      NOTE_DIRTY=true;
-      var failed=document.getElementById('saveState');
-      if(failed){failed.className='autosave';failed.innerHTML=ic('alert',12)+' Save failed';}
-      ensureManualSaveButton();
-      toast('Autosave failed. Your edits are still here; use Save to retry.');
-      return;
-    }
-    if(scheduledVersion===NOTE_EDIT_VERSION)NOTE_DIRTY=false;
-    var s2=document.getElementById('saveState');
-    if(s2){s2.className='autosave saved';s2.innerHTML=ic('check',12)+' Saved';}
-    var btn=document.getElementById('noteSaveBar');if(btn)btn.remove();
-    var rail=document.getElementById('noteRail');if(rail)rail.innerHTML=railItems(filteredNotes());
-  },700);
+  if(!_syncNoteFromDOM())return;NOTE_EDIT_VERSION++;NOTE_DIRTY=true;var version=NOTE_EDIT_VERSION;
+  if(!S.settings.autoSave){nbSetNoteSaveStatus('unsaved','Unsaved changes');ensureManualSaveButton();return;}
+  nbSetNoteSaveStatus('saving','Saving…');clearTimeout(SAVE_TIMER);
+  SAVE_TIMER=setTimeout(async function(){if(version!==NOTE_EDIT_VERSION)return;_syncNoteFromDOM();var result=await nbWriteNoteRevision(version);if(!result.ok){ensureManualSaveButton();if(result.offline)nbSetNoteSaveStatus('offline','Offline · waiting to sync');else nbSetNoteSaveStatus('failed','Save failed · retry');}},700);
 }
+
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&UI.notesDrawerOpen){nbCloseNotesDrawer();}},true);
+window.addEventListener('popstate',function(){
+  if(UI.notesDrawerOpen){NB_NOTES_DRAWER_HISTORY=false;UI.notesDrawerOpen=false;nbSyncNotesDrawer();}
+});
 window.addEventListener('beforeunload',function(e){
   if(!NOTE_DIRTY)return;
   e.preventDefault();e.returnValue='';
 });
 
 /* FIX 1: also guard newNote and openNote against losing dirty edits */
-function newNote(){
-  if(NOTE_DIRTY){confirmSheet({title:'Discard unsaved changes?',message:'You have edits that are not saved. Create a new note anyway?',confirmLabel:'Discard',onConfirm:function(){NOTE_DIRTY=false;UI.activeNoteId=null;go('/notes');render();setTimeout(function(){var t=document.getElementById('noteTitle');if(t){t.focus();t.select();}},50);}});return;}
-  var id=uid();S.notes.unshift({id:id,title:'Untitled note',content:'',subjectId:S.subjects[0]?S.subjects[0].id:null,color:'#2563EB',visibility:'personal',tags:[],updatedAt:'Just now'});UI.activeNoteId=id;save();render();setTimeout(function(){var t=document.getElementById('noteTitle');if(t){t.focus();t.select();}},50);
+var NOTE_NEW_PENDING=false;
+async function newNote(){
+  if(NOTE_NEW_PENDING)return;
+  NOTE_NEW_PENDING=true;
+  try{
+    if(NOTE_DIRTY){
+      var pending=await nbFlushActiveNote();
+      if(!pending.ok){toast(pending.offline?'Offline: reconnect before creating another note.':'Could not confirm save; current note remains open.');return;}
+    }
+    var id=uid();
+    S.notes.unshift({id:id,title:'Untitled note',content:'',subjectId:S.subjects[0]?S.subjects[0].id:null,color:'#2563EB',visibility:'personal',tags:[],updatedAt:'Just now'});
+    UI.activeNoteId=id;NOTE_DIRTY=false;UI.notesDrawerOpen=false;save();render();
+    setTimeout(function(){var t=document.getElementById('noteTitle');if(t){t.focus();t.select();}},50);
+  }finally{NOTE_NEW_PENDING=false;}
 }
+
 function newNoteFor(subjectId){
   if(NOTE_DIRTY){confirmSheet({title:'Discard unsaved changes?',message:'You have edits that are not saved. Create a new note anyway?',confirmLabel:'Discard',onConfirm:function(){NOTE_DIRTY=false;_createNoteFor(subjectId);}});return;}
   _createNoteFor(subjectId);
 }
 function _createNoteFor(subjectId){var id=uid();var s=subjectById(subjectId);S.notes.unshift({id:id,title:'Untitled note',content:'',subjectId:subjectId,color:s?s.color:'#2563EB',visibility:'personal',tags:[],updatedAt:'Just now'});UI.activeNoteId=id;save();go('/notes');}
-function openNote(id){
-  if(NOTE_DIRTY&&UI.activeNoteId&&UI.activeNoteId!==id){confirmSheet({title:'Discard unsaved changes?',message:'You have edits that are not saved. Open the other note?',confirmLabel:'Discard',onConfirm:function(){NOTE_DIRTY=false;UI.activeNoteId=id;go('/notes');render();}});return;}
-  UI.activeNoteId=id;go('/notes');render();
+async function openNote(id){
+  if(NOTE_DIRTY&&UI.activeNoteId&&String(UI.activeNoteId)!==String(id)){
+    var pending=await nbFlushActiveNote();
+    if(!pending.ok){toast('Could not confirm save; your current note remains open.');return;}
+  }
+  UI.activeNoteId=id;UI.notesDrawerOpen=false;go('/notes');render();
 }
-function deleteNote(id){confirmSheet({title:'Delete this note?',message:'This note will be permanently removed.',onConfirm:function(){S.notes=S.notes.filter(function(n){return n.id!==id;});if(UI.activeNoteId===id)UI.activeNoteId=null;NOTE_DIRTY=false;save();toast('Note deleted');render();}});}
+
+async function deleteNote(id){
+  var note=S.notes.filter(function(n){return String(n.id)===String(id);})[0];if(!note)return;
+  if(NOTE_DIRTY&&String(UI.activeNoteId)===String(id)){
+    var pending=await nbFlushActiveNote();
+    if(!pending.ok){toast('Save this note successfully before deleting it.');return;}
+  }
+  confirmSheet({title:'Delete this note?',message:'This note will be permanently removed.',onConfirm:function(){
+    S.notes=S.notes.filter(function(n){return String(n.id)!==String(id);});
+    if(String(UI.activeNoteId)===String(id))UI.activeNoteId=null;
+    NOTE_DIRTY=false;save();toast('Note deleted');render();
+  }});
+}
 
 function vTasks(){
   var c=taskCounts();
