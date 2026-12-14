@@ -13188,8 +13188,6 @@ var st=document.createElement('style');st.textContent='.nb-lock-library-overlay{
    var marker='onclick="musicTogglePlay()"';
    var p=html.lastIndexOf(marker);
    if(p>=0)html=html.slice(0,p)+'id="lockMusicPlayBtn" '+html.slice(p);
-   var end=html.lastIndexOf('</div></div>');
-   if(end>=0)html=html.slice(0,end)+'<button type="button" class="btn btn-secondary btn-block mt3" onclick="nbLockOpenMusicLibrary()">'+ic('folderOpen',16)+' Browse All Files</button>'+html.slice(end);
    return html;
  };
  var oldUpdate=window.updateMusicUI;
