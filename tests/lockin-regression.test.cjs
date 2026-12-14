@@ -54,6 +54,10 @@ assert.ok(html.includes('Notification.requestPermission()'),
   'notification permission is requested only from the explicit user action');
 assert.ok(html.includes('Focus statistics') && html.includes('DAILY ACTIVITY'),
   'Study Hub includes a focus statistics summary');
+assert.ok(html.includes('RECENT SESSIONS') && html.includes('Most productive period') && html.includes('Completion rate'),
+  'focus dashboard includes recent history, productive period, and completion rate');
+assert.ok(html.includes('Your focus timer will continue while you use another screen'),
+  'leaving an active session shows a reminder without trapping the user');
 assert.ok(html.includes('A minimal focus view; you can always leave'),
   'Strict presentation explains that users can always leave');
 assert.ok(!html.includes("Strict Mode is on — pause or finish your session first"),
