@@ -2591,9 +2591,7 @@ function render(){
   if(R.view==='reset-password'&&!UI.passwordRecovery){location.hash=S.auth.isAuthenticated?'#/dashboard':'#/login';return;}
   if(!S.auth.isAuthenticated&&AUTH_VIEWS.indexOf(R.view)<0){location.hash='#/welcome';return;}
   if(S.auth.isAuthenticated&&AUTH_VIEWS.indexOf(R.view)>=0&&R.view!=='reset-password'){location.hash='#/dashboard';return;}
-  if(S.auth.isAuthenticated&&LOCK.phase==='running'&&LOCK.running&&LOCK.strict&&subjectById(LOCK.subjectId)&&R.view!=='lockin'&&R.view!=='music'){
-    toast('Strict Mode is on — pause or finish your session first');location.hash='#/lockin/'+LOCK.subjectId;return;
-  }
+  /* Lock-In is voluntary: strict presentation never blocks navigation or exit. */
   var body,mini='';
   if(FULLSCREEN.indexOf(R.view)>=0){body=viewFor(R);}
   else{
@@ -12853,5 +12851,243 @@ async function deleteRoomAny(id){
 
 </script>
 <script src="./room-offline.js"></script>
+<style id="nextbyte-lockin-enhancements-style">
+.nb-lock-fields{display:grid;gap:12px;margin:4px 0 14px}
+.nb-lock-fields label{display:block;font-size:12px;font-weight:700;color:var(--muted-fg);margin-bottom:6px}
+.nb-lock-fields input,.nb-lock-fields select{width:100%;min-height:44px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--fg);padding:10px 12px}
+.nb-lock-actions{display:flex;flex-wrap:wrap;gap:8px;width:100%;max-width:360px;justify-content:center}
+.nb-lock-actions button{flex:1 1 140px;min-height:42px;padding:9px 12px;border:1px solid var(--border);border-radius:12px;background:var(--secondary);font-size:12px;font-weight:700}
+.nb-lock-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px}
+.nb-lock-stat{min-width:0;padding:13px;border:1px solid var(--border);border-radius:14px;background:var(--card)}
+.nb-lock-stat strong{display:block;font-size:20px;margin-top:4px}
+.nb-lock-week{display:flex;align-items:flex-end;gap:7px;height:78px;margin-top:10px}
+.nb-lock-week span{flex:1;min-width:0;border-radius:6px 6px 2px 2px;background:var(--primary);opacity:.78}
+.nb-lock-week small{display:block;text-align:center;font-size:9px;color:var(--muted-fg);margin-top:4px}
+.nb-lock-stats-wrap{margin:0 12px 14px}
+@media(max-width:360px){.nb-lock-actions button{flex-basis:100%}}
+</style>
+<script id="nextbyte-lockin-enhancements">
+(function(){
+  'use strict';
+  if(!window.LOCK||window.NEXTBYTE_LOCKIN_ENHANCED)return;
+  window.NEXTBYTE_LOCKIN_ENHANCED=true;
+  var oldPersist=window.persistLock,oldRestore=window.restoreLock;
+  var oldSetup=window.lockSetup,oldRunner=window.lockRunner,oldDone=window.lockDone;
+  var oldStart=window.startLock,oldToggle=window.toggleLockRun,oldReset=window.resetLock;
+  var oldComplete=window.completeLock,oldMount=window.mountLock,oldVStudy=window.vStudy;
+  var oldVLockIn=window.vLockIn,oldRender=window.render;
+  var timer=null,lastPersist=0,wakeHandle=null;
+  var defaults={goal:'',breakEnabled:false,breakDuration:5,endsAt:null,wakeEnabled:false,startedAt:null};
+  Object.keys(defaults).forEach(function(k){if(typeof LOCK[k]==='undefined')LOCK[k]=defaults[k];});
+  function userKey(){return 'nextbyte_lockin_v2_'+String(S.auth&&S.auth.user&&S.auth.user.id||'guest');}
+  function snapshot(){return {subjectId:LOCK.subjectId,phase:LOCK.phase,duration:LOCK.duration,left:LOCK.left,running:LOCK.running,strict:LOCK.strict,chime:LOCK.chime,mode:LOCK.mode,roomId:LOCK.roomId,startedAt:LOCK.startedAt,endsAt:LOCK.endsAt,goal:LOCK.goal,breakEnabled:LOCK.breakEnabled,breakDuration:LOCK.breakDuration,wakeEnabled:LOCK.wakeEnabled,updatedAt:Date.now()};}
+  function remainingSeconds(now){
+    if(!LOCK.running||!LOCK.endsAt)return Math.max(0,Number(LOCK.left)||0);
+    return Math.max(0,Math.ceil((Number(LOCK.endsAt)-(now||Date.now()))/1000));
+  }
+  function persistEnhanced(sync){
+    var data=snapshot();
+    try{localStorage.setItem(userKey(),JSON.stringify(data));}catch(e){console.warn('Lock-In local persistence unavailable:',e);}
+    try{sessionStorage.setItem('nb_lock',JSON.stringify(data));}catch(e){}
+    if(S.focus&&typeof S.focus==='object'){
+      S.focus.activeSession=(data.phase==='running'||data.phase==='break'||data.phase==='setup')?data:null;
+      if(sync&&typeof save==='function')save();
+    }
+  }
+  function restoreForUser(userId){
+    var saved=null,key='nextbyte_lockin_v2_'+String(userId||'guest');
+    try{var raw=localStorage.getItem(key);if(raw)saved=JSON.parse(raw);}catch(e){}
+    if(!saved&&S.focus&&S.focus.activeSession)saved=S.focus.activeSession;
+    if(!saved){
+      try{var legacy=sessionStorage.getItem('nb_lock');if(legacy)saved=JSON.parse(legacy);}catch(e){}
+    }
+    if(!saved||typeof saved!=='object')return false;
+    var subject=String(saved.subjectId||'');
+    if(subject&&!subjectById(subject))return false;
+    Object.keys(defaults).forEach(function(k){if(typeof saved[k]==='undefined')saved[k]=defaults[k];});
+    Object.assign(LOCK,saved);
+    LOCK.interval=null;
+    if(LOCK.running&&LOCK.endsAt)LOCK.left=remainingSeconds();
+    try{localStorage.setItem(key,JSON.stringify(snapshot()));}catch(e){}
+    return true;
+  }
+  window.persistLock=window.persistLock=function(){persistEnhanced(false);};
+  window.restoreLock=window.restoreLock=function(){return restoreForUser(S.auth&&S.auth.user&&S.auth.user.id);};
+  function setCustomDuration(value){
+    var n=Math.floor(Number(value));
+    if(!Number.isFinite(n)||n<5||n>240){toast('Choose a focus duration from 5 to 240 minutes.');return;}
+    LOCK.duration=n*60;LOCK.left=LOCK.duration;persistEnhanced(true);render();
+  }
+  window.setLockCustomDuration=setCustomDuration;
+  window.nbLockSetGoal=function(value){LOCK.goal=String(value||'').trim().slice(0,160);persistEnhanced(false);};
+  window.nbLockSetBreak=function(enabled,value){
+    LOCK.breakEnabled=!!enabled;
+    var n=Math.floor(Number(value));
+    LOCK.breakDuration=Number.isFinite(n)?Math.max(1,Math.min(30,n)):5;
+    persistEnhanced(true);
+  };
+  window.lockSetup=function(subject){
+    var html=oldSetup(subject);
+    html=html.replace('Strict Mode</p><p class="txs muted">Blocks navigation until the timer ends','Focus Screen</p><p class="txs muted">A minimal focus view; you can always leave');
+    var fields='<section class="nb-lock-fields card padc"><div><label for="nbLockGoal">What do you want to accomplish?</label><input id="nbLockGoal" maxlength="160" value="'+esc(LOCK.goal||'')+'" placeholder="e.g. Review chapter 3" oninput="nbLockSetGoal(this.value)"></div><div><label for="nbLockCustomDuration">Custom focus duration (5–240 minutes)</label><input id="nbLockCustomDuration" type="number" inputmode="numeric" min="5" max="240" step="1" value="'+Math.round((LOCK.duration||1500)/60)+'"><button class="btn btn-secondary btn-sm mt2" type="button" onclick="setLockCustomDuration(document.getElementById(\\'nbLockCustomDuration\\').value)">Apply custom duration</button></div><div class="prow"><div><p class="txm med">Optional break</p><p class="txs muted">Choose whether to offer a rest after a completed session.</p></div><button type="button" class="toggle'+(LOCK.breakEnabled?' on':'')+'" onclick="nbLockSetBreak(!LOCK.breakEnabled,document.getElementById(\\'nbLockBreakDuration\\').value);render()"><span></span></button></div><div><label for="nbLockBreakDuration">Break duration</label><select id="nbLockBreakDuration" onchange="nbLockSetBreak(LOCK.breakEnabled,this.value)"><option value="5" '+(LOCK.breakDuration===5?'selected':'')+'>5 minutes</option><option value="10" '+(LOCK.breakDuration===10?'selected':'')+'>10 minutes</option><option value="15" '+(LOCK.breakDuration===15?'selected':'')+'>15 minutes</option><option value="20" '+(LOCK.breakDuration===20?'selected':'')+'>20 minutes</option></select></div></section>';
+    var marker='<button class="btn btn-primary btn-lg btn-block" onclick="startLock()">';
+    if(html.indexOf(marker)>=0)html=html.replace(marker,fields+marker);
+    return html;
+  };
+  function breakView(){
+    var r=130,c=2*Math.PI*r,pct=LOCK.duration?Math.max(0,Math.min(1,(LOCK.duration-LOCK.left)/LOCK.duration)):0;
+    return '<div class="lockin"><div class="hdr"><div class="grow"><h1 class="txl semi">Break time</h1><p class="txs muted">A voluntary rest before your next focus session.</p></div><button class="iconbtn" onclick="nbLockEndBreak()">×</button></div><div class="main fc aic jc" style="padding:24px"><div class="ring-wrap"><svg viewBox="0 0 300 300"><circle cx="150" cy="150" r="'+r+'" fill="none" stroke="var(--border)" stroke-width="14"/><circle id="ring" cx="150" cy="150" r="'+r+'" fill="none" stroke="var(--primary)" stroke-width="14" stroke-linecap="round" stroke-dasharray="'+c+'" stroke-dashoffset="'+(c-pct*c)+'"/></svg><div class="ring-center"><span id="timerText" class="ring-time">'+fmtTime(LOCK.left)+'</span><span class="txs muted mt1">Optional break</span></div></div><div class="nb-lock-actions mt5"><button onclick="toggleLockRun()">'+(LOCK.running?'Pause break':'Resume break')+'</button><button onclick="nbLockEndBreak()">End break</button></div><p class="txs muted mt4 center">You can end this break whenever you are ready.</p></div></div>';
+  }
+  window.vLockIn=function(subjectId){
+    if(LOCK.phase==='break')return breakView();
+    return oldVLockIn(subjectId);
+  };
+  window.lockRunner=function(subject){
+    var html=oldRunner(subject);
+    if(LOCK.strict&&html.indexOf('<div class="main fc aic jc"')>=0)html=html.replace('<div class="main fc aic jc"','<button class="iconbtn" style="position:absolute;right:12px;top:8px;z-index:5" aria-label="End focus session" onclick="abandonLock()">'+ic('x',18)+'</button><div class="main fc aic jc"');
+    var actions='<div class="nb-lock-actions mt3"><button type="button" onclick="nbLockToggleFullscreen()">⛶ Fullscreen</button><button type="button" onclick="nbLockToggleWake()">☼ '+(LOCK.wakeEnabled?'Screen awake on':'Keep screen awake')+'</button><button type="button" onclick="nbLockEnableNotifications()">♧ Notifications</button></div>';
+    return html.replace('<div class="card padc mt6"',actions+'<div class="card padc mt6"');
+  };
+  window.lockDone=function(subject){
+    var html=oldDone(subject);
+    if(LOCK.breakEnabled){
+      html=html.replace('<div class="f g3 mt6"','<button class="btn btn-secondary btn-block mt4" onclick="nbLockStartBreak()">Start optional '+LOCK.breakDuration+'-minute break</button><div class="f g3 mt6"');
+    }
+    if(LOCK.goal)html=html.replace('<p class="txm muted mt2">Your ','<p class="txm muted mt2">Goal: '+esc(LOCK.goal)+'<br>Your ');
+    return html;
+  };
+  window.nbLockStartBreak=function(){
+    LOCK.phase='break';LOCK.duration=Math.max(1,Number(LOCK.breakDuration)||5)*60;LOCK.left=LOCK.duration;LOCK.running=true;LOCK.startedAt=Date.now();LOCK.endsAt=Date.now()+LOCK.left*1000;persistEnhanced(true);render();
+  };
+  window.nbLockEndBreak=function(){
+    LOCK.running=false;LOCK.phase='done';LOCK.left=0;LOCK.endsAt=null;persistEnhanced(true);releaseWake();toast('Break ended. Start another focus session whenever you are ready.');render();
+  };
+  window.startLock=function(){
+    var goal=document.getElementById('nbLockGoal');if(goal)LOCK.goal=String(goal.value||'').trim().slice(0,160);
+    var custom=document.getElementById('nbLockCustomDuration');
+    if(custom&&Number(custom.value)!==Math.round(LOCK.duration/60)){var n=Math.floor(Number(custom.value));if(Number.isFinite(n)&&n>=5&&n<=240){LOCK.duration=n*60;LOCK.left=LOCK.duration;}}
+    LOCK.endsAt=Date.now()+Math.max(1,Number(LOCK.left)||Number(LOCK.duration))*1000;
+    var result=oldStart();
+    LOCK.endsAt=Date.now()+Math.max(1,Number(LOCK.left)||Number(LOCK.duration))*1000;
+    persistEnhanced(true);
+    return result;
+  };
+  window.toggleLockRun=function(){
+    var was=LOCK.running;
+    if(was){LOCK.left=remainingSeconds();LOCK.endsAt=null;}
+    else LOCK.endsAt=Date.now()+Math.max(1,Number(LOCK.left)||1)*1000;
+    var result=oldToggle();
+    if(LOCK.running)LOCK.endsAt=Date.now()+Math.max(1,Number(LOCK.left)||1)*1000;
+    persistEnhanced(true);
+    if(!LOCK.running)releaseWake();
+    else mountAccurateTimer();
+    return result;
+  };
+  window.resetLock=function(){
+    LOCK.endsAt=null;
+    var result=oldReset();
+    persistEnhanced(true);releaseWake();return result;
+  };
+  function releaseWake(){
+    if(wakeHandle){try{wakeHandle.release();}catch(e){}wakeHandle=null;}
+  }
+  window.nbLockToggleWake=async function(){
+    if(!('wakeLock' in navigator)){toast('Screen Wake Lock is not supported by this browser.');return;}
+    if(wakeHandle){releaseWake();LOCK.wakeEnabled=false;persistEnhanced(true);toast('Screen wake lock disabled.');return;}
+    try{wakeHandle=await navigator.wakeLock.request('screen');LOCK.wakeEnabled=true;wakeHandle.addEventListener('release',function(){wakeHandle=null;});persistEnhanced(true);toast('Screen will stay awake while this session is active.');}
+    catch(e){LOCK.wakeEnabled=false;toast('Could not enable screen wake lock: '+(e.message||'permission unavailable'));}
+  };
+  window.nbLockToggleFullscreen=async function(){
+    try{if(document.fullscreenElement){await document.exitFullscreen();return;}if(!document.documentElement.requestFullscreen){toast('Fullscreen is not supported in this browser.');return;}await document.documentElement.requestFullscreen();}
+    catch(e){toast('Fullscreen could not be enabled: '+(e.message||'permission unavailable'));}
+  };
+  window.nbLockEnableNotifications=async function(){
+    if(!('Notification' in window)){toast('Browser notifications are not supported.');return;}
+    if(Notification.permission==='granted'){toast('Focus completion notifications are enabled.');return;}
+    if(Notification.permission==='denied'){toast('Notifications are blocked in browser settings.');return;}
+    var permission=await Notification.requestPermission();toast(permission==='granted'?'Focus completion notifications enabled.':'Notification permission was not granted.');
+  };
+  function mountAccurateTimer(){
+    clearInterval(timer);clearInterval(LOCK.interval);
+    if((LOCK.phase!=='running'&&LOCK.phase!=='break')||!LOCK.running)return;
+    var txt=document.getElementById('timerText'),ring=document.getElementById('ring'),r=130,c=2*Math.PI*r,last=-1;
+    function tick(){
+      LOCK.left=remainingSeconds();
+      if(LOCK.left!==last){
+        last=LOCK.left;
+        if(txt)txt.textContent=fmtTime(LOCK.left);
+        if(ring&&LOCK.duration)ring.setAttribute('stroke-dashoffset',c-((LOCK.duration-LOCK.left)/LOCK.duration)*c);
+      }
+      if(LOCK.left<=0){
+        clearInterval(timer);timer=null;LOCK.running=false;LOCK.endsAt=null;releaseWake();
+        if(LOCK.phase==='break'){LOCK.phase='done';persistEnhanced(true);toast('Break complete. Ready for another focus session?');render();}
+        else window.completeLock();
+        return;
+      }
+      if(Date.now()-lastPersist>5000){lastPersist=Date.now();persistEnhanced(false);}
+    }
+    tick();timer=setInterval(tick,250);
+  }
+  window.mountLock=window.mountLock=mountAccurateTimer;
+  window.completeLock=function(){
+    var goal=LOCK.goal||'',startedAt=LOCK.startedAt;
+    var result=oldComplete();
+    if(S.sessions&&S.sessions[0]){
+      S.sessions[0].goal=goal;
+      S.sessions[0].startedAt=startedAt?new Date(startedAt).toISOString():null;
+      S.sessions[0].completedAt=new Date().toISOString();
+    }
+    LOCK.endsAt=null;LOCK.running=false;persistEnhanced(true);releaseWake();
+    if('Notification' in window&&Notification.permission==='granted'){
+      try{new Notification('NEXTBYTE focus session complete',{body:goal?'Completed: '+goal:'Your focus session is complete.'});}catch(e){}
+    }
+    return result;
+  };
+  window.vStudy=function(){
+    var html=oldVStudy();
+    var sessions=Array.isArray(S.sessions)?S.sessions:[];
+    var now=new Date(),today=now.toISOString().slice(0,10),weekStart=new Date(now);weekStart.setDate(now.getDate()-6);weekStart.setHours(0,0,0,0);
+    var todaySec=0,weekSec=0,totalSec=0,days=[];
+    for(var d=6;d>=0;d--){var date=new Date(now);date.setDate(now.getDate()-d);var key=date.toISOString().slice(0,10);days.push({key:key,label:date.toLocaleDateString(undefined,{weekday:'short'}),seconds:0});}
+    sessions.forEach(function(session){
+      var sec=Math.max(0,Number(session.seconds)||0),date=String(session.date||'');
+      totalSec+=sec;if(date===today)todaySec+=sec;
+      if(date>=weekStart.toISOString().slice(0,10))weekSec+=sec;
+      var day=days.filter(function(x){return x.key===date;})[0];if(day)day.seconds+=sec;
+    });
+    var max=Math.max(1,...days.map(function(x){return x.seconds;}));
+    var bars=days.map(function(x){return '<div style="flex:1;min-width:0;text-align:center"><span style="display:block;height:'+Math.max(4,Math.round(x.seconds/max*64))+'px" class="nb-lock-week"></span><small>'+x.label+'</small></div>';}).join('');
+    var stats='<section class="nb-lock-stats-wrap"><div class="f jb aic"><div><h2 class="txl semi">Focus statistics</h2><p class="txs muted">Your completed Lock-In sessions</p></div><span class="tag">Last 7 days</span></div><div class="nb-lock-stats"><div class="nb-lock-stat"><span class="txs muted">Today</span><strong>'+fmtHours(todaySec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Last 7 days</span><strong>'+fmtHours(weekSec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Total focus time</span><strong>'+fmtHours(totalSec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Completed sessions</span><strong>'+sessions.length+'</strong></div></div><div class="card padc"><p class="txs semi muted">DAILY ACTIVITY</p><div class="nb-lock-week">'+bars+'</div></div></section>';
+    return html.replace('<div class="pad">',stats+'<div class="pad">');
+  };
+  window.render=function(){
+    var result=oldRender();
+    var route=typeof resolve==='function'?resolve():null;
+    if(!route||route.view!=='lockin'){releaseWake();if(document.fullscreenElement)document.exitFullscreen().catch(function(){});}
+    return result;
+  };
+  document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState==='visible'&&LOCK.running&&LOCK.wakeEnabled&&'wakeLock' in navigator){
+      navigator.wakeLock.request('screen').then(function(handle){wakeHandle=handle;}).catch(function(){LOCK.wakeEnabled=false;persistEnhanced(true);});
+      mountAccurateTimer();
+    }else if(document.visibilityState==='hidden'){releaseWake();}
+  });
+  var previousLoad=window.loadWorkspace;
+  if(typeof previousLoad==='function'){
+    window.loadWorkspace=async function(user,epoch){
+      var result=await previousLoad(user,epoch);
+      if(result&&user&&user.id){
+        restoreForUser(user.id);
+        if(LOCK.running&&LOCK.endsAt)LOCK.left=remainingSeconds();
+        if(LOCK.phase==='running'||LOCK.phase==='break')render();
+      }
+      return result;
+    };
+  }
+  if(S.auth&&S.auth.user&&S.auth.user.id)restoreForUser(S.auth.user.id);
+  window.NEXTBYTE_LOCKIN_CLOCK={remainingSeconds:remainingSeconds,validDuration:function(value){var n=Math.floor(Number(value));return Number.isFinite(n)&&n>=5&&n<=240;}};
+})();
+</script>
+
 </body>
 </html>
