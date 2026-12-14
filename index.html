@@ -12973,10 +12973,14 @@ window.nbLockDurationValid=function(value){var n=Math.floor(Number(value));retur
   window.startLock=function(){
     if(LOCK.phase==='breakDone'){LOCK.duration=Number(LOCK.focusDuration)||LOCK.duration;LOCK.left=LOCK.duration;}
     var goal=document.getElementById('nbLockGoal');if(goal)LOCK.goal=String(goal.value||'').trim().slice(0,160);
+    var custom=document.getElementById('nbLockCustomDuration');
+    if(custom&&Number(custom.value)!==Math.round(LOCK.duration/60)){
+      var n=Math.floor(Number(custom.value));
+      if(!window.nbLockDurationValid(n)){toast('Choose a focus duration from 5 to 240 minutes.');return;}
+      LOCK.duration=n*60;LOCK.left=LOCK.duration;
+    }
     LOCK.focusDuration=LOCK.duration;
     if(S.focus&&typeof S.focus==='object')S.focus.startedCount=(Number(S.focus.startedCount)||Number(S.focus.completedCount)||0)+1;
-    var custom=document.getElementById('nbLockCustomDuration');
-    if(custom&&Number(custom.value)!==Math.round(LOCK.duration/60)){var n=Math.floor(Number(custom.value));if(Number.isFinite(n)&&n>=5&&n<=240){LOCK.duration=n*60;LOCK.left=LOCK.duration;}}
     LOCK.endsAt=Date.now()+Math.max(1,Number(LOCK.left)||Number(LOCK.duration))*1000;
     var result=oldStart();
     LOCK.endsAt=Date.now()+Math.max(1,Number(LOCK.left)||Number(LOCK.duration))*1000;
