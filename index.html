@@ -598,6 +598,10 @@ button.rowitem:hover{background:var(--secondary)}
 /* lock-in fullscreen */
 .lockin{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg);z-index:40}
 .lockin-strict{background:#05070D;color:#E8EEF7}
+.lockin-strict .muted,.lockin-strict .txs.muted,.lockin-strict .txm.muted{color:#CBD5E1!important;opacity:1!important}
+.lockin-strict .nb-lock-actions button{color:#111827!important;opacity:1!important;-webkit-text-fill-color:#111827}
+.lockin-strict .btn-secondary{color:#111827!important;-webkit-text-fill-color:#111827;opacity:1!important}
+.lockin-strict .nb-lock-actions button:disabled{color:#475569!important;opacity:1!important}
 
 /* sub-page header */
 .hdr{
@@ -1915,7 +1919,7 @@ async function persistMusicState(){
 }
 async function getMusicSignedUrl(track){
   if(!track||!track.path)throw new Error('This track has not been uploaded to your cloud library.');
-  var result=await dbClient.storage.from(NB_MUSIC_BUCKET).createSignedUrl(track.path,12*60*60);
+  var allowedBucket=track.bucket==='user-study-files'?'user-study-files':NB_MUSIC_BUCKET;var result=await dbClient.storage.from(allowedBucket).createSignedUrl(track.path,12*60*60);
   if(result.error)throw result.error;
   var url=result.data&&result.data.signedUrl;
   if(!url)throw new Error('Supabase did not return a playback link.');
@@ -3150,7 +3154,7 @@ function lockSetup(s){
 }
 function lockRunner(s){
   var R=130,C=2*Math.PI*R;var pct=(LOCK.duration-LOCK.left)/LOCK.duration;var bg=LOCK.strict?'lockin lockin-strict':'lockin';
-  return '<div class="'+bg+'"><div class="hdr" style="border-color:rgba(255,255,255,.06)"><div class="grow minw"><h1 class="txl semi trunc" style="color:'+s.color+'">'+esc(s.code)+' · '+esc(s.name)+'</h1><p class="txs muted">'+(LOCK.strict?'Strict Mode · ':'')+(LOCK.mode==='room'?'Room Focus':'Solo Lock-In')+'</p></div>'+(LOCK.strict?'':'<button class="iconbtn" onclick="abandonLock()">'+ic('x',18)+'</button>')+'</div><div class="main fc aic jc" style="padding:24px"><div class="ring-wrap"><svg viewBox="0 0 300 300"><circle cx="150" cy="150" r="'+R+'" fill="none" stroke="rgba(148,163,184,.22)" stroke-width="14"/><circle id="ring" cx="150" cy="150" r="'+R+'" fill="none" stroke="'+s.color+'" stroke-width="14" stroke-linecap="round" stroke-dasharray="'+C+'" stroke-dashoffset="'+(C-pct*C)+'"/></svg><div class="ring-center"><span id="timerText" class="ring-time" style="color:'+s.color+'">'+fmtTime(LOCK.left)+'</span><span class="txs muted mt1">'+Math.round(LOCK.duration/60)+'-minute session</span></div></div><div class="f g4 aic mt6"><button class="iconbtn" style="height:56px;width:56px" onclick="resetLock()">'+ic('reset',22)+'</button><button class="playbtn" style="width:72px;height:72px;background:'+s.color+';box-shadow:0 10px 30px '+s.color+'55" onclick="toggleLockRun()">'+(LOCK.running?icf('pause',28):icf('play',28))+'</button><button class="iconbtn" style="height:56px;width:56px" onclick="'+(S.music.active==='local'?'musicTogglePlay()':'go(\'/music\')')+'">'+ic('headphones',22)+'</button></div><div class="card padc mt6" style="width:100%;max-width:340px"><div class="f g3 aic"><span class="iconbtn" style="background:rgba(167,139,250,.15);color:#A78BFA">'+ic('headphones',18)+'</span><div class="grow minw"><p class="txs muted">'+(currentTrackSub()||'Music')+'</p><p class="txm semi trunc">'+(currentTrackName()||'Nothing playing')+'</p></div>'+(S.music.active==='local'?'<button class="iconbtn" onclick="musicTogglePlay()">'+(S.music.playing?ic('pause',16):ic('play',16))+'</button>':'<button class="iconbtn" onclick="go(\'/music\')">'+ic('chevR',16)+'</button>')+'</div></div>'+(LOCK.strict?'<p class="txs muted mt5 center">Strict Mode active — stay with it until the timer ends.</p>':'')+'</div></div>';
+  return '<div class="'+bg+'"><div class="hdr" style="border-color:rgba(255,255,255,.06)"><div class="grow minw"><h1 class="txl semi trunc" style="color:'+s.color+'">'+esc(s.code)+' · '+esc(s.name)+'</h1><p class="txs muted">'+(LOCK.strict?'Strict Mode · ':'')+(LOCK.mode==='room'?'Room Focus':'Solo Lock-In')+'</p></div>'+(LOCK.strict?'':'<button class="iconbtn" onclick="abandonLock()">'+ic('x',18)+'</button>')+'</div><div class="main fc aic jc" style="padding:24px"><div class="ring-wrap"><svg viewBox="0 0 300 300"><circle cx="150" cy="150" r="'+R+'" fill="none" stroke="rgba(148,163,184,.22)" stroke-width="14"/><circle id="ring" cx="150" cy="150" r="'+R+'" fill="none" stroke="'+s.color+'" stroke-width="14" stroke-linecap="round" stroke-dasharray="'+C+'" stroke-dashoffset="'+(C-pct*C)+'"/></svg><div class="ring-center"><span id="timerText" class="ring-time" style="color:'+s.color+'">'+fmtTime(LOCK.left)+'</span><span class="txs muted mt1">'+Math.round(LOCK.duration/60)+'-minute session</span></div></div><div class="f g4 aic mt6"><button class="iconbtn" style="height:56px;width:56px" onclick="resetLock()">'+ic('reset',22)+'</button><button class="playbtn" style="width:72px;height:72px;background:'+s.color+';box-shadow:0 10px 30px '+s.color+'55" onclick="toggleLockRun()">'+(LOCK.running?icf('pause',28):icf('play',28))+'</button><button class="iconbtn" style="height:56px;width:56px" onclick="'+(S.music.active==='local'?'musicTogglePlay()':'go(\'/music\')')+'">'+ic('headphones',22)+'</button></div><div class="card padc mt6" style="width:100%;max-width:340px"><div class="f g3 aic"><span class="iconbtn" style="background:rgba(167,139,250,.15);color:#A78BFA">'+ic('headphones',18)+'</span><div class="grow minw"><p class="txs muted">'+(currentTrackSub()||'Music')+'</p><p class="txm semi trunc">'+(currentTrackName()||'Nothing playing')+'</p></div>'+(S.music.active==='local'?'<button class="iconbtn" onclick="musicTogglePlay()">'+(S.music.playing?icf('pause',16):icf('play',16))+'</button>':'<button class="iconbtn" onclick="go(\'/music\')">'+ic('chevR',16)+'</button>')+'</div></div>'+(LOCK.strict?'<p class="txs muted mt5 center">Strict Mode active — stay with it until the timer ends.</p>':'')+'</div></div>';
 }
 function lockDone(s){
   var mins=Math.round(LOCK.duration/60);
@@ -7021,6 +7025,8 @@ async function deleteRoomAny(id){
     result.sort(function (a, b) { return String(b.createdAt || '').localeCompare(String(a.createdAt || '')); });
     return result;
   }
+
+  window.nbListAllUserCloudFiles = listAllUserCloudFiles;
 
   function cloudFileRow(file, index) {
     var deleteButton = file.canDelete ? '<button type="button" class="btn btn-danger btn-sm" onclick="nbDeleteCloudFileAt(' + index + ')">Delete from cloud</button>' : '';
@@ -13128,6 +13134,85 @@ window.nbLockDurationValid=function(value){var n=Math.floor(Number(value));retur
   }
   if(S.auth&&S.auth.user&&S.auth.user.id)restoreForUser(S.auth.user.id);
   window.NEXTBYTE_LOCKIN_CLOCK={remainingSeconds:remainingSeconds,validDuration:window.nbLockDurationValid};
+})();
+</script>
+
+
+<script id="nextbyte-lockin-music-library">
+(function(){
+  'use strict';
+  if(window.NEXTBYTE_LOCKIN_MUSIC_LIBRARY)return;
+  window.NEXTBYTE_LOCKIN_MUSIC_LIBRARY=true;
+  var previewUrl=null;
+  function ext(name){var p=String(name||'').toLowerCase().split('.');return p.length>1?p.pop():'';}
+  function isAudio(file){return String(file.mime||'').toLowerCase().indexOf('audio/')===0||['mp3','m4a','aac','wav','ogg','oga','opus','flac','weba','webm','aif','aiff','3gp'].indexOf(ext(file.name))>=0;}
+  function escapeHtml(value){return esc(String(value==null?'':value));}
+  function close(){var el=document.getElementById('nbLockMusicLibrary');if(el)el.remove();if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}}
+  function open(){
+    if(!window.dbClient||!S.auth||!S.auth.user){toast('Sign in to browse your uploaded files.');return;}
+    close();
+    var overlay=document.createElement('div');overlay.id='nbLockMusicLibrary';overlay.className='nb-lock-library-overlay';
+    overlay.innerHTML='<section class="nb-lock-library"><header class="f jb aic g2"><div><h2 class="txl semi">Choose study music</h2><p class="txs muted mt1">All Files · Your authorized personal uploads</p></div><button type="button" class="iconbtn" id="nbLockLibraryClose" aria-label="Close music library">'+ic('x',18)+'</button></header><div class="nb-lock-library-body"><p id="nbLockLibraryStatus" class="txs muted">Loading your files…</p><div id="nbLockLibraryPreview" class="nb-lock-library-preview" hidden></div><div id="nbLockLibraryFiles" class="fc g2"></div></div></section>';
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click',function(event){if(event.target===overlay||event.target.closest('#nbLockLibraryClose'))close();});
+    load(overlay);
+  }
+  async function signedUrl(file){
+    var user=await nbRequireSupabaseUser();
+    if(!file||!file.path||!['user-music','user-study-files'].includes(file.bucket))throw new Error('This file is not in an accessible personal file location.');
+    if(String(file.path).split('/')[0]!==String(user.id))throw new Error('This file does not belong to your account.');
+    var result=await dbClient.storage.from(file.bucket).createSignedUrl(file.path,3600);
+    if(result.error)throw result.error;
+    if(!result.data||!result.data.signedUrl)throw new Error('Could not create a secure preview link.');
+    return result.data.signedUrl;
+  }
+  async function load(overlay){
+    var status=overlay.querySelector('#nbLockLibraryStatus'),host=overlay.querySelector('#nbLockLibraryFiles');
+    try{
+      if(typeof window.nbListAllUserCloudFiles!=='function')throw new Error('The cloud file library is unavailable. Refresh NEXTBYTE and try again.');
+      var files=await window.nbListAllUserCloudFiles();
+      var seen=Object.create(null);files=files.filter(function(file){var key=file.bucket+'|'+file.path;if(seen[key])return false;seen[key]=true;return true;});
+      status.textContent=files.length+' file(s) found in your personal cloud storage. Room files remain available only inside their authorized room.';
+      if(!files.length){host.innerHTML='<div class="empty"><p class="txm muted">No uploaded files were found.</p></div>';return;}
+      host.innerHTML=files.map(function(file,index){var audio=isAudio(file);return '<article class="card padc"><div class="f jb aic g2"><div class="grow minw"><p class="txm semi" style="overflow-wrap:anywhere">'+escapeHtml(file.name)+'</p><p class="txs muted mt1">'+escapeHtml(file.category||file.bucket)+' · '+escapeHtml(cloudSize(file.size))+'</p></div><span class="badge">'+(audio?'AUDIO':'FILE')+'</span></div><div class="f g2 mt2"><button type="button" class="btn btn-secondary btn-sm" data-preview="'+index+'">Preview</button>'+(audio?'<button type="button" class="btn btn-primary btn-sm" data-select="'+index+'">Use as music</button>':'')+'</div></article>';}).join('');
+      host.querySelectorAll('[data-preview]').forEach(function(button){button.addEventListener('click',function(){preview(files[Number(button.dataset.preview)],overlay);});});
+      host.querySelectorAll('[data-select]').forEach(function(button){button.addEventListener('click',function(){select(files[Number(button.dataset.select)]);});});
+    }catch(error){console.error('Lock-In file library failed:',error);status.textContent='Could not load your files: '+(error.message||'Check your sign-in and private Storage permissions.');}
+  }
+  async function preview(file,overlay){
+    var host=overlay.querySelector('#nbLockLibraryPreview');host.hidden=false;host.innerHTML='<p class="txs muted">Preparing secure preview…</p>';
+    try{
+      var url=await signedUrl(file),audio=isAudio(file),mime=String(file.mime||'');
+      if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}
+      if(audio)host.innerHTML='<p class="txm semi mb2">Preview: '+escapeHtml(file.name)+'</p><audio controls preload="metadata" style="width:100%" src="'+escapeHtml(url)+'"></audio><p class="txs muted mt2">Previewing does not select this track.</p>';
+      else if(mime.toLowerCase().indexOf('image/')===0||['png','jpg','jpeg','webp','gif'].indexOf(ext(file.name))>=0)host.innerHTML='<p class="txm semi mb2">Preview: '+escapeHtml(file.name)+'</p><img alt="'+escapeHtml(file.name)+'" src="'+escapeHtml(url)+'" style="max-width:100%;max-height:45vh;object-fit:contain;border-radius:12px"/>';
+      else if(mime.toLowerCase().indexOf('video/')===0||['mp4','webm','mov','m4v'].indexOf(ext(file.name))>=0)host.innerHTML='<p class="txm semi mb2">Preview: '+escapeHtml(file.name)+'</p><video controls playsinline style="width:100%;max-height:45vh" src="'+escapeHtml(url)+'"></video>';
+      else host.innerHTML='<p class="txm semi">Preview unavailable for this file type.</p><a class="btn btn-secondary btn-sm mt2" href="'+escapeHtml(url)+'" target="_blank" rel="noopener">Open file</a>';
+    }catch(error){host.innerHTML='<p class="txs" style="color:var(--destructive)">Preview failed: '+escapeHtml(error.message||'File access failed')+'</p>';}
+  }
+  async function select(file){
+    try{
+      var user=await nbRequireSupabaseUser();
+      if(!isAudio(file))throw new Error('Only supported audio files can be selected as music.');
+      if(String(file.path).split('/')[0]!==String(user.id))throw new Error('This file does not belong to your account.');
+      var track=(S.offlineMusic||[]).filter(function(item){return item.path===file.path&&item.bucket===file.bucket;})[0];
+      if(!track){track={id:'cloud_'+file.bucket.replace(/[^a-z0-9]/gi,'_')+'_'+btoa(unescape(encodeURIComponent(file.path))).replace(/[^a-z0-9]/gi,'').slice(0,24),name:file.name,title:file.name.slice(0,file.name.lastIndexOf('.')),artist:'Saved to your NEXTBYTE account',path:file.path,bucket:file.bucket,userId:user.id,size:file.size,mime:file.mime};S.offlineMusic.push(track);}
+      close();
+      await playLocalMusic(track.id,false);
+      if(S.music.active==='local'&&S.music.localId===track.id)toast('Selected '+track.name+' for your Lock-In session.');
+    }catch(error){console.error('Could not select Lock-In music:',error);toast('Could not select music: '+(error.message||'Playback failed'));}
+  }
+  window.nbLockOpenMusicLibrary=open;
+  var previousRunner=window.lockRunner;
+  if(typeof previousRunner==='function')window.lockRunner=function(subject){
+    var html=previousRunner(subject);
+    var button='<button type="button" class="btn btn-secondary btn-block mt2" onclick="nbLockOpenMusicLibrary()">'+ic('folderOpen',16)+' Choose music · All Files</button>';
+    var marker='<div class="nb-lock-actions mt3">';
+    if(html.indexOf(marker)>=0)html=html.replace(marker,button+marker);
+    else html=html.replace('</div></div>',button+'</div></div>');
+    return html;
+  };
+  var style=document.createElement('style');style.textContent='.nb-lock-library-overlay{position:fixed;inset:0;z-index:10050;background:rgba(2,6,23,.68);display:flex;align-items:flex-end;justify-content:center;padding:12px}.nb-lock-library{width:min(100%,620px);max-height:88dvh;display:flex;flex-direction:column;background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:20px;box-shadow:var(--shadow-lg);overflow:hidden}.nb-lock-library>header{padding:16px;border-bottom:1px solid var(--border)}.nb-lock-library-body{padding:14px;overflow:auto;overscroll-behavior:contain}.nb-lock-library-preview{padding:12px;margin:12px 0;border:1px solid var(--border);border-radius:14px;background:var(--bg)}.nb-lock-library-preview[hidden]{display:none}@media(min-width:700px){.nb-lock-library-overlay{align-items:center}.nb-lock-library{max-height:82vh}}';document.head.appendChild(style);
 })();
 </script>
 
