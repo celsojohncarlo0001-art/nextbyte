@@ -12950,6 +12950,7 @@ window.nbLockDurationValid=function(value){var n=Math.floor(Number(value));retur
   };
   window.lockRunner=function(subject){
     var html=oldRunner(subject);
+    if(LOCK.goal)html=html.replace('<div class="ring-wrap">','<div class="card padc mb3" style="width:100%;max-width:340px"><p class="txs semi muted">CURRENT FOCUS GOAL</p><p class="txm semi mt1">'+esc(LOCK.goal)+'</p></div><div class="ring-wrap">');
     if(LOCK.strict&&html.indexOf('<div class="main fc aic jc"')>=0)html=html.replace('<div class="main fc aic jc"','<button class="iconbtn" style="position:absolute;right:12px;top:8px;z-index:5" aria-label="End focus session" onclick="abandonLock()">'+ic('x',18)+'</button><div class="main fc aic jc"');
     var actions='<div class="nb-lock-actions mt3"><button type="button" onclick="nbLockToggleFullscreen()">⛶ Fullscreen</button><button type="button" onclick="nbLockToggleWake()">☼ '+(LOCK.wakeEnabled?'Screen awake on':'Keep screen awake')+'</button><button type="button" onclick="nbLockEnableNotifications()">♧ Notifications</button></div>';
     return html.replace('<div class="card padc mt6"',actions+'<div class="card padc mt6"');
