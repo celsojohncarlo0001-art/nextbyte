@@ -7,7 +7,7 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const serviceWorker = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-assert.ok(serviceWorker.includes("nextbyte-pwa-v46-lockin-focus"),
+assert.ok(serviceWorker.includes("nextbyte-pwa-v50-notes-advanced-editor"),
   'service worker cache version changes so installed apps receive the updated app shell');
 const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
 let enhancement = null;
