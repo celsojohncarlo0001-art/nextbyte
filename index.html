@@ -12884,6 +12884,7 @@ window.nbLockDurationValid=function(value){var n=Math.floor(Number(value));retur
   var timer=null,lastPersist=0,wakeHandle=null;
   var defaults={goal:'',breakEnabled:false,breakDuration:5,endsAt:null,wakeEnabled:false,startedAt:null,focusDuration:null};
   Object.keys(defaults).forEach(function(k){if(typeof LOCK[k]==='undefined')LOCK[k]=defaults[k];});
+  if(S.focus){if(typeof S.focus.completedCount!=='number')S.focus.completedCount=Array.isArray(S.sessions)?S.sessions.length:0;if(typeof S.focus.abandonedCount!=='number')S.focus.abandonedCount=0;}
   function userKey(){return 'nextbyte_lockin_v2_'+String(S.auth&&S.auth.user&&S.auth.user.id||'guest');}
   function snapshot(){return {subjectId:LOCK.subjectId,phase:LOCK.phase,duration:LOCK.duration,left:LOCK.left,running:LOCK.running,strict:LOCK.strict,chime:LOCK.chime,mode:LOCK.mode,roomId:LOCK.roomId,startedAt:LOCK.startedAt,endsAt:LOCK.endsAt,goal:LOCK.goal,breakEnabled:LOCK.breakEnabled,breakDuration:LOCK.breakDuration,wakeEnabled:LOCK.wakeEnabled,updatedAt:Date.now()};}
   function remainingSeconds(now){
@@ -12973,6 +12974,7 @@ window.nbLockDurationValid=function(value){var n=Math.floor(Number(value));retur
     if(LOCK.phase==='breakDone'){LOCK.duration=Number(LOCK.focusDuration)||LOCK.duration;LOCK.left=LOCK.duration;}
     var goal=document.getElementById('nbLockGoal');if(goal)LOCK.goal=String(goal.value||'').trim().slice(0,160);
     LOCK.focusDuration=LOCK.duration;
+    if(S.focus&&typeof S.focus==='object')S.focus.startedCount=(Number(S.focus.startedCount)||Number(S.focus.completedCount)||0)+1;
     var custom=document.getElementById('nbLockCustomDuration');
     if(custom&&Number(custom.value)!==Math.round(LOCK.duration/60)){var n=Math.floor(Number(custom.value));if(Number.isFinite(n)&&n>=5&&n<=240){LOCK.duration=n*60;LOCK.left=LOCK.duration;}}
     LOCK.endsAt=Date.now()+Math.max(1,Number(LOCK.left)||Number(LOCK.duration))*1000;
@@ -13039,8 +13041,9 @@ window.nbLockDurationValid=function(value){var n=Math.floor(Number(value));retur
   }
   window.mountLock=window.mountLock=mountAccurateTimer;
   window.completeLock=function(){
-    var goal=LOCK.goal||'',startedAt=LOCK.startedAt;
+    var goal=LOCK.goal||'',startedAt=LOCK.startedAt,wasLogged=!!LOCK._logged;
     var result=oldComplete();
+    if(!wasLogged&&LOCK._logged&&S.focus)S.focus.completedCount=(Number(S.focus.completedCount)||0)+1;
     if(S.sessions&&S.sessions[0]){
       S.sessions[0].goal=goal;
       S.sessions[0].startedAt=startedAt?new Date(startedAt).toISOString():null;
@@ -13066,8 +13069,21 @@ window.nbLockDurationValid=function(value){var n=Math.floor(Number(value));retur
     });
     var max=Math.max(1,...days.map(function(x){return x.seconds;}));
     var bars=days.map(function(x){return '<div style="flex:1;min-width:0;text-align:center"><span class="nb-lock-bar" style="display:block;height:'+Math.max(4,Math.round(x.seconds/max*64))+'px"></span><small>'+x.label+'</small></div>';}).join('');
-    var stats='<section class="nb-lock-stats-wrap"><div class="f jb aic"><div><h2 class="txl semi">Focus statistics</h2><p class="txs muted">Your completed Lock-In sessions</p></div><span class="tag">Last 7 days</span></div><div class="nb-lock-stats"><div class="nb-lock-stat"><span class="txs muted">Today</span><strong>'+fmtHours(todaySec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Last 7 days</span><strong>'+fmtHours(weekSec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Total focus time</span><strong>'+fmtHours(totalSec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Completed sessions</span><strong>'+sessions.length+'</strong></div></div><div class="card padc"><p class="txs semi muted">DAILY ACTIVITY</p><div class="nb-lock-week">'+bars+'</div></div></section>';
+    var periods={Morning:0,Afternoon:0,Evening:0};
+    sessions.forEach(function(session){var stamp=Date.parse(session.startedAt||'');if(!Number.isFinite(stamp))return;var hour=new Date(stamp).getHours();periods[hour<12?'Morning':hour<18?'Afternoon':'Evening']++;});
+    var bestPeriod=Object.keys(periods).sort(function(a,b){return periods[b]-periods[a];})[0];
+    var completed=Number(S.focus&&S.focus.completedCount)||sessions.length,abandoned=Number(S.focus&&S.focus.abandonedCount)||0,closed=completed+abandoned;
+    var completionRate=closed?Math.round(completed/closed*100)+'%':'—';
+    var stats='<section class="nb-lock-stats-wrap"><div class="f jb aic"><div><h2 class="txl semi">Focus statistics</h2><p class="txs muted">Your completed Lock-In sessions</p></div><span class="tag">Last 7 days</span></div><div class="nb-lock-stats"><div class="nb-lock-stat"><span class="txs muted">Today</span><strong>'+fmtHours(todaySec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Last 7 days</span><strong>'+fmtHours(weekSec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Total focus time</span><strong>'+fmtHours(totalSec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Completed sessions</span><strong>'+completed+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Completion rate</span><strong>'+completionRate+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Most productive period</span><strong style="font-size:16px">'+(periods[bestPeriod]?bestPeriod:'Not enough data')+'</strong></div></div><div class="card padc"><p class="txs semi muted">DAILY ACTIVITY</p><div class="nb-lock-week">'+bars+'</div></div></section>';
     return html.replace('<div class="pad">',stats+'<div class="pad">');
+  };
+  var priorConfirmSheet=window.confirmSheet;
+  if(typeof priorConfirmSheet==='function')window.confirmSheet=function(options){
+    if(options&&options.title==='Abandon this session?'&&typeof options.onConfirm==='function'){
+      var confirmAction=options.onConfirm;
+      options.onConfirm=function(){if(S.focus)S.focus.abandonedCount=(Number(S.focus.abandonedCount)||0)+1;var result=confirmAction();if(typeof save==='function')save();return result;};
+    }
+    return priorConfirmSheet(options);
   };
   window.render=function(){
     var result=oldRender();
