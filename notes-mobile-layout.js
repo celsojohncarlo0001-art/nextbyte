@@ -19,13 +19,13 @@ style.textContent=`
 @media(max-width:700px){
  .nb-notes-page-header{padding:10px 14px;min-height:64px}
  .nb-notes-layout{overflow:visible}
- .nb-notes-layout .nb-notes-drawer{position:fixed;left:0;top:calc(env(safe-area-inset-top,0px) + 76px);bottom:calc(env(safe-area-inset-bottom,0px) + 78px);width:min(86vw,340px);max-width:340px;min-width:0;z-index:10031;transform:translateX(-105%);visibility:hidden;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--border);border-left:0;border-radius:0 20px 20px 0;box-shadow:0 18px 55px rgba(15,23,42,.24);overflow:hidden}
+ .nb-notes-layout .nb-notes-drawer{position:absolute;left:0;top:0;bottom:0;width:min(86vw,340px);max-width:340px;min-width:0;z-index:10031;transform:translateX(-105%);visibility:hidden;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--border);border-left:0;border-radius:0 20px 20px 0;box-shadow:0 18px 55px rgba(15,23,42,.24);overflow:hidden}
  .nb-notes-layout.nb-notes-menu-open .nb-notes-drawer{transform:translateX(0);visibility:visible}
  .nb-notes-layout.nb-notes-menu-closed .nb-notes-drawer{width:min(86vw,340px);border:1px solid var(--border);border-left:0}
  .nb-notes-layout .nb-notes-drawer>*{visibility:visible}
  .nb-notes-drawer-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 14px 10px;border-bottom:1px solid var(--border);font-weight:700}
  .nb-notes-drawer-close{width:36px;height:36px;border:1px solid var(--border);border-radius:11px;background:var(--bg);color:var(--fg);font-size:20px}
- .nb-notes-overlay{display:none;position:fixed;inset:76px 0 calc(env(safe-area-inset-bottom,0px) + 78px);z-index:10030;background:rgba(2,6,23,.42);backdrop-filter:blur(1px)}
+ .nb-notes-overlay{display:none;position:absolute;inset:0;z-index:10030;background:rgba(2,6,23,.42);backdrop-filter:blur(1px)}
  .nb-notes-layout.nb-notes-menu-open .nb-notes-overlay{display:block}
  .nb-notes-layout .split-main{width:100%;max-width:100%;min-width:0}
  .nb-notes-layout .split-main>.hdr{min-height:60px;padding:12px 14px;gap:10px}
