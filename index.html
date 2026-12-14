@@ -13364,7 +13364,7 @@ var css=document.createElement('style');css.textContent='.nb-lock-library-overla
     var timer=null,origin=null,activeTag=null;
     function clearPress(){if(timer!==null)window.clearTimeout(timer);timer=null;origin=null;activeTag=null;}
     overlay.addEventListener('pointerdown',function(event){
-      var item=event.target.closest('.nb-tag-manager-item[data-removable="true"]');if(!item)return;
+      if(event.target.closest('[data-remove-tag]'))return;var item=event.target.closest('.nb-tag-manager-item[data-removable="true"]');if(!item)return;
       clearPress();activeTag=item.getAttribute('data-tag');origin={x:event.clientX,y:event.clientY};
       timer=window.setTimeout(function(){var tag=activeTag;clearPress();if(tag)requestRemove(tag);},600);
     });
