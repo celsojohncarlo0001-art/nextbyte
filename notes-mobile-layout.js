@@ -67,8 +67,10 @@ if(typeof originalNotes==='function'){
   var html=originalNotes.apply(this,arguments);
   html=html.replace('<div class="hdr"><div class="grow"><h1 class="txl semi">Notes</h1>',
    '<div class="hdr nb-notes-page-header"><button type="button" class="nb-notes-menu-trigger" aria-label="Open notes menu" aria-controls="nbNotesDrawer" aria-expanded="false" onclick="nbNotesToggleMenu()">☰</button><div class="grow"><h1 class="txl semi">Notes</h1>');
+  var mobile=!!(window.matchMedia&&window.matchMedia('(max-width: 700px)').matches);
+  var initialMenuClass=mobile?' nb-notes-menu-closed':'';
   html=html.replace('<div class="split"><div class="split-rail">',
-   '<div class="split nb-notes-layout nb-notes-menu-closed"><button type="button" class="nb-notes-overlay" aria-label="Close notes menu" onclick="nbNotesCloseMenu()"></button><div class="split-rail nb-notes-drawer" id="nbNotesDrawer"><div class="nb-notes-drawer-head"><span>Your notes</span><button type="button" class="nb-notes-drawer-close" aria-label="Close notes menu" onclick="nbNotesCloseMenu()">×</button></div>');
+   '<div class="split nb-notes-layout'+initialMenuClass+'"><button type="button" class="nb-notes-overlay" aria-label="Close notes menu" onclick="nbNotesCloseMenu()"></button><div class="split-rail nb-notes-drawer" id="nbNotesDrawer"><div class="nb-notes-drawer-head"><span>Your notes</span><button type="button" class="nb-notes-drawer-close" aria-label="Close notes menu" onclick="nbNotesCloseMenu()">×</button></div>');
   html=html.replace(/onclick="selectNote\(([^"]+)\)"/g,'onclick="selectNote($1);nbNotesCloseMenu()"');
   html=html.replace('<div style="flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px">',
    '<div class="nb-notes-editor-body" style="flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px">');
