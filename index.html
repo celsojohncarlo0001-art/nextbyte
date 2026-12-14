@@ -13144,7 +13144,7 @@ window.nbLockDurationValid=function(value){var n=Math.floor(Number(value));retur
   window.NEXTBYTE_LOCKIN_MUSIC_LIBRARY=true;
   var previewUrl=null;
   function ext(name){var p=String(name||'').toLowerCase().split('.');return p.length>1?p.pop():'';}
-  function isAudio(file){return /^audio\\//i.test(String(file.mime||''))||['mp3','m4a','aac','wav','ogg','oga','opus','flac','weba','webm','aif','aiff','3gp'].indexOf(ext(file.name))>=0;}
+  function isAudio(file){return String(file.mime||'').toLowerCase().indexOf('audio/')===0||['mp3','m4a','aac','wav','ogg','oga','opus','flac','weba','webm','aif','aiff','3gp'].indexOf(ext(file.name))>=0;}
   function escapeHtml(value){return esc(String(value==null?'':value));}
   function close(){var el=document.getElementById('nbLockMusicLibrary');if(el)el.remove();if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}}
   function open(){
@@ -13184,8 +13184,8 @@ window.nbLockDurationValid=function(value){var n=Math.floor(Number(value));retur
       var url=await signedUrl(file),audio=isAudio(file),mime=String(file.mime||'');
       if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}
       if(audio)host.innerHTML='<p class="txm semi mb2">Preview: '+escapeHtml(file.name)+'</p><audio controls preload="metadata" style="width:100%" src="'+escapeHtml(url)+'"></audio><p class="txs muted mt2">Previewing does not select this track.</p>';
-      else if(/^image\\//i.test(mime)||['png','jpg','jpeg','webp','gif'].indexOf(ext(file.name))>=0)host.innerHTML='<p class="txm semi mb2">Preview: '+escapeHtml(file.name)+'</p><img alt="'+escapeHtml(file.name)+'" src="'+escapeHtml(url)+'" style="max-width:100%;max-height:45vh;object-fit:contain;border-radius:12px"/>';
-      else if(/^video\\//i.test(mime)||['mp4','webm','mov','m4v'].indexOf(ext(file.name))>=0)host.innerHTML='<p class="txm semi mb2">Preview: '+escapeHtml(file.name)+'</p><video controls playsinline style="width:100%;max-height:45vh" src="'+escapeHtml(url)+'"></video>';
+      else if(mime.toLowerCase().indexOf('image/')===0||['png','jpg','jpeg','webp','gif'].indexOf(ext(file.name))>=0)host.innerHTML='<p class="txm semi mb2">Preview: '+escapeHtml(file.name)+'</p><img alt="'+escapeHtml(file.name)+'" src="'+escapeHtml(url)+'" style="max-width:100%;max-height:45vh;object-fit:contain;border-radius:12px"/>';
+      else if(mime.toLowerCase().indexOf('video/')===0||['mp4','webm','mov','m4v'].indexOf(ext(file.name))>=0)host.innerHTML='<p class="txm semi mb2">Preview: '+escapeHtml(file.name)+'</p><video controls playsinline style="width:100%;max-height:45vh" src="'+escapeHtml(url)+'"></video>';
       else host.innerHTML='<p class="txm semi">Preview unavailable for this file type.</p><a class="btn btn-secondary btn-sm mt2" href="'+escapeHtml(url)+'" target="_blank" rel="noopener">Open file</a>';
     }catch(error){host.innerHTML='<p class="txs" style="color:var(--destructive)">Preview failed: '+escapeHtml(error.message||'File access failed')+'</p>';}
   }
@@ -13195,7 +13195,7 @@ window.nbLockDurationValid=function(value){var n=Math.floor(Number(value));retur
       if(!isAudio(file))throw new Error('Only supported audio files can be selected as music.');
       if(String(file.path).split('/')[0]!==String(user.id))throw new Error('This file does not belong to your account.');
       var track=(S.offlineMusic||[]).filter(function(item){return item.path===file.path&&item.bucket===file.bucket;})[0];
-      if(!track){track={id:'cloud_'+file.bucket.replace(/[^a-z0-9]/gi,'_')+'_'+btoa(unescape(encodeURIComponent(file.path))).replace(/[^a-z0-9]/gi,'').slice(0,24),name:file.name,title:file.name.replace(/\\.[^.]+$/,''),artist:'Saved to your NEXTBYTE account',path:file.path,bucket:file.bucket,userId:user.id,size:file.size,mime:file.mime};S.offlineMusic.push(track);}
+      if(!track){track={id:'cloud_'+file.bucket.replace(/[^a-z0-9]/gi,'_')+'_'+btoa(unescape(encodeURIComponent(file.path))).replace(/[^a-z0-9]/gi,'').slice(0,24),name:file.name,title:file.name.slice(0,file.name.lastIndexOf('.')),artist:'Saved to your NEXTBYTE account',path:file.path,bucket:file.bucket,userId:user.id,size:file.size,mime:file.mime};S.offlineMusic.push(track);}
       close();
       await playLocalMusic(track.id,false);
       if(S.music.active==='local'&&S.music.localId===track.id)toast('Selected '+track.name+' for your Lock-In session.');
