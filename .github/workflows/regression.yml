@@ -35,6 +35,8 @@ jobs:
         run: node tests/music-storage-regression.test.cjs
       - name: Run music player and YouTube queue regression tests
         run: node tests/music-player-regression.test.cjs
+      - name: Run Lock-In focus regression tests
+        run: node tests/lockin-regression.test.cjs
       - name: Run whiteboard regression tests
         run: node tests/v44-whiteboard-regression.test.cjs
       - name: Run link preview regression tests
