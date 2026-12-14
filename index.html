@@ -3421,7 +3421,7 @@ function filteredNotes(){var q=UI.noteQuery.toLowerCase();return S.notes.filter(
 function railItems(list){if(!list.length)return '<p class="txs muted center" style="padding:24px 8px">No notes.</p>';return list.map(function(n){return '<button class="rail-item'+(n.id===UI.activeNoteId?' on':'')+'" onclick="selectNote(\''+n.id+'\')"><span class="stripe" style="background:'+n.color+'"></span><p class="txs semi trunc" style="padding-left:6px">'+esc(n.title)+'</p><p class="txs muted trunc" style="padding-left:6px;font-size:10px">'+esc(n.updatedAt)+'</p></button>';}).join('');}
 function noteEmpty(){return '<div class="empty" style="padding:40px 16px"><div class="em">📝</div><p class="txm muted">Select a note or create a new one.</p><button class="btn btn-sm mt4" style="background:#2563EB;color:#fff" onclick="newNote()">'+ic('plus',16)+' New note</button></div>';}
 function noteEditor(n){
-  var subs=S.subjects;var allTags=Array.from(new Set(['exam','formulas','graphs','series','mechanics','ux','research','review'].concat((S.settings&&S.settings.notesCategories)||[])));
+  var subs=S.subjects;var allTags=typeof nbGetAvailableNoteTags==='function'?nbGetAvailableNoteTags():Array.from(new Set(['exam','formulas','graphs','series','mechanics','uxresearch','review','hello'].concat((S.settings&&S.settings.notesCategories)||[])));
   return '<div class="hdr" style="height:auto;padding:10px 14px"><div class="grow minw"><input id="noteTitle" value="'+esc(n.title)+'" oninput="scheduleSave()" style="background:none;border:none;outline:none;font-size:16px;font-weight:700;width:100%;font-family:Poppins,Inter,sans-serif" placeholder="Untitled note"/></div><span id="saveState" class="autosave saved">'+ic('check',12)+' Saved</span></div><div style="flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px"><div class="f g2 wrapf"><select id="noteSubject" class="input" style="height:34px;border-radius:10px;font-size:12px;width:auto" onchange="changeNoteSubject(this.value)">'+subs.map(function(s){return '<option value="'+s.id+'"'+(n.subjectId===s.id?' selected':'')+'>'+esc(s.code)+'</option>';}).join('')+'</select><select id="noteVis" class="input" style="height:34px;border-radius:10px;font-size:12px;width:auto" onchange="changeNoteVis(this.value)"><option value="personal"'+(n.visibility==='personal'?' selected':'')+'>Personal</option><option value="room"'+(n.visibility==='room'?' selected':'')+'>Room Shared</option></select><div class="f g1">'+['#2563EB','#A78BFA','#2DD4BF','#FBBF24','#FF7A7A','#34D399'].map(function(c){return '<button class="swatch'+(n.color===c?' on':'')+'" style="background:'+c+';height:26px;width:26px" onclick="setNoteColor(\''+c+'\')"></button>';}).join('')+'</div></div><div class="f g1 wrapf">'+allTags.map(function(t){var on=n.tags.indexOf(t)>=0;return '<button class="tag" style="'+(on?'background:'+n.color+'22;color:'+n.color:'')+'" onclick="toggleTag(\''+t+'\')">'+esc(t)+'</button>';}).join('')+'</div><section class="nb-note-typography"><div class="nb-note-toolbar-row"><label>Font <select onchange="nbSetTypography(\'fontFamily\',this.value)"><option>Inter</option><option>Arial</option><option>Roboto</option><option>Poppins</option><option>Georgia</option><option>Times New Roman</option><option>Verdana</option><option>Monospace</option></select></label><label>Size <select onchange="nbSetTypography(\'fontSize\',this.value)"><option>12</option><option>14</option><option selected>16</option><option>18</option><option>20</option><option>24</option><option>28</option><option>32</option></select></label><label>Text <input type="color" onchange="nbSetTypography(\'textColor\',this.value)"/></label></div><div class="nb-note-tools"><button type="button" onclick="nbNoteFormat(\'bold\')"><b>B</b></button><button type="button" onclick="nbNoteFormat(\'italic\')"><i>I</i></button><button type="button" onclick="nbNoteFormat(\'underline\')"><u>U</u></button><button type="button" onclick="nbNoteFormat(\'strike\')"><s>S</s></button><button type="button" onclick="nbNoteFormat(\'h1\')">H1</button><button type="button" onclick="nbNoteFormat(\'h2\')">H2</button><button type="button" onclick="nbNoteFormat(\'ul\')">• List</button><button type="button" onclick="nbNoteFormat(\'ol\')">1. List</button><button type="button" onclick="nbNoteFormat(\'quote\')">Quote</button><button type="button" onclick="nbInsertMenu()">+ Insert</button><button type="button" onclick="nbAddNoteCategory()">+ Tag</button><button type="button" onclick="nbManageNoteCategories()">Manage tags</button></div></section><textarea id="noteEditor" class="input" style="flex:1;min-height:280px;font-family:'+esc((n.typography&&n.typography.fontFamily)||'Monospace')+';font-size:'+Number((n.typography&&n.typography.fontSize)||16)+'px;color:'+esc((n.typography&&n.typography.textColor)||'var(--fg)')+'" oninput="scheduleSave()" placeholder="# Heading&#10;&#10;Write in Markdown…">'+esc(n.content)+'</textarea><div class="f jb aic"><span class="txs muted">'+esc(n.updatedAt)+'</span><button class="btn btn-sm" style="background:rgba(239,68,68,.1);color:#EF4444;height:34px" onclick="deleteNote(\''+n.id+'\')">'+ic('trash',14)+' Delete</button></div></div>';
 }
 /* FIX 1: dirty-check when leaving a note */
@@ -13235,6 +13235,148 @@ var css=document.createElement('style');css.textContent='.nb-lock-library-overla
 })();
 </script>
 
-<script id="nb-notes-advanced-functions">(function(){function getNote(){return (S.notes||[]).find(function(n){return String(n.id)===String(UI.activeNoteId);});}function getEditor(){return document.getElementById("noteEditor");}window.nbSetTypography=function(key,value){var n=getNote(),e=getEditor();if(!n||!e)return;n.typography=n.typography||{};n.typography[key]=key==="fontSize"?Number(value):value;if(key==="fontFamily")e.style.fontFamily=value;if(key==="fontSize")e.style.fontSize=Number(value)+"px";if(key==="textColor")e.style.color=value;save();};window.nbNoteFormat=function(cmd){var e=getEditor();if(!e)return;var a=e.selectionStart,b=e.selectionEnd,v=e.value,sel=v.slice(a,b),pre="",post="";if(cmd==="bold"){pre="**";post="**";}if(cmd==="italic"){pre="*";post="*";}if(cmd==="underline"){pre="<u>";post="</u>";}if(cmd==="strike"){pre="~~";post="~~";}if(cmd==="quote")pre="> ";if(cmd==="h1"||cmd==="h2"){var st=v.lastIndexOf("\n",a-1)+1,en=v.indexOf("\n",b);if(en<0)en=v.length;var mark=cmd==="h1"?"# ":"## ";e.setRangeText(mark+v.slice(st,en),st,en,"select");e.focus();scheduleSave();return;}if(cmd==="ul"||cmd==="ol")pre=cmd==="ul"?"- ":"1. ";if(!sel)sel="text";e.setRangeText(pre+sel+post,a,b,"select");e.focus();scheduleSave();};window.nbInsertMenu=function(){var opts=["Heading","Subheading","Paragraph","Bullet list","Numbered list","Checklist","Formula","Equation","Definition","Important concept","Exam question","Answer and explanation","Study reminder","Research reference","Table","Graph placeholder","Image reference","Code block","Divider"];var choice=prompt("Choose content to insert at the cursor:\n"+opts.map(function(x,i){return (i+1)+". "+x;}).join("\n"));if(choice===null)return;var blocks=["\n## New heading\n","\n### New subheading\n","\nWrite your paragraph here.\n","\n- List item\n","\n1. List item\n","\n- [ ] Task to complete\n","\nFormula: $a^2 + b^2 = c^2$\nExplanation: add details here.\n","\nEquation: x = (-b ± √(b² - 4ac)) / 2a\n","\n**Definition:** add the meaning here.\n","\n**Important concept:** explain the key idea.\n","\n**Exam question:** write your question.\n","\n**Answer and explanation:** write your answer.\n","\n> Study reminder: add a reminder.\n","\n**Reference:** author, title, year, source.\n","\n| Topic | Notes |\n| --- | --- |\n| Example | Add details |\n","\n[Graph placeholder: describe data and axes]\n","\n[Image reference: add an image URL or description]\n","\n```text\nWrite code here\n```\n","\n---\n"];var i=Number(choice)-1,e=getEditor();if(!e||!Number.isInteger(i)||i<0||i>=blocks.length)return;var a=e.selectionStart,b=e.selectionEnd;e.setRangeText(blocks[i],a,b,"end");e.focus();scheduleSave();};window.nbAddNoteCategory=function(){var t=prompt("New category name");if(!t)return;t=t.trim().toLowerCase();if(!t)return;S.settings.notesCategories=Array.isArray(S.settings.notesCategories)?S.settings.notesCategories:[];if(!S.settings.notesCategories.includes(t))S.settings.notesCategories.push(t);var n=getNote();if(n){n.tags=Array.isArray(n.tags)?n.tags:[];if(!n.tags.includes(t))n.tags.push(t);}save();render();};window.nbManageNoteCategories=function(){var a=S.settings.notesCategories||[],choice=prompt("Custom categories:\n"+a.map(function(x,i){return (i+1)+". "+x;}).join("\n")+"\nEnter number to rename or remove");if(choice===null)return;var i=Number(choice)-1;if(!Number.isInteger(i)||i<0||i>=a.length)return;var old=a[i],action=prompt("R = rename, D = delete");if(action&&action.toLowerCase()==="r"){var next=prompt("New name",old);if(next&&next.trim()){next=next.trim().toLowerCase();a[i]=next;(S.notes||[]).forEach(function(n){n.tags=(n.tags||[]).map(function(x){return x===old?next:x;});});}}else if(action&&action.toLowerCase()==="d"&&confirm("Remove this category from all notes?")){a.splice(i,1);(S.notes||[]).forEach(function(n){n.tags=(n.tags||[]).filter(function(x){return x!==old;});});}save();render();};})();</script></body>
+<script id="nb-notes-advanced-functions">(function(){function getNote(){return (S.notes||[]).find(function(n){return String(n.id)===String(UI.activeNoteId);});}function getEditor(){return document.getElementById("noteEditor");}window.nbSetTypography=function(key,value){var n=getNote(),e=getEditor();if(!n||!e)return;n.typography=n.typography||{};n.typography[key]=key==="fontSize"?Number(value):value;if(key==="fontFamily")e.style.fontFamily=value;if(key==="fontSize")e.style.fontSize=Number(value)+"px";if(key==="textColor")e.style.color=value;save();};window.nbNoteFormat=function(cmd){var e=getEditor();if(!e)return;var a=e.selectionStart,b=e.selectionEnd,v=e.value,sel=v.slice(a,b),pre="",post="";if(cmd==="bold"){pre="**";post="**";}if(cmd==="italic"){pre="*";post="*";}if(cmd==="underline"){pre="<u>";post="</u>";}if(cmd==="strike"){pre="~~";post="~~";}if(cmd==="quote")pre="> ";if(cmd==="h1"||cmd==="h2"){var st=v.lastIndexOf("\n",a-1)+1,en=v.indexOf("\n",b);if(en<0)en=v.length;var mark=cmd==="h1"?"# ":"## ";e.setRangeText(mark+v.slice(st,en),st,en,"select");e.focus();scheduleSave();return;}if(cmd==="ul"||cmd==="ol")pre=cmd==="ul"?"- ":"1. ";if(!sel)sel="text";e.setRangeText(pre+sel+post,a,b,"select");e.focus();scheduleSave();};window.nbInsertMenu=function(){var opts=["Heading","Subheading","Paragraph","Bullet list","Numbered list","Checklist","Formula","Equation","Definition","Important concept","Exam question","Answer and explanation","Study reminder","Research reference","Table","Graph placeholder","Image reference","Code block","Divider"];var choice=prompt("Choose content to insert at the cursor:\n"+opts.map(function(x,i){return (i+1)+". "+x;}).join("\n"));if(choice===null)return;var blocks=["\n## New heading\n","\n### New subheading\n","\nWrite your paragraph here.\n","\n- List item\n","\n1. List item\n","\n- [ ] Task to complete\n","\nFormula: $a^2 + b^2 = c^2$\nExplanation: add details here.\n","\nEquation: x = (-b ± √(b² - 4ac)) / 2a\n","\n**Definition:** add the meaning here.\n","\n**Important concept:** explain the key idea.\n","\n**Exam question:** write your question.\n","\n**Answer and explanation:** write your answer.\n","\n> Study reminder: add a reminder.\n","\n**Reference:** author, title, year, source.\n","\n| Topic | Notes |\n| --- | --- |\n| Example | Add details |\n","\n[Graph placeholder: describe data and axes]\n","\n[Image reference: add an image URL or description]\n","\n```text\nWrite code here\n```\n","\n---\n"];var i=Number(choice)-1,e=getEditor();if(!e||!Number.isInteger(i)||i<0||i>=blocks.length)return;var a=e.selectionStart,b=e.selectionEnd;e.setRangeText(blocks[i],a,b,"end");e.focus();scheduleSave();};window.nbAddNoteCategory=function(){var t=prompt("New category name");if(!t)return;t=t.trim().toLowerCase();if(!t)return;S.settings.notesCategories=Array.isArray(S.settings.notesCategories)?S.settings.notesCategories:[];if(!S.settings.notesCategories.includes(t))S.settings.notesCategories.push(t);var n=getNote();if(n){n.tags=Array.isArray(n.tags)?n.tags:[];if(!n.tags.includes(t))n.tags.push(t);}save();render();};window.nbManageNoteCategories=function(){var a=S.settings.notesCategories||[],choice=prompt("Custom categories:\n"+a.map(function(x,i){return (i+1)+". "+x;}).join("\n")+"\nEnter number to rename or remove");if(choice===null)return;var i=Number(choice)-1;if(!Number.isInteger(i)||i<0||i>=a.length)return;var old=a[i],action=prompt("R = rename, D = delete");if(action&&action.toLowerCase()==="r"){var next=prompt("New name",old);if(next&&next.trim()){next=next.trim().toLowerCase();a[i]=next;(S.notes||[]).forEach(function(n){n.tags=(n.tags||[]).map(function(x){return x===old?next:x;});});}}else if(action&&action.toLowerCase()==="d"&&confirm("Remove this category from all notes?")){a.splice(i,1);(S.notes||[]).forEach(function(n){n.tags=(n.tags||[]).filter(function(x){return x!==old;});});}save();render();};})();</script>
+<style id="nb-notes-toolbar-tag-fix">
+.nb-tag-manager-overlay{position:fixed;inset:0;z-index:10050;background:rgba(2,6,23,.58);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+.nb-tag-manager-dialog{width:min(100%,520px);max-height:min(82dvh,680px);overflow:auto;background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:18px;box-shadow:0 24px 80px rgba(0,0,0,.28);padding:18px;box-sizing:border-box}
+.nb-tag-manager-head{display:flex;align-items:flex-start;gap:12px;justify-content:space-between;margin-bottom:8px}
+.nb-tag-manager-head h2{font-size:18px;font-weight:750;margin:0}
+.nb-tag-manager-close{border:1px solid var(--border);background:var(--bg);color:var(--fg);border-radius:10px;min-width:38px;min-height:38px;font-size:20px;cursor:pointer}
+.nb-tag-manager-help{font-size:13px;line-height:1.5;color:var(--muted-fg);margin:0 0 14px}
+.nb-tag-manager-list{display:grid;gap:8px}
+.nb-tag-manager-item{display:flex;align-items:center;gap:10px;justify-content:space-between;min-height:48px;border:1px solid var(--border);border-radius:12px;padding:7px 9px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.nb-tag-manager-name{font-size:14px;font-weight:650;overflow-wrap:anywhere}
+.nb-tag-manager-actions{display:flex;align-items:center;gap:8px}
+.nb-tag-manager-protected{font-size:11px;color:var(--muted-fg)}
+.nb-tag-manager-remove{border:1px solid rgba(239,68,68,.32);background:rgba(239,68,68,.08);color:#dc2626;border-radius:9px;padding:7px 10px;min-height:34px;font-size:12px;font-weight:700}
+.nb-tag-manager-footer{display:flex;justify-content:flex-end;margin-top:16px}
+.nb-tag-manager-done{border:0;border-radius:10px;background:var(--primary);color:white;padding:10px 16px;font-weight:700;min-height:40px}
+.nb-note-tools button{touch-action:manipulation}
+@media(max-width:520px){.nb-tag-manager-overlay{align-items:flex-end;padding:8px}.nb-tag-manager-dialog{width:100%;max-height:88dvh;border-radius:18px 18px 12px 12px;padding:15px}.nb-tag-manager-item{min-height:52px}}
+</style>
+<script id="nb-notes-toolbar-tag-fix-js">
+(function(){
+  var removableTags=['exam','formulas','graphs','series','mechanics','uxresearch','review','hello'];
+  function getNote(){return (S.notes||[]).find(function(n){return String(n.id)===String(UI.activeNoteId);});}
+  function getEditor(){return document.getElementById('noteEditor');}
+  function escText(value){return typeof esc==='function'?esc(String(value)):String(value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  window.nbGetAvailableNoteTags=function(){
+    var custom=Array.isArray(S.settings&&S.settings.notesCategories)?S.settings.notesCategories:[];
+    var legacy=['ux','research'].filter(function(tag){return custom.indexOf(tag)>=0||(S.notes||[]).some(function(n){return Array.isArray(n.tags)&&n.tags.indexOf(tag)>=0;});});
+    var removed=Array.isArray(S.settings&&S.settings.notesRemovedCategories)?S.settings.notesRemovedCategories:[];
+    return Array.from(new Set(removableTags.concat(legacy,custom))).filter(function(tag){return removed.indexOf(tag)<0;});
+  };
+  window.nbSetTypography=function(key,value){
+    var n=getNote(),e=getEditor();if(!n||!e)return;
+    n.typography=n.typography||{};n.typography[key]=key==='fontSize'?Number(value):value;
+    if(key==='fontFamily')e.style.fontFamily=value;
+    if(key==='fontSize')e.style.fontSize=Number(value)+'px';
+    if(key==='textColor')e.style.color=value;
+    save();
+  };
+  window.nbNoteFormat=function(cmd){
+    var e=getEditor();if(!e)return;
+    var value=e.value,start=e.selectionStart,end=e.selectionEnd;
+    if(cmd==='bold'||cmd==='italic'||cmd==='underline'||cmd==='strike'){
+      var markers={bold:['**','**'],italic:['*','*'],underline:['<u>','</u>'],strike:['~~','~~']}[cmd];
+      var before=markers[0],after=markers[1],selected=value.slice(start,end);
+      if(start===end){
+        e.setRangeText(before+after,start,end,'end');
+        e.setSelectionRange(start+before.length,start+before.length);
+      }else if(value.slice(start-before.length,start)===before&&value.slice(end,end+after.length)===after){
+        e.setRangeText(selected,start-before.length,end+after.length,'select');
+        e.setSelectionRange(start-before.length,start-before.length+selected.length);
+      }else{
+        e.setRangeText(before+selected+after,start,end,'select');
+        e.setSelectionRange(start+before.length,start+before.length+selected.length);
+      }
+      e.focus();scheduleSave();return;
+    }
+    var lineStart=value.lastIndexOf('\n',Math.max(0,start-1))+1;
+    var lineEnd=value.indexOf('\n',end);if(lineEnd<0)lineEnd=value.length;
+    if(cmd==='h1'||cmd==='h2'){
+      var block=value.slice(lineStart,lineEnd),marker=cmd==='h1'?'# ':'## ';
+      var replacement=block.split('\n').map(function(line){return marker+line.replace(/^#{1,6}\s+/,'');}).join('\n');
+      e.setRangeText(replacement,lineStart,lineEnd,'select');
+      e.setSelectionRange(lineStart,lineStart+replacement.length);
+      e.focus();scheduleSave();return;
+    }
+    if(cmd==='ul'||cmd==='ol'||cmd==='quote'){
+      var a=start,b=end,blockText=value.slice(start,end);
+      if(start===end){a=lineStart;b=lineEnd;blockText=value.slice(a,b);}
+      var lines=blockText.split('\n'),prefix=cmd==='ul'?'- ':cmd==='ol'?'1. ':'> ';
+      var re=cmd==='ul'?/^- /:cmd==='ol'?/^\d+\. /:/^> /;
+      var remove=lines.length>0&&lines.every(function(line){return re.test(line);});
+      var output=lines.map(function(line){return remove?line.replace(re,''):prefix+line;}).join('\n');
+      e.setRangeText(output,a,b,'select');e.setSelectionRange(a,a+output.length);
+      e.focus();scheduleSave();
+    }
+  };
+  window.nbInsertMenu=function(){
+    var options=['Heading','Subheading','Paragraph','Bullet list','Numbered list','Checklist','Formula','Equation','Definition','Important concept','Exam question','Answer and explanation','Study reminder','Research reference','Table','Graph placeholder','Image reference','Code block','Divider'];
+    var choice=window.prompt('Choose content to insert at the cursor:\n'+options.map(function(x,i){return (i+1)+'. '+x;}).join('\n'));
+    if(choice===null)return;
+    var blocks=['\n# New heading\n','\n## New subheading\n','\nWrite your paragraph here.\n','\n- List item\n','\n1. List item\n','\n- [ ] Task to complete\n','\nFormula: $a^2 + b^2 = c^2$\nExplanation: add details here.\n','\nEquation: x = (-b ± √(b² - 4ac)) / 2a\n','\n**Definition:** add the meaning here.\n','\n**Important concept:** explain the key idea.\n','\n**Exam question:** write your question.\n','\n**Answer and explanation:** write your answer.\n','\n> Study reminder: add a reminder.\n','\n**Reference:** author, title, year, source.\n','\n| Topic | Notes |\n| --- | --- |\n| Example | Add details |\n','\n[Graph placeholder: describe data and axes]\n','\n[Image reference: add an image URL or description]\n','\nCode block:\nWrite code here\n','\n---\n'];
+    var index=Number(choice)-1,e=getEditor();if(!e||!Number.isInteger(index)||index<0||index>=blocks.length)return;
+    var a=e.selectionStart,b=e.selectionEnd;e.setRangeText(blocks[index],a,b,'end');e.focus();scheduleSave();
+  };
+  window.nbAddNoteCategory=function(){
+    var value=window.prompt('New tag name');if(!value)return;
+    var tag=value.trim().toLowerCase();if(!tag)return;
+    S.settings.notesCategories=Array.isArray(S.settings.notesCategories)?S.settings.notesCategories:[];
+    S.settings.notesRemovedCategories=Array.isArray(S.settings.notesRemovedCategories)?S.settings.notesRemovedCategories:[];
+    S.settings.notesRemovedCategories=S.settings.notesRemovedCategories.filter(function(x){return x!==tag;});
+    if(removableTags.indexOf(tag)<0&&S.settings.notesCategories.indexOf(tag)<0)S.settings.notesCategories.push(tag);
+    var note=getNote();if(note){note.tags=Array.isArray(note.tags)?note.tags:[];if(note.tags.indexOf(tag)<0)note.tags.push(tag);}
+    save();render();
+  };
+  function closeDialog(){var node=document.getElementById('nbTagManagerOverlay');if(node)node.remove();document.removeEventListener('keydown',onKey,true);}
+  function onKey(event){if(event.key==='Escape')closeDialog();}
+  function requestRemove(tag){
+    if(removableTags.indexOf(tag)<0)return;
+    if(!window.confirm('Remove the tag "'+tag+'" from Manage tags and from its note assignments? Notes and written content will be preserved.'))return;
+    S.settings.notesCategories=Array.isArray(S.settings.notesCategories)?S.settings.notesCategories:[];
+    S.settings.notesRemovedCategories=Array.isArray(S.settings.notesRemovedCategories)?S.settings.notesRemovedCategories:[];
+    if(S.settings.notesRemovedCategories.indexOf(tag)<0)S.settings.notesRemovedCategories.push(tag);
+    S.settings.notesCategories=S.settings.notesCategories.filter(function(x){return x!==tag;});
+    (S.notes||[]).forEach(function(note){note.tags=Array.isArray(note.tags)?note.tags.filter(function(x){return x!==tag;}):[];});
+    save();render();renderDialog();
+  }
+  function renderDialog(){
+    var overlay=document.getElementById('nbTagManagerOverlay');if(!overlay)return;
+    var tags=window.nbGetAvailableNoteTags();
+    var rows=tags.map(function(tag){
+      var canRemove=removableTags.indexOf(tag)>=0;
+      return '<div class="nb-tag-manager-item" data-tag="'+escText(tag)+'" data-removable="'+(canRemove?'true':'false')+'"><span class="nb-tag-manager-name">'+escText(tag)+'</span><span class="nb-tag-manager-actions">'+(canRemove?'<button type="button" class="nb-tag-manager-remove" data-remove-tag="'+escText(tag)+'" aria-label="Remove '+escText(tag)+'">Remove</button>':'<span class="nb-tag-manager-protected">Protected</span>')+'</span></div>';
+    }).join('');
+    var list=overlay.querySelector('.nb-tag-manager-list');
+    if(list)list.innerHTML=rows||'<p class="nb-tag-manager-help">No available tags.</p>';
+  }
+  window.nbManageNoteCategories=function(){
+    closeDialog();
+    var overlay=document.createElement('div');overlay.id='nbTagManagerOverlay';overlay.className='nb-tag-manager-overlay';
+    overlay.innerHTML='<section class="nb-tag-manager-dialog" role="dialog" aria-modal="true" aria-labelledby="nbTagManagerTitle"><header class="nb-tag-manager-head"><div><h2 id="nbTagManagerTitle">Manage tags</h2></div><button type="button" class="nb-tag-manager-close" data-close-tag-manager aria-label="Close">×</button></header><p class="nb-tag-manager-help">Only exam, formulas, graphs, series, mechanics, uxresearch, review, and hello can be removed here. Press and hold a removable tag or use its Remove button. Other tags are protected.</p><div class="nb-tag-manager-list"></div><footer class="nb-tag-manager-footer"><button type="button" class="nb-tag-manager-done" data-close-tag-manager>Done</button></footer></section>';
+    document.body.appendChild(overlay);renderDialog();
+    overlay.addEventListener('click',function(event){
+      if(event.target===overlay||event.target.closest('[data-close-tag-manager]')){closeDialog();return;}
+      var remove=event.target.closest('[data-remove-tag]');if(remove)requestRemove(remove.getAttribute('data-remove-tag'));
+    });
+    var timer=null,origin=null,activeTag=null;
+    function clearPress(){if(timer!==null)window.clearTimeout(timer);timer=null;origin=null;activeTag=null;}
+    overlay.addEventListener('pointerdown',function(event){
+      var item=event.target.closest('.nb-tag-manager-item[data-removable="true"]');if(!item)return;
+      clearPress();activeTag=item.getAttribute('data-tag');origin={x:event.clientX,y:event.clientY};
+      timer=window.setTimeout(function(){var tag=activeTag;clearPress();if(tag)requestRemove(tag);},600);
+    });
+    ['pointerup','pointercancel','pointerleave'].forEach(function(type){overlay.addEventListener(type,clearPress);});
+    overlay.addEventListener('pointermove',function(event){if(!origin||timer===null)return;if(Math.abs(event.clientX-origin.x)>12||Math.abs(event.clientY-origin.y)>12)clearPress();});
+    overlay.addEventListener('contextmenu',function(event){if(event.target.closest('.nb-tag-manager-item[data-removable="true"]'))event.preventDefault();});
+    document.addEventListener('keydown',onKey,true);
+    var close=overlay.querySelector('[data-close-tag-manager]');if(close)close.focus();
+  };
+})();
+</script>
+
+</body>
 <!-- NEXTBYTE Notes advanced editor preview build: typography and category preferences are stored in the existing workspace state. -->
 </html>
