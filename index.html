@@ -1351,7 +1351,7 @@ html.dark .nb-youtube-add-card{background:#111C31;border-color:#263752}
 .nb-notes-overlay{display:none}
 .nb-notes-editor-pane .swatch{flex-shrink:0}
 @media(max-width:760px){
- .nb-notes-workspace{height:100%;height:100dvh;max-height:100%;padding-bottom:env(safe-area-inset-bottom);box-sizing:border-box}
+ .nb-notes-workspace{height:100%;min-height:0;max-height:100%;padding-bottom:env(safe-area-inset-bottom);box-sizing:border-box}
  .nb-notes-drawer{position:absolute;inset:0 auto 0 0;width:min(86vw,330px);max-width:calc(100vw - 52px);height:100%;transform:translateX(-105%);box-shadow:none}
  .nb-notes-drawer.open{transform:translateX(0);box-shadow:18px 0 48px rgba(15,23,42,.20)}
  .nb-notes-overlay{position:absolute;inset:0;border:0;background:rgba(2,6,23,.42);z-index:11;display:block;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -3415,7 +3415,7 @@ async function selectNote(id){
 }
 
 function onNoteSearch(v){UI.noteQuery=v;var list=filteredNotes();var rail=document.getElementById('noteRail');if(rail)rail.innerHTML=railItems(list);}
-function setNoteFilter(f){UI.noteFilter=f;render();}
+function setNoteFilter(f){UI.noteFilter=f;render();nbSyncNotesDrawer();}
 function setNoteColor(c){var n=S.notes.filter(function(x){return x.id===UI.activeNoteId;})[0];if(!n)return;n.color=c;save();render();}
 function changeNoteSubject(id){var n=S.notes.filter(function(x){return x.id===UI.activeNoteId;})[0];if(!n)return;n.subjectId=id;save();render();}
 function changeNoteVis(v){var n=S.notes.filter(function(x){return x.id===UI.activeNoteId;})[0];if(!n)return;n.visibility=v;save();render();}
