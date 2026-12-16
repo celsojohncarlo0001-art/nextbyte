@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const CACHE_VERSION = 'nextbyte-pwa-v52-notes-editor-reliability';
+const CACHE_VERSION = 'nextbyte-pwa-v53-notes-rich-editor';
 const PDFJS_ASSET_CACHE = 'nexbyte-pdfjs-assets-6-5-438';
 const PDFJS_ASSET_PREFIX = '/npm/pdfjs-dist@6.5.438/';
 const SUPABASE_CONFIG_PATH = new URL('./supabase-config.js', self.registration.scope).pathname;
