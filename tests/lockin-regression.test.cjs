@@ -7,7 +7,7 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const serviceWorker = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-const cacheVersion = serviceWorker.match(/const CACHE_VERSION = ['"]nextbyte-pwa-v(\\d+)-[a-z0-9-]+['"];/);
+const cacheVersion = serviceWorker.match(/const CACHE_VERSION = ['"]nextbyte-pwa-v(\d+)-[a-z0-9-]+['"];/);
 assert.ok(cacheVersion, 'service worker defines a versioned NEXTBYTE app-shell cache');
 assert.ok(Number(cacheVersion[1]) >= 53,
   'service worker cache version includes the current Notes rich-editor refresh and later app-shell updates');
