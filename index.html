@@ -13580,6 +13580,43 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 </script>
 
+<script id="nb-notes-rich-editor-controls-v1">
+(function(){
+function setup(){
+ var source=document.getElementById('noteEditor'),rich=document.getElementById('nbRichNoteEditor');if(!source||!rich)return;
+ var toolbar=source.parentElement&&source.parentElement.querySelector('.nb-note-tools');if(!toolbar||toolbar.dataset.extraRichBound)return;toolbar.dataset.extraRichBound='1';
+ var blocks=[['Heading 1','<h1>Heading</h1>'],['Heading 2','<h2>Subheading</h2>'],['Heading 3','<h3>Section heading</h3>'],['Paragraph','<p>Write your paragraph here.</p>'],['Bulleted list','<ul><li>First item</li><li>Second item</li></ul>'],['Numbered list','<ol><li>First step</li><li>Second step</li></ol>'],['Checklist','<ul><li><input type="checkbox"> Review the topic</li><li><input type="checkbox"> Practice examples</li></ul>'],['Formula','<p>Formula: a² + b² = c²</p>'],['Equation','<p>Equation: x = (−b ± √(b² − 4ac)) / 2a</p>'],['Definition','<p><strong>Definition:</strong> explain the term here.</p>'],['Research reference','<p><strong>Reference:</strong> Author, year, title, source.</p>'],['Table','<table><tbody><tr><th>Topic</th><th>Notes</th></tr><tr><td>Example</td><td>Add details</td></tr></tbody></table>'],['Code block','<pre><code>Write code here</code></pre>'],['Graph reference','<p>[Graph reference: describe axes and trends]</p>'],['Image reference','<p>[Image reference: add description or source]</p>'],['Divider','<hr>']];
+ toolbar.addEventListener('click',function(ev){
+  var b=ev.target.closest('button');if(!b)return;
+  if((b.textContent||'').trim().toLowerCase()!=='+ insert')return;
+  ev.preventDefault();ev.stopImmediatePropagation();
+  var selection=window.getSelection(),range=selection&&selection.rangeCount?selection.getRangeAt(0).cloneRange():null;
+  var overlay=document.createElement('div');overlay.className='nb-note-insert-overlay';overlay.style.zIndex='10080';
+  overlay.innerHTML='<section class="nb-note-insert-dialog" role="dialog" aria-modal="true"><header class="nb-note-insert-head"><h2>Insert into note</h2><button type="button" class="nb-note-insert-close" data-x>×</button></header><p class="nb-note-insert-help">Choose a formatted block to add to your note.</p><div class="nb-note-insert-grid">'+blocks.map(function(x,i){return '<button type="button" class="nb-note-insert-choice" data-i="'+i+'">'+x[0]+'</button>';}).join('')+'</div></section>';
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click',function(e){
+   if(e.target===overlay||e.target.closest('[data-x]')){overlay.remove();rich.focus();return;}
+   var choice=e.target.closest('[data-i]');if(!choice)return;
+   var index=Number(choice.getAttribute('data-i'));rich.focus();var sel=window.getSelection();if(range){sel.removeAllRanges();sel.addRange(range);}
+   document.execCommand('insertHTML',false,blocks[index][1]);overlay.remove();source.value=htmlToMdSafe(rich);if(typeof scheduleSave==='function')scheduleSave();
+  });
+ },true);
+ var row=source.parentElement&&source.parentElement.querySelector('.nb-note-toolbar-row');
+ if(row&&!row.dataset.richTypographyBound){row.dataset.richTypographyBound='1';row.addEventListener('change',function(e){
+  var el=e.target;if(el.tagName==='SELECT'){if(el.parentElement&&el.parentElement.textContent.toLowerCase().indexOf('font')>=0)rich.style.fontFamily=el.value;else if(el.parentElement&&el.parentElement.textContent.toLowerCase().indexOf('size')>=0)rich.style.fontSize=Number(el.value)+'px';}
+  if(el.type==='color')rich.style.color=el.value;
+ });}
+}
+function htmlToMdSafe(root){
+ function walk(n){if(n.nodeType===3)return n.nodeValue||'';if(n.nodeType!==1)return '';var t=n.tagName.toLowerCase(),v=Array.from(n.childNodes).map(walk).join('');
+ if(t==='b'||t==='strong')return '**'+v+'**';if(t==='i'||t==='em')return '*'+v+'*';if(t==='u')return '<u>'+v+'</u>';if(t==='s'||t==='strike')return '~~'+v+'~~';
+ if(/^h[1-3]$/.test(t))return '#'.repeat(Number(t[1]))+' '+v+'\n\n';if(t==='p'||t==='div')return v+'\n\n';if(t==='br')return '\n';if(t==='blockquote')return '> '+v+'\n\n';
+ if(t==='li')return (n.parentElement&&n.parentElement.tagName==='OL'?'1. ':'- ')+(n.querySelector('input[type=checkbox]')?'[ ] ':'')+v+'\n';if(t==='ul'||t==='ol')return v+'\n';if(t==='hr')return '---\n\n';if(t==='input')return '';if(t==='pre')return '~~~\n'+v+'\n~~~\n\n';if(t==='td'||t==='th')return v+' | ';if(t==='tr')return '| '+v+'\n';if(t==='table')return v+'\n';return v;}
+ return Array.from(root.childNodes).map(walk).join('').replace(/\n{3,}/g,'\n\n').trim();
+}
+var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
+})();
+</script>
 </body>
 <!-- NEXTBYTE Notes advanced editor preview build: typography and category preferences are stored in the existing workspace state. -->
 </html>
