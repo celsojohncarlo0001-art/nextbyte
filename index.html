@@ -13486,6 +13486,100 @@ var css=document.createElement('style');css.textContent='.nb-lock-library-overla
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',enhance);else enhance();
 })();
 </script>
+
+<style id="nb-notes-rich-editor-v1">
+#noteEditor{display:none!important}
+#nbRichNoteEditor{width:100%;min-height:48vh;flex:1 1 auto;box-sizing:border-box;resize:none;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--fg);outline:none;font-family:inherit;font-size:16px}
+#nbRichNoteEditor:focus{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}
+#nbRichNoteEditor:empty:before{content:attr(data-placeholder);color:var(--muted-fg);pointer-events:none}
+#nbRichNoteEditor h1{font-size:1.8em;font-weight:800;margin:.65em 0 .35em}#nbRichNoteEditor h2{font-size:1.5em;font-weight:750;margin:.6em 0 .3em}#nbRichNoteEditor h3{font-size:1.25em;font-weight:700;margin:.55em 0 .25em}
+#nbRichNoteEditor blockquote{border-left:3px solid var(--primary);margin:8px 0;padding:5px 12px;color:var(--muted-fg)}
+#nbRichNoteEditor ul,#nbRichNoteEditor ol{padding-left:25px;margin:8px 0}#nbRichNoteEditor pre{white-space:pre-wrap;background:var(--bg);padding:10px;border-radius:8px}
+#nbRichNoteEditor u{text-underline-offset:3px}
+@media(max-width:520px){#nbRichNoteEditor{min-height:48dvh;padding:12px}}
+</style>
+<script id="nb-notes-rich-editor-v1-js">
+(function(){
+'use strict';
+function escHtml(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function inlineMd(s){
+ return escHtml(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/~~(.+?)~~/g,'<s>$1</s>').replace(/(?<!\*)\*([^*]+)\*(?!\*)/g,'<em>$1</em>').replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/g,'<u>$1</u>').replace(/`([^`]+)`/g,'<code>$1</code>');
+}
+function mdToHtml(md){
+ var lines=String(md||'').replace(/\r/g,'').split('\n'),out=[],list=null;
+ function closeList(){if(list){out.push('</'+list+'>');list=null;}}
+ lines.forEach(function(line){
+  var m;
+  if(/^\s*$/.test(line)){closeList();return;}
+  if(/^---+$/.test(line.trim())){closeList();out.push('<hr>');return;}
+  if((m=line.match(/^(#{1,3})\s+(.*)$/))){closeList();out.push('<h'+m[1].length+'>'+inlineMd(m[2])+'</h'+m[1].length+'>');return;}
+  if((m=line.match(/^>\s?(.*)$/))){closeList();out.push('<blockquote>'+inlineMd(m[1])+'</blockquote>');return;}
+  if((m=line.match(/^[-*]\s+\[([ xX])\]\s+(.*)$/))){if(list!=='ul'){closeList();out.push('<ul>');list='ul';}out.push('<li><input type="checkbox" disabled '+(m[1].toLowerCase()==='x'?'checked':'')+'> '+inlineMd(m[2])+'</li>');return;}
+  if((m=line.match(/^[-*]\s+(.*)$/))){if(list!=='ul'){closeList();out.push('<ul>');list='ul';}out.push('<li>'+inlineMd(m[1])+'</li>');return;}
+  if((m=line.match(/^\d+\.\s+(.*)$/))){if(list!=='ol'){closeList();out.push('<ol>');list='ol';}out.push('<li>'+inlineMd(m[1])+'</li>');return;}
+  closeList();out.push('<p>'+inlineMd(line)+'</p>');
+ });closeList();return out.join('');
+}
+function htmlToMd(root){
+ function walk(node){
+  if(node.nodeType===3)return node.nodeValue||'';
+  if(node.nodeType!==1)return '';
+  var tag=node.tagName.toLowerCase(),inner=Array.from(node.childNodes).map(walk).join('');
+  if(tag==='strong'||tag==='b')return '**'+inner+'**';
+  if(tag==='em'||tag==='i')return '*'+inner+'*';
+  if(tag==='u')return '<u>'+inner+'</u>';
+  if(tag==='s'||tag==='strike'||tag==='del')return '~~'+inner+'~~';
+  if(tag==='h1')return '# '+inner+'\n\n';if(tag==='h2')return '## '+inner+'\n\n';if(tag==='h3')return '### '+inner+'\n\n';
+  if(tag==='blockquote')return inner.split('\n').filter(Boolean).map(function(x){return '> '+x;}).join('\n')+'\n\n';
+  if(tag==='li'){var p=node.parentElement&&node.parentElement.tagName.toLowerCase()==='ol'?'1. ':'- ';var cb=node.querySelector('input[type=checkbox]');return p+(cb?(cb.checked?'[x] ':'[ ] '):'')+inner.replace(/^\s+/,'')+'\n';}
+  if(tag==='ul'||tag==='ol')return inner+'\n';
+  if(tag==='br')return '\n';if(tag==='hr')return '---\n\n';
+  if(tag==='p'||tag==='div')return inner+'\n\n';
+  if(tag==='input')return '';
+  return inner;
+ }
+ return Array.from(root.childNodes).map(walk).join('').replace(/\n{3,}/g,'\n\n').trim();
+}
+function boot(){
+ var source=document.getElementById('noteEditor');if(!source||document.getElementById('nbRichNoteEditor'))return;
+ var rich=document.createElement('div');rich.id='nbRichNoteEditor';rich.contentEditable='true';rich.setAttribute('role','textbox');rich.setAttribute('aria-multiline','true');rich.setAttribute('aria-label','Note content editor');rich.setAttribute('data-placeholder','Start writing your note…');rich.spellcheck=true;
+ rich.innerHTML=mdToHtml(source.value||'');
+ source.insertAdjacentElement('afterend',rich);
+ var typography=(function(){try{var n=(S.notes||[]).find(function(x){return String(x.id)===String(UI.activeNoteId);});return n&&n.typography||{};}catch(e){return {};}})();
+ if(typography.fontFamily)rich.style.fontFamily=typography.fontFamily;
+ if(typography.fontSize)rich.style.fontSize=Number(typography.fontSize)+'px';
+ if(typography.textColor)rich.style.color=typography.textColor;
+ function sync(){source.value=htmlToMd(rich);if(typeof scheduleSave==='function')scheduleSave();}
+ rich.addEventListener('input',sync);
+ rich.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='b'){e.preventDefault();document.execCommand('bold');sync();}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='i'){e.preventDefault();document.execCommand('italic');sync();}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='u'){e.preventDefault();document.execCommand('underline');sync();}});
+ var toolbar=source.parentElement&&source.parentElement.querySelector('.nb-note-tools');
+ if(toolbar&&!toolbar.dataset.richBound){
+  toolbar.dataset.richBound='1';
+  toolbar.addEventListener('click',function(ev){
+   var b=ev.target.closest('button');if(!b)return;var label=(b.textContent||'').trim().toLowerCase();
+   var commands={'b':'bold','i':'italic','u':'underline','s':'strike','h1':'h1','h2':'h2','h3':'h3','• list':'ul','1. list':'ol','quote':'quote','checklist':'checklist'};
+   var cmd=commands[label];if(!cmd)return;ev.preventDefault();ev.stopImmediatePropagation();rich.focus();
+   if(cmd==='bold'||cmd==='italic'||cmd==='underline'||cmd==='strike'){document.execCommand(cmd==='strike'?'strikeThrough':cmd,false,null);}
+   else if(cmd==='h1'||cmd==='h2'||cmd==='h3'){document.execCommand('formatBlock',false,cmd);}
+   else if(cmd==='ul'||cmd==='ol'){document.execCommand(cmd==='ul'?'insertUnorderedList':'insertOrderedList',false,null);}
+   else if(cmd==='quote'){document.execCommand('formatBlock',false,'blockquote');}
+   else if(cmd==='checklist'){document.execCommand('insertUnorderedList',false,null);var li=window.getSelection()&&window.getSelection().anchorNode;if(li){var el=li.nodeType===1?li:li.parentElement;if(el&&el.closest('li'))el.closest('li').insertAdjacentHTML('afterbegin','<input type="checkbox"> ');}}
+   sync();
+  },true);
+ }
+ // Keep legacy save code pointed at Markdown while the visible editor remains rich text.
+ var oldSync=window._syncNoteFromDOM;
+ window._syncNoteFromDOM=function(){source.value=htmlToMd(rich);return oldSync?oldSync.apply(this,arguments):(function(){var n=(S.notes||[]).find(function(x){return String(x.id)===String(UI.activeNoteId);});if(n)n.content=source.value;return n;})();};
+ rich.addEventListener('blur',sync);
+ source.style.display='none';
+}
+var observer;
+function scan(){if(document.getElementById('noteEditor'))boot();}
+if(typeof MutationObserver!=='undefined'){observer=new MutationObserver(scan);observer.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scan);else scan();
+})();
+</script>
+
 </body>
 <!-- NEXTBYTE Notes advanced editor preview build: typography and category preferences are stored in the existing workspace state. -->
 </html>
