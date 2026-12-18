@@ -1409,6 +1409,94 @@ html,body{max-width:100%;overflow-x:clip}
   .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
 }
 </style>
+
+<style id="nextbyte-tablet-optimization-v1">
+/* NEXTBYTE tablet layout: purpose-built touch targets, readable navigation,
+   balanced content widths, and orientation-aware room controls. */
+@media (min-width:600px) and (max-width:1399px){
+  html,body,#app,.wrap,.phone{width:100%;max-width:none;min-width:0}
+  .phone{height:100dvh;min-height:100dvh;border-radius:0;box-shadow:none}
+  .appbar{min-height:64px;padding:10px 22px;gap:12px}
+  .brand{gap:10px;padding-inline:8px}
+  .brand-name{font-size:16px}
+  .appbar .iconbtn,.appbar .theme-toggle{width:46px;height:46px;min-width:46px;min-height:46px}
+  .bottomnav{min-height:72px;padding:6px 12px calc(8px + env(safe-area-inset-bottom,0px));gap:8px}
+  .bottomnav-item{min-height:58px;gap:4px;font-size:12px;padding:5px 4px}
+  .bottomnav-item .bni{height:30px;min-width:46px;padding:0 10px}
+  .bottomnav-item .bni svg{width:22px;height:22px}
+  .bottomnav-item .bnl{font-size:12px;line-height:1.15}
+  .pad{padding-left:clamp(22px,3vw,40px);padding-right:clamp(22px,3vw,40px)}
+  .pt{padding-top:28px}
+  .main{overscroll-behavior-y:contain}
+  .btn{min-height:48px;padding:11px 18px;font-size:14px;white-space:nowrap;overflow-wrap:normal}
+  .btn.btn-sm{min-height:44px;height:44px;padding:0 16px;font-size:13px}
+  .iconbtn{width:48px;height:48px;min-width:48px;min-height:48px}
+  .chip{min-height:40px;padding:9px 16px;font-size:13px}
+  .input,.searchbar{min-height:48px;height:48px}
+  .seg{gap:6px;padding:5px}
+  .seg button{min-height:46px;height:46px;font-size:13px}
+  .hdr{min-height:68px;padding:10px 20px;gap:14px}
+  .hdr .iconbtn{width:48px;height:48px}
+  .tabs{flex:0 0 auto;display:flex;align-items:stretch;gap:4px;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:4px 12px;scrollbar-width:thin;overscroll-behavior-x:contain}
+  .tabs .tab{flex:1 0 112px;min-width:112px;min-height:60px;padding:9px 12px;gap:6px;font-size:13px;white-space:nowrap}
+  .tabs .tab svg{width:21px;height:21px;flex:0 0 auto}
+  .tabs .tab span{line-height:1.2}
+  .nb-room-extra-tab{flex:1 0 112px;min-width:112px;min-height:60px;padding:9px 12px;font-size:13px;gap:6px}
+  .nb-room-extra-tab svg{width:21px;height:21px}
+  .nb-room-content{min-width:0}
+  .nb-room-scroll-page{padding:20px clamp(20px,3vw,40px) calc(28px + env(safe-area-inset-bottom,0px));gap:18px}
+  .nb-room-notes-header{gap:18px}
+  .nb-room-notes-header .btn{min-height:48px}
+  .nb-room-record-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-items:start;gap:16px}
+  .nb-room-record-card{height:100%}
+  .nb-board-wrap{padding:18px;gap:16px}
+  .nb-board-toolbar{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px}
+  .nb-board-toolbar button,.nb-board-toolbar label{min-height:48px;font-size:13px}
+  .nb-quiz-choice{min-height:54px;padding:14px;font-size:14px}
+  .nb-room-list{padding:20px clamp(20px,3vw,40px);gap:14px}
+  .nb-room-record-actions .btn{min-height:44px;height:44px;padding:0 16px;font-size:13px}
+  .nb-room-note-dialog{width:min(760px,calc(100vw - 48px));max-height:calc(100dvh - 56px);overflow:auto}
+  .nb-room-note-modal{padding:24px}
+  .empty{padding:clamp(32px,6vh,72px) 24px}
+  .empty .em{font-size:42px}
+  .empty h3{font-size:18px}
+  .empty p{font-size:14px;max-width:560px;margin-inline:auto}
+  .grid2,.grid3{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .card{border-radius:18px}
+  .card.padc{padding:20px}
+  .nb-music-panel{padding:20px clamp(20px,3vw,40px) 32px}
+  .nb-music-row{padding:12px;gap:12px}
+  .nb-music-play{width:44px;height:44px}
+  :where(button,a,input,textarea,select,[role=button]){scroll-margin:16px}
+  /* Keep invitation-code input and Join action on one stable row. */
+  #nbInviteCode{flex:1 1 0%;min-width:0}
+  #nbInviteCode + .btn{flex:0 0 112px;width:112px;min-width:112px;height:48px;min-height:48px;padding:0 18px;white-space:nowrap;word-break:keep-all;overflow-wrap:normal;line-height:1}
+}
+@media (min-width:600px) and (max-width:900px) and (orientation:portrait){
+  .bottomnav{grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding-inline:6px}
+  .bottomnav-item{padding-inline:1px}
+  .bottomnav-item .bnl{font-size:11px}
+  .tabs .tab,.nb-room-extra-tab{flex-basis:104px;min-width:104px}
+  .grid3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nb-room-record-list{grid-template-columns:minmax(0,1fr)}
+}
+@media (min-width:600px) and (max-width:900px) and (orientation:landscape){
+  .appbar{min-height:58px}
+  .bottomnav{min-height:64px;padding-top:3px;padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}
+  .bottomnav-item{min-height:54px}
+  .tabs .tab,.nb-room-extra-tab{min-height:56px}
+}
+@media (min-width:600px) and (max-width:700px){
+  .pad{padding-left:18px;padding-right:18px}
+  .bottomnav-item .bnl{font-size:10px}
+  #nbInviteCode + .btn{flex-basis:96px;width:96px;min-width:96px}
+}
+@media (min-width:1400px){
+  .phone{max-width:1600px}
+  .pad{padding-left:clamp(28px,4vw,64px);padding-right:clamp(28px,4vw,64px)}
+}
+</style>
+
 </head>
 <body>
 <div id="nextbyte-environment-indicator" role="status" aria-live="polite" hidden></div>
