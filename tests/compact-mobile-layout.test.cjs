@@ -5,8 +5,8 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-for (const match of html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)) {
-  if (!/\\bsrc\\s*=/.test(match[1])) new Function(match[2]);
+for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+  if (!/\bsrc\s*=/.test(match[1])) new Function(match[2]);
 }
 assert.ok(html.includes('id="nb-mobile-compact-system-v1"'), 'compact mobile sizing layer exists');
 assert.ok(html.includes('grid-template-columns:repeat(3,minmax(0,1fr))'), 'home actions and summary tiles use compact three-column grids');
