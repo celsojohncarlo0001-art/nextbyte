@@ -14039,6 +14039,105 @@ var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||
   }
 }
 </style>
+
+<style id="nb-mobile-compact-system-v1">
+/* Compact phone-first sizing shared by all active NEXTBYTE modules. */
+@media (max-width: 520px) {
+  .phone .pad { padding-left:12px; padding-right:12px; }
+  .phone .padc, .phone .card.padc { padding:12px; border-radius:16px; }
+  .phone h1.tx2, .phone .tx2 { font-size:21px; line-height:1.2; }
+  .phone h2.txl, .phone h3.txl { font-size:16px; line-height:1.3; }
+  .phone .txxl { font-size:19px; line-height:1.25; }
+  .phone .txl { font-size:15px; line-height:1.3; }
+  .phone .txm { font-size:13px; line-height:1.4; }
+  .phone .txs { font-size:11px; line-height:1.35; }
+  .phone .mt4 { margin-top:14px; }
+  .phone .mt5 { margin-top:18px; }
+  .phone .fc.g3 { gap:10px; }
+  .phone .btn { min-height:42px; padding:9px 12px; border-radius:12px; font-size:13px; }
+  .phone .btn.btn-sm { height:38px; min-height:38px; padding:7px 10px; font-size:12px; }
+  .phone .iconbtn { width:40px; height:40px; min-width:40px; min-height:40px; }
+  .phone .searchbar { height:42px; min-height:42px; }
+  .phone .searchbar input, .phone .input { font-size:14px; }
+  .phone .card { border-radius:16px; }
+  .phone .card.padc { padding:12px; }
+
+  /* Three home shortcuts share one row, including Quick Lock-In. */
+  .phone .nb-home-actions {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+    align-items:stretch; gap:6px; min-width:0;
+  }
+  .phone .nb-home-actions .qbtn {
+    display:flex; flex-direction:row; align-items:center; justify-content:center;
+    gap:5px; min-width:0; min-height:54px; height:auto;
+    padding:7px 5px; border-radius:13px; overflow:hidden;
+  }
+  .phone .nb-home-actions .qbtn .qi,
+  .phone .nb-home-actions .qbtn:nth-child(3) .qi {
+    width:25px; height:25px; min-width:25px; flex:0 0 25px;
+    border-radius:8px; display:flex; align-items:center; justify-content:center;
+  }
+  .phone .nb-home-actions .qbtn .qi svg { width:15px; height:15px; }
+  .phone .nb-home-actions .qbtn .txs {
+    min-width:0; font-size:10px; line-height:1.15;
+    white-space:nowrap; letter-spacing:-.15px;
+  }
+  .phone .nb-home-actions .qbtn:nth-child(3) {
+    grid-column:auto; min-height:54px; flex-direction:row;
+  }
+
+  /* Compact three-up summary cards on Tasks and planning sheets. */
+  .phone .grid3 { grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+  .phone .grid3 .stat {
+    display:flex; flex-direction:column; align-items:flex-start; justify-content:center;
+    gap:3px; min-width:0; min-height:76px; height:auto;
+    padding:10px 9px; border-radius:14px; text-align:left;
+  }
+  .phone .grid3 .stat .si { width:27px; height:27px; min-width:27px; margin:0 0 2px; border-radius:8px; }
+  .phone .grid3 .stat .si svg { width:15px; height:15px; }
+  .phone .grid3 .stat .txl { font-size:18px; line-height:1.1; }
+  .phone .grid3 .stat .txs { font-size:10px; line-height:1.2; margin-top:0; overflow-wrap:anywhere; }
+
+  /* Focus statistics and activity chart. */
+  .phone .nb-lock-stats-wrap { margin:0 10px 12px; min-width:0; }
+  .phone .nb-lock-stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin:9px 0; }
+  .phone .nb-lock-stat { padding:10px; border-radius:12px; }
+  .phone .nb-lock-stat strong { font-size:17px; line-height:1.2; overflow-wrap:anywhere; }
+  .phone .nb-lock-week { height:62px; gap:5px; }
+
+  /* Rooms and chat content must stay within the phone frame. */
+  .phone .seg { max-width:100%; gap:5px; }
+  .phone .seg button { min-width:0; min-height:38px; padding:7px 9px; font-size:11px; white-space:nowrap; }
+  .phone .room-tools { gap:6px; padding-left:10px; padding-right:10px; }
+  .phone .room-tools .chip { min-height:36px; padding:6px 9px; font-size:11px; }
+  .phone .composer { gap:6px; padding:8px 10px; }
+  .phone .composer input { height:42px; min-height:42px; font-size:13px; }
+  .phone .composer .iconbtn { width:42px; height:42px; min-width:42px; min-height:42px; flex-basis:42px; }
+  .phone .msg-content .nb-chat-link-card,
+  .phone .msg-content .nb-chat-rich-preview { max-width:100%; min-width:0; border-radius:14px; }
+  .phone .nb-chat-link-card *, .phone .nb-chat-rich-preview * {
+    max-width:100%; min-width:0; overflow-wrap:anywhere; word-break:break-word;
+  }
+  .phone .nb-link-preview-title { font-size:13px; line-height:1.35; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .phone .nb-link-preview-description, .phone .nb-link-preview-url { font-size:11px; line-height:1.35; }
+
+  .phone :where(.card,.pad,.rowitem,.stat,.empty,.modal,.sheet,.dialog) {
+    min-width:0; max-width:100%; box-sizing:border-box;
+  }
+  .phone :where(h1,h2,h3,p,span,button,label) { overflow-wrap:break-word; }
+  .phone :where(button,input,textarea,select) { max-width:100%; }
+}
+@media (max-width: 360px) {
+  .phone .nb-home-actions { gap:5px; }
+  .phone .nb-home-actions .qbtn { gap:4px; padding:7px 3px; }
+  .phone .nb-home-actions .qbtn .txs { font-size:9px; letter-spacing:-.2px; }
+  .phone .grid3 { gap:5px; }
+  .phone .grid3 .stat { padding:8px 7px; min-height:70px; }
+  .phone .grid3 .stat .txs { font-size:9px; }
+  .phone .pad { padding-left:10px; padding-right:10px; }
+}
+</style>
+
 </body>
 <!-- NEXTBYTE Notes advanced editor preview build: typography and category preferences are stored in the existing workspace state. -->
 </html>
