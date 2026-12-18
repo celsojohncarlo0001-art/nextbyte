@@ -30,6 +30,14 @@ assert.ok(html.includes('grid-template-columns:repeat(3,minmax(0,1fr))'), 'Home 
 assert.ok(html.includes('grid-column:auto; min-height:54px;'), 'Quick Lock-In stays in the three-action row');
 assert.ok(html.includes('word-break:break-word'), 'long chat previews wrap without horizontal overflow');
 
+
+assert.ok(html.includes('id="nb-mobile-room-profile-density-v2"'), 'targeted Rooms and Profile mobile refinement exists');
+assert.ok(html.includes('.nb-profile-metrics{') && html.includes('grid-template-columns:repeat(3,minmax(0,1fr))!important'), 'Profile metrics use a forced three-column mobile grid');
+assert.ok(html.includes('.nbv41-room-file-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))'), 'Room file actions use an aligned two-column layout');
+assert.ok(html.includes('.nbv41-file-type{flex:0 0 42px'), 'Room file type badges remain contained');
+assert.ok(html.includes('.nb-link-preview-title{font-size:12px'), 'Room link preview titles are compact on mobile');
+assert.ok(html.includes('.nb-lock-stats{grid-template-columns:repeat(2,minmax(0,1fr))'), 'Focus statistics retain a balanced two-column layout');
+
 assert.match(serviceWorker, /const CACHE_VERSION = ['"]nextbyte-pwa-v60-compact-mobile-layouts['"]/, 'PWA cache is bumped');
 console.log('PASS all inline scripts parse');
 console.log('PASS every referenced icon has a registered SVG path');
