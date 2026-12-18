@@ -10387,7 +10387,52 @@ async function deleteRoomAny(id){
  .nb-room-chat-tools{gap:7px!important;padding:0 12px 12px!important}
  .nb-room-chat-tools .chip{min-height:42px!important;padding:8px 11px!important;font-size:13px!important}
 }
-  `;
+  
+/* v2.2: force message rows and text columns to shrink inside narrow screens. */
+.nb-room-chat-scroll,
+.nb-room-chat-messages{
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  box-sizing:border-box!important;overflow-x:hidden!important;
+}
+.nb-room-chat-messages>.msg{
+  display:flex!important;width:100%!important;max-width:100%!important;
+  min-width:0!important;flex:0 1 auto!important;box-sizing:border-box!important;
+}
+.nb-room-chat-messages>.msg>.msg-content{
+  flex:1 1 0%!important;width:0!important;max-width:calc(100% - 39px)!important;
+  min-width:0!important;box-sizing:border-box!important;
+}
+.nb-room-chat-messages .bubble{
+  display:block!important;width:fit-content!important;max-width:100%!important;
+  min-width:0!important;box-sizing:border-box!important;white-space:pre-wrap!important;
+  overflow-wrap:anywhere!important;word-break:break-word!important;
+}
+.nb-room-chat-messages .bubble p,
+.nb-room-chat-messages .bubble a,
+.nb-room-chat-messages .bubble span,
+.nb-room-chat-messages .bubble strong,
+.nb-room-chat-messages .bubble em,
+.nb-room-chat-messages .bubble code{
+  display:inline-block;max-width:100%!important;min-width:0!important;
+  overflow-wrap:anywhere!important;word-break:break-word!important;white-space:normal!important;
+}
+.nb-room-chat-messages .bubble a.msg-link{
+  display:block!important;width:100%!important;max-width:100%!important;
+  white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-all!important;
+}
+.nb-room-chat-messages .nb-chat-link-card,
+.nb-room-chat-messages .nb-chat-rich-preview,
+.nb-room-chat-messages .nb-chat-poll{
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  box-sizing:border-box!important;
+}
+@media(max-width:420px){
+  .nb-room-chat-messages{padding:10px!important}
+  .nb-room-chat-messages>.msg{max-width:100%!important}
+  .nb-room-chat-messages>.msg>.msg-content{max-width:calc(100% - 39px)!important}
+  .nb-room-chat-messages .bubble{font-size:14px!important;padding:9px 12px!important}
+}
+`;
   if (!document.getElementById(style.id)) document.head.appendChild(style);
 
   window.NEXTBYTE_PUBLIC_ROOM_CHAT_REPAIR_VERSION = '1.0-author-only-delete-realtime-link-poll';
