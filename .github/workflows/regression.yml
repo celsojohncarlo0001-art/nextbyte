@@ -47,5 +47,7 @@ jobs:
         run: node tests/room-link-regression.test.cjs
       - name: Run pre-tablet mobile layout regression tests
         run: node tests/pre-tablet-mobile-layout.test.cjs
+      - name: Run Home and Tasks single-row UI regression tests
+        run: node tests/home-task-single-row.test.cjs
       - name: Check offline module syntax
         run: node --check room-offline.js
