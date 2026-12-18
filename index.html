@@ -10402,6 +10402,8 @@ async function deleteRoomAny(id){
   flex:1 1 0%!important;width:0!important;max-width:calc(100% - 39px)!important;
   min-width:0!important;box-sizing:border-box!important;
 }
+.nb-room-chat-messages>.msg.them>.msg-content{align-items:flex-start!important}
+.nb-room-chat-messages>.msg.me>.msg-content{align-items:flex-end!important}
 .nb-room-chat-messages .bubble{
   display:block!important;width:fit-content!important;max-width:100%!important;
   min-width:0!important;box-sizing:border-box!important;white-space:pre-wrap!important;
@@ -10413,7 +10415,7 @@ async function deleteRoomAny(id){
 .nb-room-chat-messages .bubble strong,
 .nb-room-chat-messages .bubble em,
 .nb-room-chat-messages .bubble code{
-  display:inline-block;max-width:100%!important;min-width:0!important;
+  max-width:100%!important;min-width:0!important;
   overflow-wrap:anywhere!important;word-break:break-word!important;white-space:normal!important;
 }
 .nb-room-chat-messages .bubble a.msg-link{
