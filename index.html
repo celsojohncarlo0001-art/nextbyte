@@ -1614,6 +1614,85 @@ html,body{max-width:100%;overflow-x:clip}
 }
 </style>
 
+
+<style id="nextbyte-chat-content-sizing-v2">
+/* Chat messages size to their content instead of stretching the whole row. */
+.msg{
+  width:fit-content;
+  max-width:min(88%, 760px);
+  min-width:0;
+}
+.msg-content{
+  flex:0 1 auto;
+  width:fit-content;
+  max-width:calc(100% - 38px);
+  min-width:0;
+}
+.msg-content .bubble{
+  display:block;
+  width:fit-content;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+.msg-content .nb-chat-link-card,
+.msg-content .nb-chat-rich-preview,
+.msg-content .nb-chat-poll{
+  width:min(100%, 440px);
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  margin:0;
+}
+.msg-content .nb-link-preview-copy,
+.msg-content .nb-link-preview-title,
+.msg-content .nb-link-preview-description,
+.msg-content .nb-link-preview-url{
+  min-width:0;
+  max-width:100%;
+  overflow-wrap:anywhere;
+  word-break:break-word;
+}
+.nb-room-chat-messages{align-items:stretch;min-width:0}
+.nb-room-chat-composer{align-items:center;min-width:0}
+.nb-room-chat-composer input{min-width:0}
+.nb-room-chat-composer > button{
+  width:48px!important;
+  height:48px!important;
+  min-width:48px;
+  min-height:48px;
+  flex:0 0 48px;
+}
+.nb-room-chat-tools .chip{
+  min-height:40px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  white-space:nowrap;
+}
+@media (min-width:600px){
+  .msg{max-width:min(82%, 820px)}
+  .msg-content .nb-chat-link-card,
+  .msg-content .nb-chat-rich-preview,
+  .msg-content .nb-chat-poll{width:min(100%, 500px)}
+  .nb-room-chat-messages{padding:20px 24px}
+  .nb-room-chat-composer{padding:12px 20px}
+  .nb-room-chat-tools{padding:0 20px 14px;gap:10px}
+  .nb-room-chat-tools .chip{min-height:44px;padding:9px 14px;font-size:13px}
+}
+@media (max-width:599px){
+  .msg{max-width:92%}
+  .msg-content .nb-chat-link-card,
+  .msg-content .nb-chat-rich-preview,
+  .msg-content .nb-chat-poll{width:min(100%, 340px)}
+  .nb-room-chat-composer{padding:10px 12px}
+}
+@media (max-width:360px){
+  .nb-room-chat-tools{gap:6px}
+  .nb-room-chat-tools .chip{padding:8px 10px;font-size:12px}
+}
+</style>
+
 </head>
 <body>
 <div id="nextbyte-environment-indicator" role="status" aria-live="polite" hidden></div>
