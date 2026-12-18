@@ -1458,6 +1458,9 @@ html,body{width:100%;min-height:100%;margin:0;overflow-x:hidden}
   .phone #nbInviteCode + button{flex-basis:70px!important;width:70px!important;min-width:70px!important;max-width:70px!important}
 }
 @media (max-height:500px){
+  /* Short landscape phones remain full-width; this avoids mistaking them for tablets. */
+  .wrap{align-items:stretch;padding:0}
+  .phone{width:100%!important;max-width:none!important;height:100dvh!important;min-height:100dvh!important;max-height:none;border:0;border-radius:0;box-shadow:none}
   .phone .bottomnav-item{min-height:48px}
   .phone .appbar{min-height:48px}
 }
