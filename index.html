@@ -1379,7 +1379,37 @@ html.dark .nb-youtube-add-card{background:#111C31;border-color:#263752}
  .nb-notes-editor-pane #noteEditor{min-height:min(48vh,520px)!important}
 }
 </style>
-<style id="nb-notes-advanced-toolbar">.nb-note-typography{display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid var(--border);border-radius:13px;background:var(--bg)}.nb-note-toolbar-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.nb-note-toolbar-row label{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted-fg)}.nb-note-toolbar-row select{height:36px;max-width:145px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--fg);padding:0 8px}.nb-note-tools{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px}.nb-note-tools button{flex:0 0 auto;min-width:38px;min-height:38px;padding:7px 10px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--fg)}.nb-note-tools button:active{background:var(--primary-soft);border-color:var(--primary)}</style></head>
+<style id="nb-notes-advanced-toolbar">.nb-note-typography{display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid var(--border);border-radius:13px;background:var(--bg)}.nb-note-toolbar-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.nb-note-toolbar-row label{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted-fg)}.nb-note-toolbar-row select{height:36px;max-width:145px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--fg);padding:0 8px}.nb-note-tools{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px}.nb-note-tools button{flex:0 0 auto;min-width:38px;min-height:38px;padding:7px 10px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--fg)}.nb-note-tools button:active{background:var(--primary-soft);border-color:var(--primary)}</style><style id="nextbyte-global-responsive-hardening-v1">
+/* Global layout hardening: prevent flex/grid children and long user content
+   from forcing horizontal overflow or clipping important controls. */
+html,body{max-width:100%;overflow-x:clip}
+#app,.wrap,.phone,.main,.pad,.card,.rowitem,.hdr,
+.nb-notes-workspace,.nb-notes-top,.nb-notes-body,
+.nb-notes-editor-pane,.nb-notes-drawer{min-width:0;max-width:100%}
+:where(.card,.rowitem,.pad,.hdr,.nb-notes-workspace,.nb-notes-body,
+.nb-notes-editor-pane,.nb-notes-drawer) :where(p,h1,h2,h3,h4,span,a,label){
+  overflow-wrap:anywhere;
+}
+:where(.f,.fc,.grid2,.grid3,.rowitem) > *{min-width:0}
+:where(input,textarea,select){min-width:0;max-width:100%}
+:where(.btn,.chip){max-width:100%;min-width:0;white-space:normal;text-align:center;line-height:1.3;overflow-wrap:anywhere}
+.btn{height:auto;min-height:44px;padding:10px 14px}
+.btn.btn-sm{min-height:40px;padding:8px 12px}
+:where(.modal,.sheet,.dialog,.search-panel){
+  width:min(100%,calc(100vw - 24px));max-width:calc(100vw - 24px);
+  max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;
+}
+@media(max-width:520px){
+  .pad{padding-left:16px;padding-right:16px}
+  .grid2,.grid3{grid-template-columns:repeat(2,minmax(0,1fr));min-width:0}
+  .hscroll{max-width:100%;overscroll-behavior-x:contain}
+  .nb-notes-editor-pane{width:100%;max-width:100%;min-width:0}
+}
+@media(max-width:360px){
+  .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+</head>
 <body>
 <div id="nextbyte-environment-indicator" role="status" aria-live="polite" hidden></div>
 <div id="app"></div>
