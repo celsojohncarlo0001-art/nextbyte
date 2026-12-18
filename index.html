@@ -13877,6 +13877,123 @@ function htmlToMdSafe(root){
 var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
 })();
 </script>
+<style id="nextbyte-mobile-comfort-layer-v1">
+@media (max-width: 600px) {
+  .phone.app-shell .main {
+    background-color: var(--bg);
+    background-image: none;
+  }
+
+  .phone .pad {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .phone .pad.pt {
+    padding-top: 16px;
+  }
+
+  .phone .tx2 {
+    font-size: 22px;
+    line-height: 1.2;
+  }
+
+  .phone .card {
+    border-radius: 16px;
+  }
+
+  .phone .card.padc {
+    padding: 14px;
+  }
+
+  .phone .btn:not(.btn-sm) {
+    min-height: 44px;
+    height: auto;
+    padding: 10px 14px;
+    line-height: 1.25;
+  }
+
+  .phone .tabs .tab,
+  .phone .nb-room-extra-tab {
+    min-height: 46px;
+  }
+
+  .phone .bottomnav {
+    padding-left: max(6px, env(safe-area-inset-left, 0px));
+    padding-right: max(6px, env(safe-area-inset-right, 0px));
+  }
+
+  .phone .bottomnav-item {
+    min-height: 56px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+
+  .phone .bottomnav-item .bni {
+    width: 38px;
+    min-width: 38px;
+    height: 28px;
+  }
+
+  .phone .bottomnav-item .bnl {
+    font-size: 10px;
+  }
+
+  .nb-lock-stats {
+    gap: 8px;
+    margin: 10px 0;
+  }
+
+  .nb-lock-stat {
+    padding: 12px;
+  }
+
+  .nb-lock-stat strong {
+    font-size: 18px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .nb-lock-week {
+    gap: 5px;
+  }
+
+  .nb-lock-week small {
+    font-size: 10px;
+  }
+
+  .nb-task-empty {
+    padding: 24px 16px;
+    margin: 12px 14px 18px;
+  }
+}
+
+@media (max-width: 480px) {
+  .nb-task-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 360px) {
+  .phone .pad {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .phone .card.padc {
+    padding: 12px;
+  }
+
+  .phone .bottomnav-item .bni {
+    width: 34px;
+    min-width: 34px;
+  }
+
+  .phone .bottomnav-item .bnl {
+    font-size: 9px;
+  }
+}
+</style>
 </body>
 <!-- NEXTBYTE Notes advanced editor preview build: typography and category preferences are stored in the existing workspace state. -->
 </html>
