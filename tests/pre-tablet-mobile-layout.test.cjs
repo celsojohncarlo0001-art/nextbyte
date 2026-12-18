@@ -8,8 +8,8 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
 // Validate every inline script after the historical layout file is restored.
-for (const match of html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)) {
-  if (!/\\bsrc\\s*=/.test(match[1])) new Function(match[2]);
+for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+  if (!/\bsrc\s*=/.test(match[1])) new Function(match[2]);
 }
 
 // The restored baseline predates all tablet-era and later override layers.
