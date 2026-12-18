@@ -386,7 +386,8 @@ textarea.input{height:auto;padding:12px;resize:vertical;line-height:1.55}
 
 /* ---------- welcome ---------- */
 .welcome{
-  position:relative;padding:40px 28px;display:flex;flex-direction:column;overflow:hidden;
+  position:relative;padding:40px 28px;display:flex;flex-direction:column;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
   background:radial-gradient(circle at 50% 0%,var(--primary-soft),transparent 62%),var(--bg);
 }
 .wcontent{position:relative;z-index:1;flex:1;display:flex;flex-direction:column}
@@ -2902,6 +2903,7 @@ function afterRender(R){
   if(R.view==='lockin')mountLock();
   if(R.view==='room'){var sc=document.getElementById('scrollArea');if(sc)sc.scrollTop=sc.scrollHeight;}
   requestAnimationFrame(function(){syncMediaHostPosition();updateProgressBars();});
+  if(typeof window.NB_SYNC_INSTALL_BUTTON==='function')window.NB_SYNC_INSTALL_BUTTON();
 }
 window.addEventListener('hashchange',function(){render();});
 window.addEventListener('keydown',function(e){
@@ -4840,13 +4842,31 @@ async function deleteRoomAny(id){
     });
   }
   var installPrompt=null,installButton=null;
+  function placeInstallButton(){
+    if(!installButton||!installPrompt)return;
+    var authHost=document.querySelector('.phone.auth-shell .wactions')||document.querySelector('.phone.auth-shell .main');
+    if(authHost){
+      installButton.className='btn btn-secondary';
+      installButton.style.cssText='width:100%;margin-top:12px;box-shadow:none';
+      var privacyNote=authHost.querySelector('.center');
+      if(privacyNote&&privacyNote.parentElement===authHost){
+        if(installButton.parentElement!==authHost)authHost.insertBefore(installButton,privacyNote);
+      }else if(installButton.parentElement!==authHost){
+        authHost.appendChild(installButton);
+      }
+      return;
+    }
+    installButton.className='btn btn-primary';
+    installButton.style.cssText='position:fixed;right:16px;bottom:88px;z-index:80;padding:0 16px;box-shadow:var(--shadow-lg)';
+    if(installButton.parentElement!==document.body)document.body.appendChild(installButton);
+  }
+  window.NB_SYNC_INSTALL_BUTTON=placeInstallButton;
   window.addEventListener('beforeinstallprompt',function(event){
     event.preventDefault();installPrompt=event;
     if(!installButton){
       installButton=document.createElement('button');
       installButton.type='button';installButton.className='btn btn-primary';
       installButton.textContent='Install NEXTBYTE';
-      installButton.style.cssText='position:fixed;right:16px;bottom:88px;z-index:80;padding:0 16px;box-shadow:var(--shadow-lg)';
       installButton.addEventListener('click',async function(){
         if(!installPrompt)return;
         installPrompt.prompt();
@@ -4854,8 +4874,8 @@ async function deleteRoomAny(id){
         installPrompt=null;
         if(installButton){installButton.remove();installButton=null;}
       });
-      document.body.appendChild(installButton);
     }
+    placeInstallButton();
   });
   window.addEventListener('appinstalled',function(){
     if(installButton){installButton.remove();installButton=null;}
