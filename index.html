@@ -1614,6 +1614,85 @@ html,body{max-width:100%;overflow-x:clip}
 }
 </style>
 
+
+<style id="nextbyte-chat-content-sizing-v2">
+/* Chat messages size to their content instead of stretching the whole row. */
+.msg{
+  width:fit-content;
+  max-width:min(88%, 760px);
+  min-width:0;
+}
+.msg-content{
+  flex:0 1 auto;
+  width:fit-content;
+  max-width:calc(100% - 38px);
+  min-width:0;
+}
+.msg-content .bubble{
+  display:block;
+  width:fit-content;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+.msg-content .nb-chat-link-card,
+.msg-content .nb-chat-rich-preview,
+.msg-content .nb-chat-poll{
+  width:min(100%, 440px);
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  margin:0;
+}
+.msg-content .nb-link-preview-copy,
+.msg-content .nb-link-preview-title,
+.msg-content .nb-link-preview-description,
+.msg-content .nb-link-preview-url{
+  min-width:0;
+  max-width:100%;
+  overflow-wrap:anywhere;
+  word-break:break-word;
+}
+.nb-room-chat-messages{align-items:stretch;min-width:0}
+.nb-room-chat-composer{align-items:center;min-width:0}
+.nb-room-chat-composer input{min-width:0}
+.nb-room-chat-composer > button{
+  width:48px!important;
+  height:48px!important;
+  min-width:48px;
+  min-height:48px;
+  flex:0 0 48px;
+}
+.nb-room-chat-tools .chip{
+  min-height:40px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  white-space:nowrap;
+}
+@media (min-width:600px){
+  .msg{max-width:min(82%, 820px)}
+  .msg-content .nb-chat-link-card,
+  .msg-content .nb-chat-rich-preview,
+  .msg-content .nb-chat-poll{width:min(100%, 500px)}
+  .nb-room-chat-messages{padding:20px 24px}
+  .nb-room-chat-composer{padding:12px 20px}
+  .nb-room-chat-tools{padding:0 20px 14px;gap:10px}
+  .nb-room-chat-tools .chip{min-height:44px;padding:9px 14px;font-size:13px}
+}
+@media (max-width:599px){
+  .msg{max-width:92%}
+  .msg-content .nb-chat-link-card,
+  .msg-content .nb-chat-rich-preview,
+  .msg-content .nb-chat-poll{width:min(100%, 340px)}
+  .nb-room-chat-composer{padding:10px 12px}
+}
+@media (max-width:360px){
+  .nb-room-chat-tools{gap:6px}
+  .nb-room-chat-tools .chip{padding:8px 10px;font-size:12px}
+}
+</style>
+
 </head>
 <body>
 <div id="nextbyte-environment-indicator" role="status" aria-live="polite" hidden></div>
@@ -10361,7 +10440,56 @@ async function deleteRoomAny(id){
 .nb-poll-option-row{display:flex;gap:8px;align-items:center}
 .nb-poll-option-row input{flex:1;min-width:0}
 #nbRoomShareForm .input,#nbRoomPollForm .input{width:100%;min-width:0}
-@media(max-width:420px){.nb-room-chat-messages{padding:12px}.nb-chat-link-card,.nb-chat-poll{min-width:0}.nb-room-chat-tools{gap:6px}.nb-room-chat-tools .chip{font-size:11px;padding:7px 9px}}
+
+/* v2.1: authoritative sizing for the live shared-room chat renderer.
+   Keep the message row content-sized, and constrain rich previews independently. */
+.nb-room-chat-messages{align-items:stretch!important;gap:16px!important;padding:18px!important}
+.nb-room-chat-messages>.msg{display:flex!important;align-items:flex-start!important;gap:9px!important;width:fit-content!important;max-width:min(94%,900px)!important;min-width:0!important;flex:0 1 auto!important}
+.nb-room-chat-messages>.msg.me{align-self:flex-end!important}
+.nb-room-chat-messages>.msg.them{align-self:flex-start!important}
+.nb-room-chat-messages>.msg>.msg-content{display:flex!important;flex:0 1 auto!important;flex-direction:column!important;align-items:flex-start!important;width:auto!important;max-width:calc(100% - 40px)!important;min-width:0!important}
+.nb-room-chat-messages .msg-author{font-size:13px!important;line-height:1.35!important;margin:0 0 5px!important}
+.nb-room-chat-messages .msg-time{font-size:12px!important;line-height:1.35!important;margin:5px 2px 0!important}
+.nb-room-chat-messages .bubble{display:block!important;width:fit-content!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;padding:12px 15px!important;font-size:16px!important;line-height:1.5!important;overflow-wrap:anywhere!important;word-break:break-word!important}
+.nb-room-chat-messages .bubble>p{margin:0 0 7px!important}
+.nb-room-chat-messages .bubble>p:last-child{margin-bottom:0!important}
+.nb-room-chat-messages .nb-chat-link-card,
+.nb-room-chat-messages .nb-chat-rich-preview,
+.nb-room-chat-messages .nb-chat-poll{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;width:min(100%,540px)!important;max-width:100%!important;min-width:0!important;margin:0!important;box-sizing:border-box!important;overflow:hidden!important;padding:0!important}
+.nb-room-chat-messages .nb-chat-rich-preview>.nb-link-preview-image,
+.nb-room-chat-messages .nb-chat-rich-preview>.nb-link-preview-fallback{display:block!important;width:100%!important;max-width:100%!important;height:clamp(112px,20vw,190px)!important;max-height:190px!important;object-fit:cover!important;flex:0 0 auto!important}
+.nb-room-chat-messages .nb-chat-rich-preview>.nb-link-preview-fallback{display:flex!important;align-items:center!important;justify-content:center!important;font-size:34px!important}
+.nb-room-chat-messages .nb-link-preview-copy{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:7px!important;width:100%!important;max-width:100%!important;min-width:0!important;padding:14px!important;box-sizing:border-box!important}
+.nb-room-chat-messages .nb-link-preview-type{font-size:11px!important;line-height:1.3!important;margin:0!important}
+.nb-room-chat-messages .nb-link-preview-title{font-size:16px!important;line-height:1.4!important;font-weight:650!important;margin:0!important;overflow-wrap:anywhere!important;word-break:break-word!important}
+.nb-room-chat-messages .nb-link-preview-description{font-size:14px!important;line-height:1.45!important;margin:0!important;overflow-wrap:anywhere!important}
+.nb-room-chat-messages .nb-link-preview-domain{font-size:12px!important;line-height:1.4!important;margin:0!important;overflow-wrap:anywhere!important}
+.nb-room-chat-messages .nb-link-preview-url{font-size:11px!important;line-height:1.4!important;margin:0!important;max-width:100%!important;overflow-wrap:anywhere!important;word-break:break-all!important}
+.nb-room-chat-messages .nb-link-preview-open{min-height:42px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;font-size:14px!important;padding:9px 14px!important}
+.nb-room-chat-composer{gap:10px!important;padding:12px 16px!important;align-items:center!important}
+.nb-room-chat-composer input{height:52px!important;min-height:52px!important;font-size:16px!important;padding:0 18px!important}
+.nb-room-chat-composer>button{width:52px!important;height:52px!important;min-width:52px!important;min-height:52px!important;flex:0 0 52px!important}
+.nb-room-chat-tools{gap:9px!important;padding:0 16px 14px!important}
+.nb-room-chat-tools .chip{min-height:44px!important;padding:9px 14px!important;font-size:14px!important;line-height:1.25!important}
+.nb-room-chat-messages .nb-poll-vote{min-height:48px!important;font-size:15px!important}
+@media(min-width:600px){
+ .nb-room-chat-messages{padding:24px 28px!important;gap:18px!important}
+ .nb-room-chat-messages>.msg{max-width:min(88%,960px)!important}
+ .nb-room-chat-messages .bubble{font-size:16px!important;padding:14px 17px!important}
+ .nb-room-chat-messages .nb-chat-rich-preview{width:min(100%,560px)!important}
+ .nb-room-chat-composer{padding:14px 22px!important}
+ .nb-room-chat-tools{padding:0 22px 16px!important;gap:12px!important}
+ .nb-room-chat-tools .chip{min-height:48px!important;padding:11px 16px!important;font-size:15px!important}
+}
+@media(max-width:420px){
+ .nb-room-chat-messages{padding:12px!important;gap:13px!important}
+ .nb-room-chat-messages>.msg{max-width:96%!important}
+ .nb-room-chat-messages .bubble{font-size:15px!important;padding:10px 13px!important}
+ .nb-room-chat-messages .nb-chat-rich-preview{width:min(100%,340px)!important}
+ .nb-room-chat-composer{padding:10px 12px!important}
+ .nb-room-chat-tools{gap:7px!important;padding:0 12px 12px!important}
+ .nb-room-chat-tools .chip{min-height:42px!important;padding:8px 11px!important;font-size:13px!important}
+}
   `;
   if (!document.getElementById(style.id)) document.head.appendChild(style);
 
