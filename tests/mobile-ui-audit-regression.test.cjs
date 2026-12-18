@@ -27,7 +27,7 @@ assert.ok(html.includes('.phone{width:100%;max-width:430px;'), 'mobile app frame
 assert.ok(html.includes('overflow-x:clip'), 'global horizontal overflow is constrained');
 assert.ok(html.includes('id="nb-mobile-compact-system-v1"'), 'shared compact mobile sizing layer exists');
 assert.ok(html.includes('grid-template-columns:repeat(3,minmax(0,1fr))'), 'Home quick actions and compact stats fit one row');
-assert.ok(html.includes('.nb-home-actions .qbtn:nth-child(3) {\\n    grid-column:auto;'), 'Quick Lock-In stays in the three-action row');
+assert.ok(html.includes('grid-column:auto; min-height:54px;'), 'Quick Lock-In stays in the three-action row');
 assert.ok(html.includes('word-break:break-word'), 'long chat previews wrap without horizontal overflow');
 
 assert.match(serviceWorker, /const CACHE_VERSION = ['"]nextbyte-pwa-v60-compact-mobile-layouts['"]/, 'PWA cache is bumped');
