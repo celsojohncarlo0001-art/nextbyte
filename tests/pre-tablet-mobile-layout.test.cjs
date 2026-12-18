@@ -24,7 +24,7 @@ for (const styleId of [
   assert.ok(!html.includes('id="' + styleId + '"'), styleId + ' must remain absent from the restored layout');
 }
 assert.ok(html.includes('/* ---------- CHAT ---------- */'), 'original shared chat layout remains present');
-assert.match(sw, /const CACHE_VERSION = ['"]nextbyte-pwa-v60-pre-tablet-mobile-baseline['"]/, 'installed PWAs receive the restored app shell');
+assert.match(sw, /const CACHE_VERSION = ['"]nextbyte-pwa-v61-home-task-single-row['"]/, 'installed PWAs receive the restored app shell');
 console.log('PASS inline scripts parse');
 console.log('PASS pre-tablet mobile layout is restored');
 console.log('PASS tablet-era and later layout override layers are absent');
