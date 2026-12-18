@@ -386,8 +386,7 @@ textarea.input{height:auto;padding:12px;resize:vertical;line-height:1.55}
 
 /* ---------- welcome ---------- */
 .welcome{
-  position:relative;padding:40px 28px;display:flex;flex-direction:column;
-  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+  position:relative;padding:40px 28px;display:flex;flex-direction:column;overflow:hidden;
   background:radial-gradient(circle at 50% 0%,var(--primary-soft),transparent 62%),var(--bg);
 }
 .wcontent{position:relative;z-index:1;flex:1;display:flex;flex-direction:column}
@@ -1408,165 +1407,6 @@ html,body{max-width:100%;overflow-x:clip}
 }
 @media(max-width:360px){
   .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
-}
-</style>
-
-
-
-
-
-
-
-
-
-<style id="nextbyte-unified-mobile-frame-v1">
-/* One smartphone interface across phones, tablets and large screens.
-   Phones use the full viewport; tablet-sized viewports host the same
-   430px mobile app shell without scaling its contents. */
-html,body{width:100%;min-height:100%;margin:0;overflow-x:hidden}
-#app{width:100%;min-height:100dvh}
-.wrap{width:100%;min-height:100dvh;display:flex;justify-content:center;align-items:stretch}
-.phone{width:100%;max-width:430px;height:100dvh;min-height:100dvh;margin:0 auto;overflow:hidden;position:relative}
-.phone .main{min-width:0;min-height:0;overscroll-behavior:contain}
-.phone .bottomnav{position:relative;inset:auto;flex:0 0 auto;width:100%;max-width:100%;grid-template-columns:repeat(7,minmax(0,1fr));}
-.phone .bottomnav-item{min-width:0;min-height:54px;padding:4px 0 6px;gap:2px}
-.phone .bottomnav-item .bni{width:40px;min-width:40px;height:28px}
-.phone .bottomnav-item .bni svg{width:21px;height:21px}
-.phone .bottomnav-item .bnl{font-size:10px;line-height:1.15;white-space:nowrap}
-.phone .appbar{min-height:56px;padding:8px 12px;gap:6px}
-.phone .appbar .iconbtn,.phone .appbar .theme-toggle{width:42px;height:42px;min-width:42px;min-height:42px}
-.phone .pad{padding-left:16px;padding-right:16px}
-.phone .btn{min-height:44px;white-space:nowrap;word-break:normal;overflow-wrap:normal}
-.phone .btn.btn-sm{min-height:40px;height:40px;padding-inline:12px}
-.phone .iconbtn{width:44px;height:44px;min-width:44px;min-height:44px}
-.phone .input,.phone .searchbar{min-height:44px}
-.phone .tabs{display:flex;flex:0 0 auto;max-width:100%;gap:4px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin}
-.phone .tabs .tab,.phone .nb-room-extra-tab{flex:0 0 auto;min-width:96px;min-height:54px;padding:8px 10px;white-space:nowrap}
-.phone .tabs .tab svg,.phone .nb-room-extra-tab svg{width:20px;height:20px;flex:0 0 auto}
-.phone #nbInviteCode{flex:1 1 0%!important;width:0!important;min-width:0!important}
-.phone #nbInviteCode + button{flex:0 0 76px!important;width:76px!important;min-width:76px!important;max-width:76px!important;height:46px!important;min-height:46px!important;padding:0 10px!important;white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important;line-height:1!important}
-.phone #nbInviteCode + button *{white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important}
-@media (min-width:600px) and (min-height:600px){
-  body{background:color-mix(in srgb,var(--fg) 7%,var(--bg))}
-  #app{display:flex;justify-content:center;align-items:center;min-height:100dvh}
-  .wrap{width:100%;min-height:100dvh;align-items:center;justify-content:center;padding:3dvh 16px;box-sizing:border-box}
-  .phone{width:min(100%,430px)!important;max-width:430px!important;height:94dvh!important;min-height:0!important;max-height:94dvh;border:1px solid color-mix(in srgb,var(--fg) 10%,transparent);border-radius:22px;box-shadow:0 18px 60px rgba(15,23,42,.18)}
-  .phone .main{flex:1 1 auto;min-height:0}
-}
-@media (max-width:380px){
-  .phone .pad{padding-left:12px;padding-right:12px}
-  .phone .bottomnav-item .bnl{font-size:9px}
-  .phone #nbInviteCode + button{flex-basis:70px!important;width:70px!important;min-width:70px!important;max-width:70px!important}
-}
-@media (max-height:500px){
-  /* Short landscape phones remain full-width; this avoids mistaking them for tablets. */
-  .wrap{align-items:stretch;padding:0}
-  .phone{width:100%!important;max-width:none!important;height:100dvh!important;min-height:100dvh!important;max-height:none;border:0;border-radius:0;box-shadow:none}
-  .phone .bottomnav-item{min-height:48px}
-  .phone .appbar{min-height:48px}
-}
-</style>
-<style id="nextbyte-chat-preview-fit-v3">
-/* Keep message rows and link previews content-sized. A preview must not
-   inherit a full-width bubble frame from the chat column. */
-.msgs{width:100%;min-width:0;align-items:stretch}
-.msg{width:fit-content;max-width:min(88%,360px);min-width:0}
-.msg-content{flex:0 1 auto;width:fit-content;max-width:calc(100% - 38px);min-width:0}
-.msg-content .bubble{display:block;width:fit-content;max-width:100%;min-width:0;box-sizing:border-box}
-.msg-content .bubble:has(.nb-chat-link-card),
-.msg-content .bubble:has(.nb-chat-rich-preview){width:min(100%,340px);max-width:100%;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
-.msg:has(.nb-chat-link-card) .msg-content,
-.msg:has(.nb-chat-rich-preview) .msg-content{width:min(100%,340px);max-width:calc(100% - 38px)}
-.msg-content .nb-chat-link-card,
-.msg-content .nb-chat-rich-preview,
-.msg-content .nb-chat-poll{display:block;width:100%;max-width:100%;min-width:0;margin:0;box-sizing:border-box}
-.msg-content .nb-link-preview-copy,
-.msg-content .nb-link-preview-title,
-.msg-content .nb-link-preview-description,
-.msg-content .nb-link-preview-url{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
-.msg-content .nb-chat-link-card img,
-.msg-content .nb-chat-rich-preview img{max-width:100%;height:auto;object-fit:cover}
-.composer{display:flex;align-items:center;gap:8px;padding:10px 12px;min-width:0}
-.composer input{flex:1 1 auto;min-width:0;height:46px;font-size:14px}
-.composer .iconbtn{flex:0 0 46px;width:46px;height:46px;min-width:46px;min-height:46px}
-.room-tools{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 10px;min-width:0}
-.room-tools .chip{min-height:40px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;padding:8px 12px}
-@media(max-width:380px){
- .msg{max-width:94%}
- .msg-content .bubble:has(.nb-chat-link-card),
- .msg-content .bubble:has(.nb-chat-rich-preview),
- .msg:has(.nb-chat-link-card) .msg-content,
- .msg:has(.nb-chat-rich-preview) .msg-content{width:min(100%,300px)}
- .room-tools{gap:6px}
- .room-tools .chip{padding:7px 10px;font-size:12px}
-}
-</style>
-<style id="nextbyte-mobile-layout-refinement-v1">
-/* Component-level mobile density refinement for the active Home, Tasks and Profile renderers. */
-.nb-home-actions{
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
-  width:100%;min-width:0;align-items:stretch;
-}
-.nb-home-actions .qbtn{
-  min-width:0;min-height:82px;padding:12px 10px;gap:6px;border-radius:16px;
-  justify-content:center;
-}
-.nb-home-actions .qbtn .qi{width:40px;height:40px;flex:0 0 40px;border-radius:13px}
-.nb-home-actions .qbtn .txs{font-size:13px;line-height:1.25}
-.nb-home-actions .qbtn:nth-child(3){grid-column:1/-1;min-height:64px;flex-direction:row;gap:10px}
-.nb-home-actions .qbtn:nth-child(3) .qi{width:38px;height:38px;flex-basis:38px}
-.nb-dashboard-metrics,.nb-profile-metrics,.nb-task-metrics{
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0;
-}
-.nb-dashboard-metrics .stat,.nb-profile-metrics .stat,.nb-task-metrics .stat{
-  display:grid;grid-template-columns:38px minmax(0,1fr);grid-template-rows:auto auto;
-  align-items:center;align-content:center;column-gap:10px;row-gap:2px;
-  min-width:0;min-height:72px;padding:12px;border-radius:16px;text-align:left;
-}
-.nb-dashboard-metrics .stat .si,.nb-profile-metrics .stat .si,.nb-task-metrics .stat .si{
-  grid-column:1;grid-row:1/3;width:36px;height:36px;margin:0;border-radius:11px;
-}
-.nb-dashboard-metrics .stat .txl,.nb-profile-metrics .stat .txl,.nb-task-metrics .stat .txl{
-  grid-column:2;grid-row:1;min-width:0;font-size:18px;line-height:1.2;
-}
-.nb-dashboard-metrics .stat .txs,.nb-profile-metrics .stat .txs,.nb-task-metrics .stat .txs{
-  grid-column:2;grid-row:2;margin-top:0;min-width:0;font-size:12px;line-height:1.25;
-}
-.nb-task-metrics{padding-top:2px}
-.nb-task-metrics .stat{min-height:68px}
-.nb-task-metrics .stat .txl{font-size:20px}
-.nb-add-task{white-space:nowrap!important;min-width:104px;padding-inline:12px!important}
-.nb-profile-hero{
-  padding:18px 16px 16px;
-  background:linear-gradient(180deg,rgba(167,139,250,.13),transparent);
-}
-.nb-profile-hero h1{font-size:21px;line-height:1.25;overflow-wrap:anywhere}
-.nb-profile-hero>div>p{max-width:100%;overflow-wrap:anywhere}
-.nb-profile-hero .avatar{width:72px!important;height:72px!important}
-.nb-profile-metrics{margin-top:12px}
-.nb-task-empty{
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
-  text-align:center;gap:5px;padding:30px 18px;margin:14px 16px 22px;
-  border:1px dashed var(--border);border-radius:18px;background:color-mix(in srgb,var(--card) 82%,transparent);
-}
-.nb-task-empty .em{display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:13px;background:var(--primary-soft);color:var(--primary);font-size:23px;margin-bottom:4px}
-.nb-task-empty .btn{width:auto}
-@media(max-width:340px){
-  .nb-home-actions{gap:8px}
-  .nb-home-actions .qbtn{padding:10px 7px;min-height:76px}
-  .nb-home-actions .qbtn .txs{font-size:12px}
-  .nb-dashboard-metrics,.nb-profile-metrics,.nb-task-metrics{gap:8px}
-  .nb-dashboard-metrics .stat,.nb-profile-metrics .stat,.nb-task-metrics .stat{padding:10px;column-gap:7px}
-  .nb-profile-hero{padding:16px 12px 14px}
-}
-@media(min-width:390px){
-  .nb-task-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
-}
-@media(min-width:390px){
-  .nb-task-metrics .stat{grid-template-columns:1fr;grid-template-rows:auto auto auto;justify-items:start;row-gap:3px}
-  .nb-task-metrics .stat .si{grid-column:1;grid-row:1;width:30px;height:30px;margin-bottom:2px}
-  .nb-task-metrics .stat .txl{grid-column:1;grid-row:2}
-  .nb-task-metrics .stat .txs{grid-column:1;grid-row:3}
 }
 </style>
 </head>
@@ -2903,7 +2743,6 @@ function afterRender(R){
   if(R.view==='lockin')mountLock();
   if(R.view==='room'){var sc=document.getElementById('scrollArea');if(sc)sc.scrollTop=sc.scrollHeight;}
   requestAnimationFrame(function(){syncMediaHostPosition();updateProgressBars();});
-  if(typeof window.NB_SYNC_INSTALL_BUTTON==='function')window.NB_SYNC_INSTALL_BUTTON();
 }
 window.addEventListener('hashchange',function(){render();});
 window.addEventListener('keydown',function(e){
@@ -3212,11 +3051,11 @@ function vDashboard(){
   var upcoming=S.tasks.filter(function(t){return t.status!=='done';}).sort(function(a,b){return a.dueDate<b.dueDate?-1:1;}).slice(0,4);
   var h='';
   h+='<div class="hero"><div class="f jb aic"><div class="f g3 aic">'+profileAvatarImage(u,44)+'<div><p class="txs muted">'+greet+',</p><h1 class="txl bold">'+esc((u.name||'Student').split(' ')[0])+' 👋</h1></div></div><button class="iconbtn" style="background:var(--card);border:1px solid var(--border)" onclick="openQuickLock()">'+ic('zap',17)+'</button></div></div>';
-  h+='<div class="pad mt3"><div class="nb-home-actions">'+quickAction('calendar','#2563EB','Plan Day','openPlanDay()')+quickAction('users','#A78BFA','Join Room','go(\'/rooms\')')+quickAction('zap','#FF7A7A','Quick Lock-In','openQuickLock()')+'</div></div>';
+  h+='<div class="pad mt3"><div class="grid3">'+quickAction('calendar','#2563EB','Plan Day','openPlanDay()')+quickAction('users','#A78BFA','Join Room','go(\'/rooms\')')+quickAction('zap','#FF7A7A','Quick Lock-In','openQuickLock()')+'</div></div>';
   h+='<div class="pad mt4"><div class="card padc"><div class="f jb aic mb3"><div><p class="txs muted">Today\'s focus</p><p class="txxl bold">'+todayMin+' <span class="txm muted" style="font-weight:400">/ '+goal+' min</span></p></div><div class="f g1 aic" style="color:#2DD4BF">'+ic('clock',16)+'<span class="txs semi">'+pct+'%</span></div></div><div class="bar"><div style="width:'+pct+'%;background:linear-gradient(90deg,#2563EB,#2DD4BF)"></div></div><div class="f jb aic mt3"><span class="txs muted">'+joined.length+' active room'+(joined.length===1?'':'s')+'</span><button class="seeall" onclick="go(\'/study\')">Start a lock-in '+ic('chevR',14)+'</button></div></div></div>';
   h+='<div class="pad mt4"><div style="border-radius:22px;padding:18px;background:linear-gradient(90deg,#FF7A7A,#FBBF24);color:#fff;box-shadow:0 14px 30px rgba(251,191,36,.28)"><div class="f jb aic"><div><p class="txs" style="color:rgba(255,255,255,.88)">Study streak</p><p class="tx2 bold mt1">'+S.focus.streak+' days 🔥</p><p class="txs mt1" style="color:rgba(255,255,255,.88)">Best: '+S.focus.bestStreak+' days</p></div><span style="color:rgba(255,255,255,.9)">'+ic('flame',48)+'</span></div><div class="heat mt3">'+heatCells(84)+'</div></div></div>';
   var totalSec=S.sessions.reduce(function(a,s){return a+s.seconds;},0);var weekTotal=S.weekly.reduce(function(a,d){return a+d.minutes;},0);
-  h+='<div class="pad mt4 nb-dashboard-metrics">'+statCard('clock','#2563EB',fmtHours(totalSec),'Total time','/profile')+statCard('trending','#2DD4BF',weekTotal+'m','This week','/profile')+statCard('checkCircle','#A78BFA',counts.done+'/'+counts.all,'Tasks done','/tasks')+'</div>';
+  h+='<div class="pad mt4 grid3">'+statCard('clock','#2563EB',fmtHours(totalSec),'Total time','/profile')+statCard('trending','#2DD4BF',weekTotal+'m','This week','/profile')+statCard('checkCircle','#A78BFA',counts.done+'/'+counts.all,'Tasks done','/tasks')+'</div>';
   h+='<div class="pad mt5"><div class="f jb aic mb3"><h2 class="txm semi">Active rooms</h2><button class="seeall" onclick="go(\'/rooms\')">See all '+ic('chevR',14)+'</button></div>';
   if(!joined.length){h+='<p class="txm muted">No rooms joined yet.</p>';}
   else{h+='<div class="hscroll" style="padding-bottom:4px">'+joined.map(function(r){return '<button class="roomcard" style="background:'+r.color+'12" onclick="go(\'/room/'+r.id+'\')"><div class="f jb aic"><span style="font-size:24px">'+r.emoji+'</span><span class="f g1 aic txs med" style="color:'+(r.status==='focus'?'#2563EB':'#2DD4BF')+'"><span style="height:6px;width:6px;border-radius:999px;background:'+(r.status==='focus'?'#2563EB':'#2DD4BF')+'"></span>'+(r.status==='focus'?'Focus':'Break')+'</span></div><p class="txm semi mt2 trunc">'+esc(r.name)+'</p><p class="txs muted mt1">'+fmtTime(r.timer)+' · Round '+r.round+'</p><div class="f mt2">'+r.members.slice(0,4).map(function(m,i){return '<span style="margin-left:'+(i?'-8px':'0')+';border:2px solid var(--card);border-radius:999px">'+avatar(m.initials,m.color,22)+'</span>';}).join('')+'</div></button>';}).join('')+'</div>';}
@@ -3722,8 +3561,8 @@ async function deleteNote(id){
 
 function vTasks(){
   var c=taskCounts();
-  var h='<div class="pad pt" style="padding-top:20px;padding-bottom:12px"><div class="f jb aic"><div><h1 class="tx2 bold">Tasks</h1><p class="txm muted">'+c.done+' of '+c.all+' complete</p></div><button class="btn btn-sm nb-add-task" style="background:#2563EB;color:#fff" onclick="openTaskSheet(null)">'+ic('plus',18)+' Add task</button></div></div>';
-  h+='<div class="pad nb-task-metrics"><div class="stat"><span class="si" style="background:rgba(91,141,239,.15);color:#2563EB">'+ic('calendar',16)+'</span><span class="txl bold">'+c.dueToday+'</span><span class="txs muted mt1">Due today</span></div><div class="stat"><span class="si" style="background:rgba(251,191,36,.18);color:#b45309">'+ic('clock',16)+'</span><span class="txl bold">'+c.week+'</span><span class="txs muted mt1">This week</span></div><div class="stat"><span class="si" style="background:rgba(239,68,68,.12);color:#dc2626">'+ic('alert',16)+'</span><span class="txl bold">'+c.overdue+'</span><span class="txs muted mt1">Overdue</span></div></div>';
+  var h='<div class="pad pt" style="padding-top:20px;padding-bottom:12px"><div class="f jb aic"><div><h1 class="tx2 bold">Tasks</h1><p class="txm muted">'+c.done+' of '+c.all+' complete</p></div><button class="btn btn-sm" style="background:#2563EB;color:#fff" onclick="openTaskSheet(null)">'+ic('plus',18)+' Add</button></div></div>';
+  h+='<div class="pad grid3"><div class="stat"><span class="si" style="background:rgba(91,141,239,.15);color:#2563EB">'+ic('calendar',16)+'</span><span class="txl bold">'+c.dueToday+'</span><span class="txs muted mt1">Due today</span></div><div class="stat"><span class="si" style="background:rgba(251,191,36,.18);color:#b45309">'+ic('clock',16)+'</span><span class="txl bold">'+c.week+'</span><span class="txs muted mt1">This week</span></div><div class="stat"><span class="si" style="background:rgba(239,68,68,.12);color:#dc2626">'+ic('alert',16)+'</span><span class="txl bold">'+c.overdue+'</span><span class="txs muted mt1">Overdue</span></div></div>';
   h+='<div class="pad mt4"><div class="seg"><button class="'+(UI.taskView==='kanban'?'on':'')+'" onclick="setTaskView(\'kanban\')">'+ic('grid',14)+' Kanban</button><button class="'+(UI.taskView==='list'?'on':'')+'" onclick="setTaskView(\'list\')">'+ic('rows',14)+' Deadline List</button></div></div>';
   h+='<div class="pad mt3"><div class="hscroll">'+[['all','All'],['todo','To Do'],['progress','In Progress'],['done','Done']].map(function(f){return '<button class="chip'+(UI.taskFilter===f[0]?' on':'')+'" onclick="setTaskFilter(\''+f[0]+'\')">'+f[1]+'</button>';}).join('')+'</div></div>';
   h+=(UI.taskView==='kanban')?'<div class="mt4 pb">'+kanban()+'</div>':'<div class="pad mt4 pb">'+deadlineList()+'</div>';
@@ -3733,10 +3572,8 @@ function setTaskView(v){UI.taskView=v;render();}
 function setTaskFilter(f){UI.taskFilter=f;render();}
 function kanban(){
   var cols=[['todo','To Do','#94A3B8'],['progress','In Progress','#FBBF24'],['done','Done','#2DD4BF']];
-  var visible=S.tasks.filter(function(t){return UI.taskFilter==='all'||t.status===UI.taskFilter;});
-  if(!visible.length)return '<div class="nb-task-empty"><span class="em">✓</span><h3 class="txl semi">No tasks in this view</h3><p class="txm muted">Try another filter or add your first task.</p><button class="btn btn-primary btn-sm mt3" onclick="openTaskSheet(null)">+ Add task</button></div>';
   return '<div class="kanban">'+cols.map(function(col){
-    var list=visible.filter(function(t){return t.status===col[0];});
+    var list=S.tasks.filter(function(t){return t.status===col[0];});
     return '<div class="kcol"><div class="kcol-head"><span class="f g2 aic"><span class="kdot" style="background:'+col[2]+'"></span><span class="txm semi">'+col[1]+'</span></span><span class="txs muted" style="background:var(--card);padding:2px 8px;border-radius:999px">'+list.length+'</span></div>'+(list.length?list.map(function(t){var s=subjectById(t.subjectId),d=dueLabel(t.dueDate);return '<button class="kcard" onclick="openTaskSheet(\''+t.id+'\')"><div class="f jb aic mb1"><span class="badge pri-'+t.priority+'">'+t.priority.toUpperCase()+'</span><span class="txs" style="color:'+(s?s.color:'var(--muted-fg)')+'">'+esc(s?s.code:'')+'</span></div><p class="txm med clamp2'+(t.status==='done'?' muted" style="text-decoration:line-through':'')+'">'+esc(t.title)+'</p><div class="f g2 aic mt2"><span class="txs muted f g1 aic">'+ic('calendar',11)+' '+esc(t.dueDate)+'</span>'+(d.over&&t.status!=='done'?'<span class="txs bold" style="color:#EF4444">OVERDUE</span>':'')+'</div><p class="txs muted mt1">'+esc(t.type)+'</p></button>';}).join(''):'<p class="txs muted center" style="padding:16px 0">Empty</p>')+'</div>';}).join('')+'</div>';
 }
 function deadlineList(){
@@ -3768,7 +3605,7 @@ function profileAvatarImage(user,size){
 function vProfile(){
   var u=S.auth.user||{};
   var picture=profileAvatarImage(u,84);
-  var h='<div class="nb-profile-hero"><div class="fc aic center">'+picture+'<h1 class="txxl bold mt3">'+esc(u.name)+'</h1><p class="txm muted">'+esc(u.email)+'</p><div class="f g2 mt2 wrapf jc"><span class="txs med pill" style="padding:4px 10px;background:rgba(91,141,239,.15);color:#2563EB">'+esc(u.track)+'</span><span class="txs med pill" style="padding:4px 10px;background:rgba(167,139,250,.15);color:#A78BFA">'+esc(u.grade)+'</span></div><button class="btn btn-sm mt4" style="background:var(--card);border:1px solid var(--border);height:40px;border-radius:999px" onclick="openEditProfile()">'+ic('edit',15)+' Edit profile</button></div></div>';
+  var h='<div style="padding:28px 20px 20px;background:linear-gradient(180deg,rgba(167,139,250,.15),transparent)"><div class="fc aic center">'+picture+'<h1 class="txxl bold mt3">'+esc(u.name)+'</h1><p class="txm muted">'+esc(u.email)+'</p><div class="f g2 mt2 wrapf jc"><span class="txs med pill" style="padding:4px 10px;background:rgba(91,141,239,.15);color:#2563EB">'+esc(u.track)+'</span><span class="txs med pill" style="padding:4px 10px;background:rgba(167,139,250,.15);color:#A78BFA">'+esc(u.grade)+'</span></div><button class="btn btn-sm mt4" style="background:var(--card);border:1px solid var(--border);height:40px;border-radius:999px" onclick="openEditProfile()">'+ic('edit',15)+' Edit profile</button></div></div>';
   h+='<div class="pad"><div class="seg"><button class="'+(UI.profileTab==='overview'?'on':'')+'" onclick="setProfileTab(\'overview\')">'+ic('trending',14)+' Overview & Stats</button><button class="'+(UI.profileTab==='settings'?'on':'')+'" onclick="setProfileTab(\'settings\')">'+ic('help',14)+' Settings</button></div></div>';
   h+=(UI.profileTab==='overview')?profileOverview():profileSettings();
   return h;
@@ -3776,7 +3613,7 @@ function vProfile(){
 function setProfileTab(t){UI.profileTab=t;render();}
 function profileOverview(){
   var totalSec=S.sessions.reduce(function(a,s){return a+s.seconds;},0);var sessions=S.sessions.length;
-  var h='<div class="pad mt4 nb-profile-metrics">'+statCard('clock','#2563EB',fmtHours(totalSec),'Total hours','#')+statCard('brain','#A78BFA',sessions,'Sessions','#')+statCard('flame','#FF7A7A',S.focus.streak,'Day streak','#')+'</div>';
+  var h='<div class="pad mt4 grid3">'+statCard('clock','#2563EB',fmtHours(totalSec),'Total hours','#')+statCard('brain','#A78BFA',sessions,'Sessions','#')+statCard('flame','#FF7A7A',S.focus.streak,'Day streak','#')+'</div>';
   h+='<div class="pgroup"><div class="pgroup-head">'+ic('calendar',15)+' 6-Month Activity</div><div class="pgroup-body"><div class="heat">'+heatCells(168)+'</div><div class="f jb aic mt3"><span class="txs muted">Less</span><div class="f g1"><i style="width:11px;height:11px;border-radius:3px;background:var(--muted);display:block"></i><i class="hl1" style="width:11px;height:11px;border-radius:3px;display:block"></i><i class="hl2" style="width:11px;height:11px;border-radius:3px;display:block"></i><i class="hl3" style="width:11px;height:11px;border-radius:3px;display:block"></i><i class="hl4" style="width:11px;height:11px;border-radius:3px;display:block"></i></div><span class="txs muted">More</span></div></div></div>';
   h+='<div class="pgroup"><div class="pgroup-head">'+ic('layers',15)+' Subject Breakdown</div><div class="pgroup-body fc g3">'+S.subjects.map(function(s){var pct=totalSec?Math.round(s.loggedSeconds/totalSec*100):0;return '<div><div class="f jb aic mb1"><span class="txs med">'+esc(s.code)+' · '+esc(s.name)+'</span><span class="txs semi" style="color:'+s.color+'">'+fmtHours(s.loggedSeconds)+'</span></div><div class="bar" style="height:8px"><div style="width:'+pct+'%;background:'+s.color+'"></div></div></div>';}).join('')+'</div></div>';
   var unlocked=S.achievements.filter(function(a){return a.unlocked;}).length;
@@ -4842,31 +4679,13 @@ async function deleteRoomAny(id){
     });
   }
   var installPrompt=null,installButton=null;
-  function placeInstallButton(){
-    if(!installButton||!installPrompt)return;
-    var authHost=document.querySelector('.phone.auth-shell .wactions')||document.querySelector('.phone.auth-shell .main');
-    if(authHost){
-      installButton.className='btn btn-secondary';
-      installButton.style.cssText='width:100%;margin-top:12px;box-shadow:none';
-      var privacyNote=authHost.querySelector('.center');
-      if(privacyNote&&privacyNote.parentElement===authHost){
-        if(installButton.parentElement!==authHost)authHost.insertBefore(installButton,privacyNote);
-      }else if(installButton.parentElement!==authHost){
-        authHost.appendChild(installButton);
-      }
-      return;
-    }
-    installButton.className='btn btn-primary';
-    installButton.style.cssText='position:fixed;right:16px;bottom:88px;z-index:80;padding:0 16px;box-shadow:var(--shadow-lg)';
-    if(installButton.parentElement!==document.body)document.body.appendChild(installButton);
-  }
-  window.NB_SYNC_INSTALL_BUTTON=placeInstallButton;
   window.addEventListener('beforeinstallprompt',function(event){
     event.preventDefault();installPrompt=event;
     if(!installButton){
       installButton=document.createElement('button');
       installButton.type='button';installButton.className='btn btn-primary';
       installButton.textContent='Install NEXTBYTE';
+      installButton.style.cssText='position:fixed;right:16px;bottom:88px;z-index:80;padding:0 16px;box-shadow:var(--shadow-lg)';
       installButton.addEventListener('click',async function(){
         if(!installPrompt)return;
         installPrompt.prompt();
@@ -4874,8 +4693,8 @@ async function deleteRoomAny(id){
         installPrompt=null;
         if(installButton){installButton.remove();installButton=null;}
       });
+      document.body.appendChild(installButton);
     }
-    placeInstallButton();
   });
   window.addEventListener('appinstalled',function(){
     if(installButton){installButton.remove();installButton=null;}
@@ -10337,56 +10156,7 @@ async function deleteRoomAny(id){
 .nb-poll-option-row{display:flex;gap:8px;align-items:center}
 .nb-poll-option-row input{flex:1;min-width:0}
 #nbRoomShareForm .input,#nbRoomPollForm .input{width:100%;min-width:0}
-
-/* v2.1: authoritative sizing for the live shared-room chat renderer.
-   Keep the message row content-sized, and constrain rich previews independently. */
-.nb-room-chat-messages{align-items:stretch!important;gap:16px!important;padding:18px!important}
-.nb-room-chat-messages>.msg{display:flex!important;align-items:flex-start!important;gap:9px!important;width:fit-content!important;max-width:min(94%,900px)!important;min-width:0!important;flex:0 1 auto!important}
-.nb-room-chat-messages>.msg.me{align-self:flex-end!important}
-.nb-room-chat-messages>.msg.them{align-self:flex-start!important}
-.nb-room-chat-messages>.msg>.msg-content{display:flex!important;flex:0 1 auto!important;flex-direction:column!important;align-items:flex-start!important;width:auto!important;max-width:calc(100% - 40px)!important;min-width:0!important}
-.nb-room-chat-messages .msg-author{font-size:13px!important;line-height:1.35!important;margin:0 0 5px!important}
-.nb-room-chat-messages .msg-time{font-size:12px!important;line-height:1.35!important;margin:5px 2px 0!important}
-.nb-room-chat-messages .bubble{display:block!important;width:fit-content!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;padding:12px 15px!important;font-size:16px!important;line-height:1.5!important;overflow-wrap:anywhere!important;word-break:break-word!important}
-.nb-room-chat-messages .bubble>p{margin:0 0 7px!important}
-.nb-room-chat-messages .bubble>p:last-child{margin-bottom:0!important}
-.nb-room-chat-messages .nb-chat-link-card,
-.nb-room-chat-messages .nb-chat-rich-preview,
-.nb-room-chat-messages .nb-chat-poll{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;width:min(100%,540px)!important;max-width:100%!important;min-width:0!important;margin:0!important;box-sizing:border-box!important;overflow:hidden!important;padding:0!important}
-.nb-room-chat-messages .nb-chat-rich-preview>.nb-link-preview-image,
-.nb-room-chat-messages .nb-chat-rich-preview>.nb-link-preview-fallback{display:block!important;width:100%!important;max-width:100%!important;height:clamp(112px,20vw,190px)!important;max-height:190px!important;object-fit:cover!important;flex:0 0 auto!important}
-.nb-room-chat-messages .nb-chat-rich-preview>.nb-link-preview-fallback{display:flex!important;align-items:center!important;justify-content:center!important;font-size:34px!important}
-.nb-room-chat-messages .nb-link-preview-copy{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:7px!important;width:100%!important;max-width:100%!important;min-width:0!important;padding:14px!important;box-sizing:border-box!important}
-.nb-room-chat-messages .nb-link-preview-type{font-size:11px!important;line-height:1.3!important;margin:0!important}
-.nb-room-chat-messages .nb-link-preview-title{font-size:16px!important;line-height:1.4!important;font-weight:650!important;margin:0!important;overflow-wrap:anywhere!important;word-break:break-word!important}
-.nb-room-chat-messages .nb-link-preview-description{font-size:14px!important;line-height:1.45!important;margin:0!important;overflow-wrap:anywhere!important}
-.nb-room-chat-messages .nb-link-preview-domain{font-size:12px!important;line-height:1.4!important;margin:0!important;overflow-wrap:anywhere!important}
-.nb-room-chat-messages .nb-link-preview-url{font-size:11px!important;line-height:1.4!important;margin:0!important;max-width:100%!important;overflow-wrap:anywhere!important;word-break:break-all!important}
-.nb-room-chat-messages .nb-link-preview-open{min-height:42px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;font-size:14px!important;padding:9px 14px!important}
-.nb-room-chat-composer{gap:10px!important;padding:12px 16px!important;align-items:center!important}
-.nb-room-chat-composer input{height:52px!important;min-height:52px!important;font-size:16px!important;padding:0 18px!important}
-.nb-room-chat-composer>button{width:52px!important;height:52px!important;min-width:52px!important;min-height:52px!important;flex:0 0 52px!important}
-.nb-room-chat-tools{gap:9px!important;padding:0 16px 14px!important}
-.nb-room-chat-tools .chip{min-height:44px!important;padding:9px 14px!important;font-size:14px!important;line-height:1.25!important}
-.nb-room-chat-messages .nb-poll-vote{min-height:48px!important;font-size:15px!important}
-@media(min-width:600px){
- .nb-room-chat-messages{padding:24px 28px!important;gap:18px!important}
- .nb-room-chat-messages>.msg{max-width:min(88%,960px)!important}
- .nb-room-chat-messages .bubble{font-size:16px!important;padding:14px 17px!important}
- .nb-room-chat-messages .nb-chat-rich-preview{width:min(100%,560px)!important}
- .nb-room-chat-composer{padding:14px 22px!important}
- .nb-room-chat-tools{padding:0 22px 16px!important;gap:12px!important}
- .nb-room-chat-tools .chip{min-height:48px!important;padding:11px 16px!important;font-size:15px!important}
-}
-@media(max-width:420px){
- .nb-room-chat-messages{padding:12px!important;gap:13px!important}
- .nb-room-chat-messages>.msg{max-width:96%!important}
- .nb-room-chat-messages .bubble{font-size:15px!important;padding:10px 13px!important}
- .nb-room-chat-messages .nb-chat-rich-preview{width:min(100%,340px)!important}
- .nb-room-chat-composer{padding:10px 12px!important}
- .nb-room-chat-tools{gap:7px!important;padding:0 12px 12px!important}
- .nb-room-chat-tools .chip{min-height:42px!important;padding:8px 11px!important;font-size:13px!important}
-}
+@media(max-width:420px){.nb-room-chat-messages{padding:12px}.nb-chat-link-card,.nb-chat-poll{min-width:0}.nb-room-chat-tools{gap:6px}.nb-room-chat-tools .chip{font-size:11px;padding:7px 9px}}
   `;
   if (!document.getElementById(style.id)) document.head.appendChild(style);
 
@@ -13877,267 +13647,6 @@ function htmlToMdSafe(root){
 var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
 })();
 </script>
-<style id="nextbyte-mobile-comfort-layer-v1">
-@media (max-width: 600px) {
-  .phone.app-shell .main {
-    background-color: var(--bg);
-    background-image: none;
-  }
-
-  .phone.auth-shell .welcome {
-    padding: 24px 20px;
-  }
-
-  .phone.auth-shell .wtop > .logo {
-    width: 72px !important;
-    height: 72px !important;
-    border-radius: 20px;
-  }
-
-  .phone.auth-shell .wtitle {
-    font-size: 34px;
-    margin-top: 16px;
-  }
-
-  .phone.auth-shell .wdesc {
-    margin-top: 12px;
-    line-height: 1.5;
-  }
-
-  .phone.auth-shell .wgrid {
-    gap: 8px;
-    margin-top: 22px;
-  }
-
-  .phone.auth-shell .wfeat {
-    min-height: 72px;
-    justify-content: center;
-    padding: 8px 4px;
-  }
-
-  .phone.auth-shell .wactions {
-    gap: 8px;
-    padding-top: 18px;
-  }
-
-  .phone.auth-shell .auth-theme {
-    top: 16px;
-    right: 16px;
-  }
-
-  .phone.auth-shell .main:not(.welcome) {
-    padding: 24px 20px !important;
-  }
-
-  .phone .pad {
-    padding-left: 14px;
-    padding-right: 14px;
-  }
-
-  .phone .pad.pt {
-    padding-top: 16px;
-  }
-
-  .phone .tx2 {
-    font-size: 22px;
-    line-height: 1.2;
-  }
-
-  .phone .card {
-    border-radius: 16px;
-  }
-
-  .phone .card.padc {
-    padding: 14px;
-  }
-
-  .phone .btn:not(.btn-sm) {
-    min-height: 44px;
-    height: auto;
-    padding: 10px 14px;
-    line-height: 1.25;
-  }
-
-  .phone .tabs .tab,
-  .phone .nb-room-extra-tab {
-    min-height: 46px;
-  }
-
-  .phone .bottomnav {
-    padding-left: max(6px, env(safe-area-inset-left, 0px));
-    padding-right: max(6px, env(safe-area-inset-right, 0px));
-  }
-
-  .phone .bottomnav-item {
-    min-height: 56px;
-    padding-top: 5px;
-    padding-bottom: 5px;
-  }
-
-  .phone .bottomnav-item .bni {
-    width: 38px;
-    min-width: 38px;
-    height: 28px;
-  }
-
-  .phone .bottomnav-item .bnl {
-    font-size: 10px;
-  }
-
-  .nb-lock-stats {
-    gap: 8px;
-    margin: 10px 0;
-  }
-
-  .nb-lock-stat {
-    padding: 12px;
-  }
-
-  .nb-lock-stat strong {
-    font-size: 18px;
-    line-height: 1.25;
-    overflow-wrap: anywhere;
-  }
-
-  .nb-lock-week {
-    gap: 5px;
-  }
-
-  .nb-lock-week small {
-    font-size: 10px;
-  }
-
-  .nb-task-empty {
-    padding: 24px 16px;
-    margin: 12px 14px 18px;
-  }
-}
-
-@media (max-width: 480px) {
-  .nb-task-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 360px) {
-  .phone .pad {
-    padding-left: 12px;
-    padding-right: 12px;
-  }
-
-  .phone .card.padc {
-    padding: 12px;
-  }
-
-  .phone .bottomnav-item .bni {
-    width: 34px;
-    min-width: 34px;
-  }
-
-  .phone .bottomnav-item .bnl {
-    font-size: 9px;
-  }
-}
-</style>
-
-<style id="nb-mobile-compact-system-v1">
-/* Compact phone-first sizing shared by all active NEXTBYTE modules. */
-@media (max-width: 520px) {
-  .phone .pad { padding-left:12px; padding-right:12px; }
-  .phone .padc, .phone .card.padc { padding:12px; border-radius:16px; }
-  .phone h1.tx2, .phone .tx2 { font-size:21px; line-height:1.2; }
-  .phone h2.txl, .phone h3.txl { font-size:16px; line-height:1.3; }
-  .phone .txxl { font-size:19px; line-height:1.25; }
-  .phone .txl { font-size:15px; line-height:1.3; }
-  .phone .txm { font-size:13px; line-height:1.4; }
-  .phone .txs { font-size:11px; line-height:1.35; }
-  .phone .mt4 { margin-top:14px; }
-  .phone .mt5 { margin-top:18px; }
-  .phone .fc.g3 { gap:10px; }
-  .phone .btn { min-height:42px; padding:9px 12px; border-radius:12px; font-size:13px; }
-  .phone .btn.btn-sm { height:38px; min-height:38px; padding:7px 10px; font-size:12px; }
-  .phone .iconbtn { width:40px; height:40px; min-width:40px; min-height:40px; }
-  .phone .searchbar { height:42px; min-height:42px; }
-  .phone .searchbar input, .phone .input { font-size:14px; }
-  .phone .card { border-radius:16px; }
-  .phone .card.padc { padding:12px; }
-
-  /* Three home shortcuts share one row, including Quick Lock-In. */
-  .phone .nb-home-actions {
-    display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
-    align-items:stretch; gap:6px; min-width:0;
-  }
-  .phone .nb-home-actions .qbtn {
-    display:flex; flex-direction:row; align-items:center; justify-content:center;
-    gap:5px; min-width:0; min-height:54px; height:auto;
-    padding:7px 5px; border-radius:13px; overflow:hidden;
-  }
-  .phone .nb-home-actions .qbtn .qi,
-  .phone .nb-home-actions .qbtn:nth-child(3) .qi {
-    width:25px; height:25px; min-width:25px; flex:0 0 25px;
-    border-radius:8px; display:flex; align-items:center; justify-content:center;
-  }
-  .phone .nb-home-actions .qbtn .qi svg { width:15px; height:15px; }
-  .phone .nb-home-actions .qbtn .txs {
-    min-width:0; font-size:10px; line-height:1.15;
-    white-space:nowrap; letter-spacing:-.15px;
-  }
-  .phone .nb-home-actions .qbtn:nth-child(3) {
-    grid-column:auto; min-height:54px; flex-direction:row;
-  }
-
-  /* Compact three-up summary cards on Tasks and planning sheets. */
-  .phone .grid3 { grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
-  .phone .grid3 .stat {
-    display:flex; flex-direction:column; align-items:flex-start; justify-content:center;
-    gap:3px; min-width:0; min-height:76px; height:auto;
-    padding:10px 9px; border-radius:14px; text-align:left;
-  }
-  .phone .grid3 .stat .si { width:27px; height:27px; min-width:27px; margin:0 0 2px; border-radius:8px; }
-  .phone .grid3 .stat .si svg { width:15px; height:15px; }
-  .phone .grid3 .stat .txl { font-size:18px; line-height:1.1; }
-  .phone .grid3 .stat .txs { font-size:10px; line-height:1.2; margin-top:0; overflow-wrap:anywhere; }
-
-  /* Focus statistics and activity chart. */
-  .phone .nb-lock-stats-wrap { margin:0 10px 12px; min-width:0; }
-  .phone .nb-lock-stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin:9px 0; }
-  .phone .nb-lock-stat { padding:10px; border-radius:12px; }
-  .phone .nb-lock-stat strong { font-size:17px; line-height:1.2; overflow-wrap:anywhere; }
-  .phone .nb-lock-week { height:62px; gap:5px; }
-
-  /* Rooms and chat content must stay within the phone frame. */
-  .phone .seg { max-width:100%; gap:5px; }
-  .phone .seg button { min-width:0; min-height:38px; padding:7px 9px; font-size:11px; white-space:nowrap; }
-  .phone .room-tools { gap:6px; padding-left:10px; padding-right:10px; }
-  .phone .room-tools .chip { min-height:36px; padding:6px 9px; font-size:11px; }
-  .phone .composer { gap:6px; padding:8px 10px; }
-  .phone .composer input { height:42px; min-height:42px; font-size:13px; }
-  .phone .composer .iconbtn { width:42px; height:42px; min-width:42px; min-height:42px; flex-basis:42px; }
-  .phone .msg-content .nb-chat-link-card,
-  .phone .msg-content .nb-chat-rich-preview { max-width:100%; min-width:0; border-radius:14px; }
-  .phone .nb-chat-link-card *, .phone .nb-chat-rich-preview * {
-    max-width:100%; min-width:0; overflow-wrap:anywhere; word-break:break-word;
-  }
-  .phone .nb-link-preview-title { font-size:13px; line-height:1.35; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
-  .phone .nb-link-preview-description, .phone .nb-link-preview-url { font-size:11px; line-height:1.35; }
-
-  .phone :where(.card,.pad,.rowitem,.stat,.empty,.modal,.sheet,.dialog) {
-    min-width:0; max-width:100%; box-sizing:border-box;
-  }
-  .phone :where(h1,h2,h3,p,span,button,label) { overflow-wrap:break-word; }
-  .phone :where(button,input,textarea,select) { max-width:100%; }
-}
-@media (max-width: 360px) {
-  .phone .nb-home-actions { gap:5px; }
-  .phone .nb-home-actions .qbtn { gap:4px; padding:7px 3px; }
-  .phone .nb-home-actions .qbtn .txs { font-size:9px; letter-spacing:-.2px; }
-  .phone .grid3 { gap:5px; }
-  .phone .grid3 .stat { padding:8px 7px; min-height:70px; }
-  .phone .grid3 .stat .txs { font-size:9px; }
-  .phone .pad { padding-left:10px; padding-right:10px; }
-}
-</style>
-
 </body>
 <!-- NEXTBYTE Notes advanced editor preview build: typography and category preferences are stored in the existing workspace state. -->
 </html>
