@@ -27,6 +27,8 @@ jobs:
         run: node tests/room-file-regression.test.cjs
       - name: Run Notes responsive and autosave regression tests
         run: node tests/notes-responsive-regression.test.cjs
+      - name: Run mobile UI and icon regression tests
+        run: node tests/mobile-ui-audit-regression.test.cjs
       - name: Run static site build tests
         run: node tests/static-site-build.test.cjs
       - name: Run Supabase configuration tests
