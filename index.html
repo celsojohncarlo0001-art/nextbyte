@@ -3051,11 +3051,11 @@ function vDashboard(){
   var upcoming=S.tasks.filter(function(t){return t.status!=='done';}).sort(function(a,b){return a.dueDate<b.dueDate?-1:1;}).slice(0,4);
   var h='';
   h+='<div class="hero"><div class="f jb aic"><div class="f g3 aic">'+profileAvatarImage(u,44)+'<div><p class="txs muted">'+greet+',</p><h1 class="txl bold">'+esc((u.name||'Student').split(' ')[0])+' 👋</h1></div></div><button class="iconbtn" style="background:var(--card);border:1px solid var(--border)" onclick="openQuickLock()">'+ic('zap',17)+'</button></div></div>';
-  h+='<div class="pad mt3"><div class="grid3">'+quickAction('calendar','#2563EB','Plan Day','openPlanDay()')+quickAction('users','#A78BFA','Join Room','go(\'/rooms\')')+quickAction('zap','#FF7A7A','Quick Lock-In','openQuickLock()')+'</div></div>';
+  h+='<div class="pad mt3"><div class="nb-home-actions-row">'+quickAction('calendar','#2563EB','Plan Day','openPlanDay()')+quickAction('users','#A78BFA','Join Room','go(\'/rooms\')')+quickAction('zap','#FF7A7A','Quick Lock-In','openQuickLock()')+'</div></div>';
   h+='<div class="pad mt4"><div class="card padc"><div class="f jb aic mb3"><div><p class="txs muted">Today\'s focus</p><p class="txxl bold">'+todayMin+' <span class="txm muted" style="font-weight:400">/ '+goal+' min</span></p></div><div class="f g1 aic" style="color:#2DD4BF">'+ic('clock',16)+'<span class="txs semi">'+pct+'%</span></div></div><div class="bar"><div style="width:'+pct+'%;background:linear-gradient(90deg,#2563EB,#2DD4BF)"></div></div><div class="f jb aic mt3"><span class="txs muted">'+joined.length+' active room'+(joined.length===1?'':'s')+'</span><button class="seeall" onclick="go(\'/study\')">Start a lock-in '+ic('chevR',14)+'</button></div></div></div>';
   h+='<div class="pad mt4"><div style="border-radius:22px;padding:18px;background:linear-gradient(90deg,#FF7A7A,#FBBF24);color:#fff;box-shadow:0 14px 30px rgba(251,191,36,.28)"><div class="f jb aic"><div><p class="txs" style="color:rgba(255,255,255,.88)">Study streak</p><p class="tx2 bold mt1">'+S.focus.streak+' days 🔥</p><p class="txs mt1" style="color:rgba(255,255,255,.88)">Best: '+S.focus.bestStreak+' days</p></div><span style="color:rgba(255,255,255,.9)">'+ic('flame',48)+'</span></div><div class="heat mt3">'+heatCells(84)+'</div></div></div>';
   var totalSec=S.sessions.reduce(function(a,s){return a+s.seconds;},0);var weekTotal=S.weekly.reduce(function(a,d){return a+d.minutes;},0);
-  h+='<div class="pad mt4 grid3">'+statCard('clock','#2563EB',fmtHours(totalSec),'Total time','/profile')+statCard('trending','#2DD4BF',weekTotal+'m','This week','/profile')+statCard('checkCircle','#A78BFA',counts.done+'/'+counts.all,'Tasks done','/tasks')+'</div>';
+  h+='<div class="pad mt4 nb-home-summary-row">'+statCard('clock','#2563EB',fmtHours(totalSec),'Total time','/profile')+statCard('trending','#2DD4BF',weekTotal+'m','This week','/profile')+statCard('checkCircle','#A78BFA',counts.done+'/'+counts.all,'Tasks done','/tasks')+'</div>';
   h+='<div class="pad mt5"><div class="f jb aic mb3"><h2 class="txm semi">Active rooms</h2><button class="seeall" onclick="go(\'/rooms\')">See all '+ic('chevR',14)+'</button></div>';
   if(!joined.length){h+='<p class="txm muted">No rooms joined yet.</p>';}
   else{h+='<div class="hscroll" style="padding-bottom:4px">'+joined.map(function(r){return '<button class="roomcard" style="background:'+r.color+'12" onclick="go(\'/room/'+r.id+'\')"><div class="f jb aic"><span style="font-size:24px">'+r.emoji+'</span><span class="f g1 aic txs med" style="color:'+(r.status==='focus'?'#2563EB':'#2DD4BF')+'"><span style="height:6px;width:6px;border-radius:999px;background:'+(r.status==='focus'?'#2563EB':'#2DD4BF')+'"></span>'+(r.status==='focus'?'Focus':'Break')+'</span></div><p class="txm semi mt2 trunc">'+esc(r.name)+'</p><p class="txs muted mt1">'+fmtTime(r.timer)+' · Round '+r.round+'</p><div class="f mt2">'+r.members.slice(0,4).map(function(m,i){return '<span style="margin-left:'+(i?'-8px':'0')+';border:2px solid var(--card);border-radius:999px">'+avatar(m.initials,m.color,22)+'</span>';}).join('')+'</div></button>';}).join('')+'</div>';}
@@ -3562,7 +3562,7 @@ async function deleteNote(id){
 function vTasks(){
   var c=taskCounts();
   var h='<div class="pad pt" style="padding-top:20px;padding-bottom:12px"><div class="f jb aic"><div><h1 class="tx2 bold">Tasks</h1><p class="txm muted">'+c.done+' of '+c.all+' complete</p></div><button class="btn btn-sm" style="background:#2563EB;color:#fff" onclick="openTaskSheet(null)">'+ic('plus',18)+' Add</button></div></div>';
-  h+='<div class="pad grid3"><div class="stat"><span class="si" style="background:rgba(91,141,239,.15);color:#2563EB">'+ic('calendar',16)+'</span><span class="txl bold">'+c.dueToday+'</span><span class="txs muted mt1">Due today</span></div><div class="stat"><span class="si" style="background:rgba(251,191,36,.18);color:#b45309">'+ic('clock',16)+'</span><span class="txl bold">'+c.week+'</span><span class="txs muted mt1">This week</span></div><div class="stat"><span class="si" style="background:rgba(239,68,68,.12);color:#dc2626">'+ic('alert',16)+'</span><span class="txl bold">'+c.overdue+'</span><span class="txs muted mt1">Overdue</span></div></div>';
+  h+='<div class="pad nb-task-summary-row"><div class="stat"><span class="si" style="background:rgba(91,141,239,.15);color:#2563EB">'+ic('calendar',16)+'</span><span class="txl bold">'+c.dueToday+'</span><span class="txs muted mt1">Due today</span></div><div class="stat"><span class="si" style="background:rgba(251,191,36,.18);color:#b45309">'+ic('clock',16)+'</span><span class="txl bold">'+c.week+'</span><span class="txs muted mt1">This week</span></div><div class="stat"><span class="si" style="background:rgba(239,68,68,.12);color:#dc2626">'+ic('alert',16)+'</span><span class="txl bold">'+c.overdue+'</span><span class="txs muted mt1">Overdue</span></div></div>';
   h+='<div class="pad mt4"><div class="seg"><button class="'+(UI.taskView==='kanban'?'on':'')+'" onclick="setTaskView(\'kanban\')">'+ic('grid',14)+' Kanban</button><button class="'+(UI.taskView==='list'?'on':'')+'" onclick="setTaskView(\'list\')">'+ic('rows',14)+' Deadline List</button></div></div>';
   h+='<div class="pad mt3"><div class="hscroll">'+[['all','All'],['todo','To Do'],['progress','In Progress'],['done','Done']].map(function(f){return '<button class="chip'+(UI.taskFilter===f[0]?' on':'')+'" onclick="setTaskFilter(\''+f[0]+'\')">'+f[1]+'</button>';}).join('')+'</div></div>';
   h+=(UI.taskView==='kanban')?'<div class="mt4 pb">'+kanban()+'</div>':'<div class="pad mt4 pb">'+deadlineList()+'</div>';
@@ -13647,6 +13647,57 @@ function htmlToMdSafe(root){
 var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
 })();
 </script>
+
+<style id="nb-home-task-single-row-ui-v1">
+/* Keep related dashboard actions and metrics aligned as compact, equal-width rows. */
+.nb-home-actions-row,.nb-home-summary-row,.nb-task-summary-row{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;
+  gap:10px;width:100%;min-width:0;
+}
+.nb-home-actions-row .qbtn{min-width:0;min-height:84px;padding:12px 8px;border-radius:15px}
+.nb-home-summary-row>.stat,.nb-task-summary-row>.stat{
+  min-width:0;min-height:96px;padding:11px 8px;border-radius:15px;
+}
+@media(max-width:520px){
+  .nb-home-actions-row,.nb-home-summary-row,.nb-task-summary-row{
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px;
+  }
+  .nb-home-actions-row .qbtn{
+    min-height:72px;padding:9px 4px;gap:6px;justify-content:center;overflow:hidden;
+  }
+  .nb-home-actions-row .qbtn .qi{
+    width:27px;height:27px;min-width:27px;border-radius:9px;
+  }
+  .nb-home-actions-row .qbtn .qi svg{width:16px;height:16px}
+  .nb-home-actions-row .qbtn .txs{
+    display:block;max-width:100%;min-width:0;font-size:10px;line-height:1.15;
+    letter-spacing:-.1px;white-space:nowrap;
+  }
+  .nb-home-summary-row>.stat,.nb-task-summary-row>.stat{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;gap:2px;min-height:82px;padding:8px 4px;border-radius:13px;
+  }
+  .nb-home-summary-row>.stat .si,.nb-task-summary-row>.stat .si{
+    width:25px;height:25px;min-width:25px;margin:0 0 2px;border-radius:8px;
+  }
+  .nb-home-summary-row>.stat .si svg,.nb-task-summary-row>.stat .si svg{width:14px;height:14px}
+  .nb-home-summary-row>.stat .txl,.nb-task-summary-row>.stat .txl{
+    font-size:16px;line-height:1.15;white-space:nowrap;
+  }
+  .nb-home-summary-row>.stat .txs,.nb-task-summary-row>.stat .txs{
+    margin-top:1px!important;font-size:10px;line-height:1.15;text-align:center;
+    white-space:normal;overflow-wrap:anywhere;
+  }
+}
+@media(max-width:360px){
+  .nb-home-actions-row,.nb-home-summary-row,.nb-task-summary-row{gap:5px}
+  .nb-home-actions-row .qbtn{min-height:68px;padding:8px 2px}
+  .nb-home-actions-row .qbtn .txs{font-size:9.5px}
+  .nb-home-summary-row>.stat,.nb-task-summary-row>.stat{min-height:78px;padding:7px 2px}
+  .nb-home-summary-row>.stat .txl,.nb-task-summary-row>.stat .txl{font-size:15px}
+  .nb-home-summary-row>.stat .txs,.nb-task-summary-row>.stat .txs{font-size:9px}
+}
+</style>
 </body>
 <!-- NEXTBYTE Notes advanced editor preview build: typography and category preferences are stored in the existing workspace state. -->
 </html>
