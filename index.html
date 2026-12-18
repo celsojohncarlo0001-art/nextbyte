@@ -386,7 +386,8 @@ textarea.input{height:auto;padding:12px;resize:vertical;line-height:1.55}
 
 /* ---------- welcome ---------- */
 .welcome{
-  position:relative;padding:40px 28px;display:flex;flex-direction:column;overflow:hidden;
+  position:relative;padding:40px 28px;display:flex;flex-direction:column;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
   background:radial-gradient(circle at 50% 0%,var(--primary-soft),transparent 62%),var(--bg);
 }
 .wcontent{position:relative;z-index:1;flex:1;display:flex;flex-direction:column}
@@ -2902,6 +2903,7 @@ function afterRender(R){
   if(R.view==='lockin')mountLock();
   if(R.view==='room'){var sc=document.getElementById('scrollArea');if(sc)sc.scrollTop=sc.scrollHeight;}
   requestAnimationFrame(function(){syncMediaHostPosition();updateProgressBars();});
+  if(typeof window.NB_SYNC_INSTALL_BUTTON==='function')window.NB_SYNC_INSTALL_BUTTON();
 }
 window.addEventListener('hashchange',function(){render();});
 window.addEventListener('keydown',function(e){
@@ -4840,13 +4842,31 @@ async function deleteRoomAny(id){
     });
   }
   var installPrompt=null,installButton=null;
+  function placeInstallButton(){
+    if(!installButton||!installPrompt)return;
+    var authHost=document.querySelector('.phone.auth-shell .wactions')||document.querySelector('.phone.auth-shell .main');
+    if(authHost){
+      installButton.className='btn btn-secondary';
+      installButton.style.cssText='width:100%;margin-top:12px;box-shadow:none';
+      var privacyNote=authHost.querySelector('.center');
+      if(privacyNote&&privacyNote.parentElement===authHost){
+        if(installButton.parentElement!==authHost)authHost.insertBefore(installButton,privacyNote);
+      }else if(installButton.parentElement!==authHost){
+        authHost.appendChild(installButton);
+      }
+      return;
+    }
+    installButton.className='btn btn-primary';
+    installButton.style.cssText='position:fixed;right:16px;bottom:88px;z-index:80;padding:0 16px;box-shadow:var(--shadow-lg)';
+    if(installButton.parentElement!==document.body)document.body.appendChild(installButton);
+  }
+  window.NB_SYNC_INSTALL_BUTTON=placeInstallButton;
   window.addEventListener('beforeinstallprompt',function(event){
     event.preventDefault();installPrompt=event;
     if(!installButton){
       installButton=document.createElement('button');
       installButton.type='button';installButton.className='btn btn-primary';
       installButton.textContent='Install NEXTBYTE';
-      installButton.style.cssText='position:fixed;right:16px;bottom:88px;z-index:80;padding:0 16px;box-shadow:var(--shadow-lg)';
       installButton.addEventListener('click',async function(){
         if(!installPrompt)return;
         installPrompt.prompt();
@@ -4854,8 +4874,8 @@ async function deleteRoomAny(id){
         installPrompt=null;
         if(installButton){installButton.remove();installButton=null;}
       });
-      document.body.appendChild(installButton);
     }
+    placeInstallButton();
   });
   window.addEventListener('appinstalled',function(){
     if(installButton){installButton.remove();installButton=null;}
@@ -13857,6 +13877,168 @@ function htmlToMdSafe(root){
 var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
 })();
 </script>
+<style id="nextbyte-mobile-comfort-layer-v1">
+@media (max-width: 600px) {
+  .phone.app-shell .main {
+    background-color: var(--bg);
+    background-image: none;
+  }
+
+  .phone.auth-shell .welcome {
+    padding: 24px 20px;
+  }
+
+  .phone.auth-shell .wtop > .logo {
+    width: 72px !important;
+    height: 72px !important;
+    border-radius: 20px;
+  }
+
+  .phone.auth-shell .wtitle {
+    font-size: 34px;
+    margin-top: 16px;
+  }
+
+  .phone.auth-shell .wdesc {
+    margin-top: 12px;
+    line-height: 1.5;
+  }
+
+  .phone.auth-shell .wgrid {
+    gap: 8px;
+    margin-top: 22px;
+  }
+
+  .phone.auth-shell .wfeat {
+    min-height: 72px;
+    justify-content: center;
+    padding: 8px 4px;
+  }
+
+  .phone.auth-shell .wactions {
+    gap: 8px;
+    padding-top: 18px;
+  }
+
+  .phone.auth-shell .auth-theme {
+    top: 16px;
+    right: 16px;
+  }
+
+  .phone.auth-shell .main:not(.welcome) {
+    padding: 24px 20px !important;
+  }
+
+  .phone .pad {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .phone .pad.pt {
+    padding-top: 16px;
+  }
+
+  .phone .tx2 {
+    font-size: 22px;
+    line-height: 1.2;
+  }
+
+  .phone .card {
+    border-radius: 16px;
+  }
+
+  .phone .card.padc {
+    padding: 14px;
+  }
+
+  .phone .btn:not(.btn-sm) {
+    min-height: 44px;
+    height: auto;
+    padding: 10px 14px;
+    line-height: 1.25;
+  }
+
+  .phone .tabs .tab,
+  .phone .nb-room-extra-tab {
+    min-height: 46px;
+  }
+
+  .phone .bottomnav {
+    padding-left: max(6px, env(safe-area-inset-left, 0px));
+    padding-right: max(6px, env(safe-area-inset-right, 0px));
+  }
+
+  .phone .bottomnav-item {
+    min-height: 56px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+
+  .phone .bottomnav-item .bni {
+    width: 38px;
+    min-width: 38px;
+    height: 28px;
+  }
+
+  .phone .bottomnav-item .bnl {
+    font-size: 10px;
+  }
+
+  .nb-lock-stats {
+    gap: 8px;
+    margin: 10px 0;
+  }
+
+  .nb-lock-stat {
+    padding: 12px;
+  }
+
+  .nb-lock-stat strong {
+    font-size: 18px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .nb-lock-week {
+    gap: 5px;
+  }
+
+  .nb-lock-week small {
+    font-size: 10px;
+  }
+
+  .nb-task-empty {
+    padding: 24px 16px;
+    margin: 12px 14px 18px;
+  }
+}
+
+@media (max-width: 480px) {
+  .nb-task-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 360px) {
+  .phone .pad {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .phone .card.padc {
+    padding: 12px;
+  }
+
+  .phone .bottomnav-item .bni {
+    width: 34px;
+    min-width: 34px;
+  }
+
+  .phone .bottomnav-item .bnl {
+    font-size: 9px;
+  }
+}
+</style>
 </body>
 <!-- NEXTBYTE Notes advanced editor preview build: typography and category preferences are stored in the existing workspace state. -->
 </html>
