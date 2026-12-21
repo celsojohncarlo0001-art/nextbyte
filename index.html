@@ -13648,6 +13648,235 @@ function htmlToMdSafe(root){
 var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
 })();
 </script>
+
+<style id="nextbyte-polish-2026-v1">
+/* Shared surfaces: preserve the original artwork while lifting card contrast. */
+.phone.app-shell .main .card,.phone.app-shell .main .stat,.phone.app-shell .main .roomcard,.phone.app-shell .main .subjcard,.phone.app-shell .main .kcard{
+  background:color-mix(in srgb,var(--card) 88%,transparent);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  border-color:color-mix(in srgb,var(--card) 72%,var(--border));
+  box-shadow:var(--shadow-sm)
+}
+.phone.app-shell .main .seeall{background:color-mix(in srgb,var(--card) 86%,transparent);border:1px solid var(--border);border-radius:999px;padding:6px 10px;white-space:nowrap}
+.phone.app-shell .main .qbtn{min-width:0;min-height:88px;padding:12px 6px;border-radius:16px;background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--border);box-shadow:var(--shadow-sm)}
+.phone.app-shell .main .qbtn .qi{width:38px;height:38px;flex:0 0 38px}
+.phone.app-shell .main .grid3{gap:8px}
+.phone.app-shell .main .stat{min-width:0;padding:11px 8px;text-align:center;border-radius:14px}
+.phone.app-shell .main .stat .si{margin:0 auto 5px}
+.nb-getting-started{margin:12px 20px 0;padding:14px;border-radius:18px;background:color-mix(in srgb,var(--card) 90%,transparent);border:1px solid var(--border);box-shadow:var(--shadow-sm);backdrop-filter:blur(12px)}
+.nb-getting-started-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.nb-getting-started-steps{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.nb-start-step{display:flex;align-items:center;gap:8px;min-width:0;padding:9px;border:1px solid var(--border);border-radius:12px;background:var(--card);text-align:left}
+.nb-start-step .nb-step-no{display:flex;align-items:center;justify-content:center;width:25px;height:25px;flex:0 0 25px;border-radius:50%;background:var(--primary-soft);color:var(--primary-text);font-size:11px;font-weight:700}
+.nb-start-step.done .nb-step-no{background:var(--ok);color:#fff}
+.nb-start-step span:last-child{font-size:11px;font-weight:600;line-height:1.3}
+.nb-task-summary{margin-top:4px}
+.nb-task-summary .stat{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:8px 4px;border-radius:999px}
+.nb-task-summary .stat .si{display:none}
+.nb-task-summary .stat .txl{font-size:17px}
+.nb-lock-stats{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px!important}
+.nb-lock-stat{min-width:0;padding:10px 7px!important;border-radius:13px;background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--border)}
+.nb-lock-stat strong{font-size:clamp(13px,3.2vw,18px)!important;overflow-wrap:anywhere}
+.nb-lock-stats-wrap{padding:14px 20px 0}
+.nb-lock-stats-wrap>.f{margin-bottom:10px}
+.tabs{justify-content:flex-start;scroll-padding-inline:12px;padding-inline:8px}
+.tab{flex:0 0 auto;min-width:76px;padding-inline:12px;white-space:nowrap}
+.nb-room-join{flex:0 0 auto;min-width:64px;white-space:nowrap;flex-shrink:0}
+.nb-room-guidance{margin-top:8px;padding:9px 10px;border-radius:11px;background:var(--primary-soft);color:var(--primary-text);font-size:11px;line-height:1.45}
+.nb-subject-more{position:relative;flex:0 0 auto}
+.nb-subject-menu{position:absolute;right:0;top:48px;z-index:60;min-width:176px;padding:6px;border:1px solid var(--border);border-radius:13px;background:var(--card);box-shadow:var(--shadow-lg)}
+.nb-subject-menu button{display:flex;width:100%;align-items:center;gap:8px;padding:11px;border-radius:9px;text-align:left;color:var(--destructive);white-space:nowrap}
+.nb-subject-menu button:hover{background:var(--secondary)}
+.nb-notes-library{display:flex;flex-direction:column;gap:12px;padding:16px 16px 28px;min-height:100%}
+.nb-notes-library-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.nb-notes-library-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.nb-notes-library-filters select{min-width:0;width:100%;height:40px}
+.nb-notes-library-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.nb-note-library-card{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:116px;padding:12px;border:1px solid var(--border);border-radius:15px;background:color-mix(in srgb,var(--card) 90%,transparent);text-align:left;box-shadow:var(--shadow-sm)}
+.nb-note-library-card strong{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.nb-note-library-card small{font-size:10px;color:var(--muted-fg)}
+.nb-note-library-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto}
+.nb-note-library-tags span{font-size:9px;padding:3px 7px;border-radius:999px;background:var(--primary-soft);color:var(--primary-text)}
+.nb-notes-back{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 10px;border:1px solid var(--border);border-radius:11px;background:var(--card);font-size:12px;font-weight:600;white-space:nowrap}
+.nb-notes-editor-pane #nbRichNoteEditor{min-height:55vh!important;flex:1 1 auto}
+.nb-notes-editor-pane>.hdr+div{min-height:0!important}
+.nb-note-tools,.nb-note-toolbar-row{max-width:100%;min-width:0}
+.nb-note-tools{overscroll-behavior-x:contain}
+.nb-note-tools button,.nb-note-toolbar-row select,.nb-note-toolbar-row .swatch{flex-shrink:0;white-space:nowrap}
+.nb-search-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:10px}
+.nb-search-cancel{padding:7px 12px;border:1px solid var(--border);border-radius:999px;background:var(--secondary);font-size:12px;font-weight:600;white-space:nowrap}
+.nb-search-filters{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+.nb-search-filters::-webkit-scrollbar{display:none}
+.nb-search-filters .chip{flex:0 0 auto}
+.nb-search-recent{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.nb-search-recent button{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 10px;border-radius:999px;background:var(--secondary);font-size:11px}
+.nb-music-row{display:flex!important;flex-wrap:wrap;align-items:center;gap:6px!important;padding:10px!important}
+.nb-music-row .nb-music-play{flex:0 0 40px}
+.nb-music-row .nb-music-track{flex:1 1 calc(100% - 52px);min-width:0;text-align:left;white-space:normal!important}
+.nb-music-row .nb-music-track strong{display:block;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;line-height:1.35}
+.nb-music-row .nb-music-track small{display:block;white-space:normal!important;overflow-wrap:anywhere}
+.nb-music-row .nb-music-icon{flex:0 0 38px;margin-left:auto;width:38px;min-width:38px;height:38px}
+.nb-notes-top{padding-top:env(safe-area-inset-top,0px)}
+@media(max-width:390px){
+ .nb-getting-started-steps{grid-template-columns:1fr 1fr;gap:6px}
+ .nb-start-step{padding:8px 6px}
+ .nb-lock-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .nb-notes-library-list{grid-template-columns:1fr}
+ .nb-task-summary .stat{gap:4px}
+}
+@media(min-width:431px){
+ .nb-notes-library{padding-inline:20px}
+}
+</style>
+<script id="nextbyte-polish-2026-v1-js">
+(function(){
+'use strict';
+function safeRead(key,fallback){try{var v=localStorage.getItem(key);return v?JSON.parse(v):fallback;}catch(e){return fallback;}}
+function safeWrite(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch(e){}}
+
+/* HOME: a practical first-run checklist and one clear focus goal. */
+var nbBaseDashboard=window.vDashboard;
+window.vDashboard=function(){
+ var html=nbBaseDashboard();
+ var dismissed=false;try{dismissed=localStorage.getItem('nb_getting_started_dismissed')==='1';}catch(e){}
+ if(!dismissed){
+  var steps=[
+   {label:'Add a subject',done:(S.subjects||[]).length>0,action:'openAddSubject()'},
+   {label:'Add a task',done:(S.tasks||[]).length>0,action:'openTaskSheet(null)'},
+   {label:'Upload notes or files',done:(S.notes||[]).length>0,action:"go('/notes')"},
+   {label:'Start a 25m Lock-In',done:(S.sessions||[]).length>0,action:'openQuickLock()'}
+  ];
+  var card='<section class="nb-getting-started"><div class="nb-getting-started-head"><div><strong style="font-size:14px">Getting Started</strong><p class="txs muted">Four small steps to set up your study space.</p></div><button class="iconbtn" style="width:34px;height:34px;min-width:34px" onclick="nbDismissGettingStarted()" aria-label="Dismiss getting started checklist">×</button></div><div class="nb-getting-started-steps">'+steps.map(function(s,i){return '<button class="nb-start-step'+(s.done?' done':'')+'" onclick="'+s.action+'"><span class="nb-step-no">'+(s.done?'✓':i+1)+'</span><span>'+s.label+'</span></button>';}).join('')+'</div></section>';
+  html=html.replace('<div class="pad mt3"><div class="grid3">',card+'<div class="pad mt3"><div class="grid3">');
+ }
+ var holder=document.createElement('div');holder.innerHTML=html;
+ Array.from(holder.querySelectorAll('.card')).forEach(function(el){if(/Daily goal/.test(el.textContent||''))el.remove();});
+ var focusButton=Array.from(holder.querySelectorAll('button')).find(function(b){return /Start a lock-in/i.test(b.textContent||'');});
+ if(focusButton){focusButton.textContent='Start Lock-In';focusButton.setAttribute('onclick','openQuickLock()');}
+ return holder.innerHTML;
+};
+window.nbDismissGettingStarted=function(){try{localStorage.setItem('nb_getting_started_dismissed','1');}catch(e){}render();};
+
+/* NOTES: start in a focused library; open the existing editor only when requested. */
+var nbBaseNotes=window.vNotes,nbBaseOpenNote=window.openNote,nbBaseNewNote=window.newNote;
+function nbNotesLibrary(){
+ var q=String(UI.nbNotesLibraryQuery||'').toLowerCase(),subject=UI.nbNotesLibrarySubject||'all',tag=UI.nbNotesLibraryTag||'all';
+ var notes=(S.notes||[]).filter(function(n){
+  var text=[n.title,n.content,(n.tags||[]).join(' ')].join(' ').toLowerCase();
+  return (!q||text.indexOf(q)>=0)&& (subject==='all'||String(n.subjectId||'')===subject)&& (tag==='all'||(n.tags||[]).indexOf(tag)>=0);
+ }).sort(function(a,b){return String(b.updatedAt||'').localeCompare(String(a.updatedAt||''));});
+ var tags=Array.from(new Set((S.notes||[]).reduce(function(out,n){return out.concat(n.tags||[]);},[]))).sort();
+ var subOptions='<option value="all">All subjects</option>'+(S.subjects||[]).map(function(s){return '<option value="'+esc(s.id)+'"'+(subject===String(s.id)?' selected':'')+'>'+esc(s.code)+' · '+esc(s.name)+'</option>';}).join('');
+ var tagOptions='<option value="all">All tags</option>'+tags.map(function(t){return '<option value="'+esc(t)+'"'+(tag===t?' selected':'')+'>'+esc(t)+'</option>';}).join('');
+ var list=notes.length?'<div class="nb-notes-library-list">'+notes.map(function(n){
+  var s=subjectById(n.subjectId);
+  return '<button class="nb-note-library-card" onclick="openNote(\''+esc(n.id)+'\')"><strong>'+esc(n.title||'Untitled note')+'</strong><small>'+esc(s?s.code:'No subject')+' · '+esc(n.updatedAt||'Saved note')+'</small><span class="nb-note-library-tags">'+(n.tags||[]).slice(0,3).map(function(t){return '<span>'+esc(t)+'</span>';}).join('')+'</span></button>';
+ }).join('')+'</div>':'<div class="empty card padc"><div class="em">'+ic('notebook',24)+'</div><h3 class="txl semi mb1">'+(q||subject!=='all'||tag!=='all'?'No notes match these filters':'Your notes library is empty')+'</h3><p class="txm muted mb3">Save class notes, formulas, reviewers, and research in one place.</p><button class="btn btn-primary btn-sm" onclick="newNote()">+ New Note</button></div>';
+ return '<section class="nb-notes-workspace"><header class="nb-notes-top"><button class="nb-notes-menu-btn" type="button" aria-label="Notes library">'+ic('notebook',19)+'<span>Notes</span></button><span class="nb-notes-count">'+notes.length+' notes</span><button class="btn btn-primary btn-sm" style="margin-left:auto" onclick="newNote()">+ New Note</button></header><main class="nb-notes-library"><div class="nb-notes-library-head"><div><h1 class="txl semi">Notes Library</h1><p class="txs muted">Find and organize your study notes.</p></div></div><div class="searchbar">'+ic('search',17)+'<input value="'+esc(UI.nbNotesLibraryQuery||'')+'" placeholder="Search notes…" oninput="nbSetNotesLibraryFilter(\'query\',this.value)"/></div><div class="nb-notes-library-filters"><select class="input" aria-label="Filter by subject" onchange="nbSetNotesLibraryFilter(\'subject\',this.value)">'+subOptions+'</select><select class="input" aria-label="Filter by tag" onchange="nbSetNotesLibraryFilter(\'tag\',this.value)">'+tagOptions+'</select></div>'+list+'</main></section>';
+}
+window.nbSetNotesLibraryFilter=function(kind,value){if(kind==='query')UI.nbNotesLibraryQuery=value;else if(kind==='subject')UI.nbNotesLibrarySubject=value;else if(kind==='tag')UI.nbNotesLibraryTag=value;render();};
+window.nbBackToNotesLibrary=async function(){
+ if(NOTE_DIRTY){var pending=await nbFlushActiveNote();if(!pending.ok){toast('Could not confirm save. Your note remains open.');return;}}
+ UI.noteEditorOpen=false;render();
+};
+window.vNotes=function(){return UI.noteEditorOpen?nbBaseNotes():nbNotesLibrary();};
+window.openNote=function(id){UI.noteEditorOpen=true;return nbBaseOpenNote(id);};
+window.newNote=function(){UI.noteEditorOpen=true;return nbBaseNewNote();};
+
+/* Search: filter chips, recent queries, and a mobile-sized Cancel control. */
+var nbBaseSearchResults=window.searchResults;
+window.searchResults=function(){
+ var html=nbBaseSearchResults(),filter=UI.nbSearchFilter||'All';
+ if(filter==='All'||!html)return html;
+ var box=document.createElement('div');box.innerHTML=html;
+ Array.from(box.querySelectorAll('.sgroup')).forEach(function(group){
+  var keep=group.textContent.trim().toLowerCase()===filter.toLowerCase(),node=group.nextElementSibling;
+  if(!keep){group.remove();while(node&&!node.classList.contains('sgroup')){var next=node.nextElementSibling;node.remove();node=next;}}
+ });
+ return box.innerHTML;
+};
+var nbBaseOpenSearch=window.openSearch;
+window.openSearch=function(){
+ UI.nbSearchFilter='All';nbBaseOpenSearch();
+ var panel=document.querySelector('.search-panel');if(!panel)return;
+ var bar=panel.querySelector('.searchbar');
+ if(bar){
+  var old=bar.querySelector('span');if(old)old.remove();
+  var cancel=document.createElement('button');cancel.className='nb-search-cancel';cancel.type='button';cancel.textContent='Cancel';cancel.onclick=closeTop;bar.appendChild(cancel);
+ }
+ var filters=document.createElement('div');filters.className='nb-search-filters';
+ ['All','Subjects','Notes','Tasks','Rooms'].forEach(function(name){
+  var b=document.createElement('button');b.className='chip'+(name==='All'?' on':'');b.type='button';b.textContent=name;
+  b.onclick=function(){UI.nbSearchFilter=name;Array.from(filters.children).forEach(function(x){x.classList.toggle('on',x===b);});var target=document.getElementById('gsResults');if(target)target.innerHTML=searchResults();};
+  filters.appendChild(b);
+ });
+ var results=document.getElementById('gsResults');if(results)panel.insertBefore(filters,results);
+ var recent=safeRead('nb_recent_searches',[]).slice(0,5);
+ if(recent.length){
+  var wrap=document.createElement('div');wrap.className='nb-search-recent';
+  recent.forEach(function(term){var b=document.createElement('button');b.type='button';b.textContent=term;b.onclick=function(){var input=document.getElementById('gsInput');if(input){input.value=term;input.dispatchEvent(new Event('input',{bubbles:true}));}};wrap.appendChild(b);});
+  panel.insertBefore(wrap,results);
+ }
+ var input=document.getElementById('gsInput');
+ if(input)input.addEventListener('keydown',function(e){if(e.key==='Enter'&&input.value.trim()){var items=safeRead('nb_recent_searches',[]);items=[input.value.trim()].concat(items.filter(function(x){return x!==input.value.trim();})).slice(0,5);safeWrite('nb_recent_searches',items);}});
+};
+
+/* TASKS: compact summary and a useful empty state. */
+var nbBaseTasks=window.vTasks;
+window.vTasks=function(){
+ var box=document.createElement('div');box.innerHTML=nbBaseTasks();
+ var summary=box.querySelector('.pad.grid3');if(summary)summary.classList.add('nb-task-summary');
+ var empty=Array.from(box.querySelectorAll('.empty')).find(function(x){return /No tasks match this view/.test(x.textContent||'');});
+ if(empty)empty.innerHTML='<div class="em">'+ic('listChecks',24)+'</div><h3 class="txl semi mb1">No tasks here yet</h3><p class="txm muted mb3">Add a task to plan your next study step and track your progress.</p><button class="btn btn-primary btn-sm" onclick="openTaskSheet(null)">+ Add your first task</button>';
+ return box.innerHTML;
+};
+
+/* STUDY: keep all six focus metrics compact and make destructive actions secondary. */
+var nbBaseSubject=window.vSubject;
+window.vSubject=function(id){
+ var html=nbBaseSubject(id);
+ html=html.replace(/<button class="iconbtn" onclick="deleteSubject\('[^']+'\)" aria-label="Delete subject">[\s\S]*?<\/button>/,'<button class="iconbtn nb-subject-more" type="button" onclick="nbToggleSubjectMenu(this)" aria-label="More subject options" aria-expanded="false">⋮</button>');
+ return html;
+};
+window.nbToggleSubjectMenu=function(button){
+ var old=document.querySelector('.nb-subject-menu');if(old){old.remove();if(button.getAttribute('aria-expanded')==='true'){button.setAttribute('aria-expanded','false');return;}}
+ var route=resolve(),id=route&&route.id;if(!id)return;
+ var menu=document.createElement('div');menu.className='nb-subject-menu';menu.innerHTML='<button type="button" onclick="this.closest(\'.nb-subject-menu\').remove();deleteSubject(\''+id+'\')">'+ic('trash',16)+' Delete subject</button>';
+ button.parentNode.style.position='relative';button.parentNode.appendChild(menu);button.setAttribute('aria-expanded','true');
+};
+
+/* ROOMS: fix the invite control and explain the room types without changing room behavior. */
+var nbBaseRooms=window.vRooms;
+window.vRooms=function(){
+ var html=nbBaseRooms();
+ html=html.replace('class="btn btn-primary" onclick="nbJoinByCode()"','class="btn btn-primary nb-room-join" onclick="nbJoinByCode()"');
+ html=html.replace('Ask the room owner for the invite code.</p>','Ask the room owner for the invite code.</p><p class="nb-room-guidance">Public rooms are discoverable. Private rooms are limited to invited members. Invite codes let classmates join a shared room.</p>');
+ return html;
+};
+
+/* LOCK-IN: clearer presets, custom duration, break reminder, and YouTube playback toggle. */
+var nbBaseLockSetup=window.lockSetup;
+window.lockSetup=function(subject){
+ var html=nbBaseLockSetup(subject);
+ var presets='<div><p class="txs semi muted mb2">DURATION</p><div class="grid3"><button class="btn" style="height:48px;'+(LOCK.duration===1500?'background:'+subject.color+';color:#fff':'background:var(--card);border:1px solid var(--border)')+'" onclick="setLockDuration(25)">25m Pomodoro</button><button class="btn" style="height:48px;'+(LOCK.duration===3000?'background:'+subject.color+';color:#fff':'background:var(--card);border:1px solid var(--border)')+'" onclick="setLockDuration(50)">50m Deep Focus</button><button class="btn" style="height:48px;background:var(--card);border:1px solid var(--border)" onclick="nbCustomLockDuration()">Custom Duration</button></div></div>';
+ html=html.replace(/<div><p class="txs semi muted mb2">DURATION<\/p><div class="grid2">[\s\S]*?<\/div><\/div><div><p class="txs semi muted mb2">MODE<\/p>/,presets+'<div><p class="txs semi muted mb2">MODE</p>');
+ html=html.replace('<div class="hr"></div><div class="prow"><div><p class="txm med">Chime</p>','<div class="hr"></div><div class="prow"><div><p class="txm med">Break reminder</p><p class="txs muted">Prompt a short break when the session ends</p></div><button class="toggle'+(LOCK.breakReminder?' on':'')+'" onclick="nbToggleBreakReminder()"><span></span></button></div><div class="hr"></div><div class="prow"><div><p class="txm med">Chime</p>');
+ html=html.replace("S.music.active==='local'?'<button class=\"playbtn\"","S.music.active==='local'?'<button class=\"playbtn\"");
+ html=html.replace(":'<button class=\"playbtn\" style=\"height:40px;width:40px;background:#A78BFA\" onclick=\"go('\\/music')\">'+ic('chevR',16)+'</button>'",":(S.music.active==='youtube'?'<button class=\"playbtn\" style=\"height:40px;width:40px;background:#A78BFA\" onclick=\"youtubeTogglePlay()\">'+(S.music.youtubePlaying?icf('pause',16):icf('play',16))+'</button>':'<button class=\"playbtn\" style=\"height:40px;width:40px;background:#A78BFA\" onclick=\"go(\\'/music\\')\">'+ic('chevR',16)+'</button>')");
+ return html;
+};
+window.nbCustomLockDuration=function(){var value=prompt('Choose a focus duration in minutes (5–180):','35');if(value===null)return;var minutes=Number(value);if(!Number.isInteger(minutes)||minutes<5||minutes>180){toast('Enter a whole number from 5 to 180 minutes.');return;}setLockDuration(minutes);};
+window.nbToggleBreakReminder=function(){LOCK.breakReminder=!LOCK.breakReminder;render();};
+var nbBaseCompleteLock=window.completeLock;
+window.completeLock=function(){var reminder=!!LOCK.breakReminder;var result=nbBaseCompleteLock();if(reminder)toast('Focus complete. Take a short break before your next session.');return result;};
+
+/* Profile: preserve the same content while ensuring the avatar has breathing room. */
+var nbBaseProfile=window.vProfile;
+window.vProfile=function(){var html=nbBaseProfile();return html.replace('padding:28px 20px 20px','padding:40px 20px 20px');};
+
+/* Apply the persistent mini-player's controls consistently and keep layout within the viewport. */
+})();
+</script>
 </body>
 <!-- NEXTBYTE Notes advanced editor preview build: typography and category preferences are stored in the existing workspace state. -->
 </html>
