@@ -13779,7 +13779,7 @@ window.nbBackToNotesLibrary=async function(){
  if(NOTE_DIRTY){var pending=await nbFlushActiveNote();if(!pending.ok){toast('Could not confirm save. Your note remains open.');return;}}
  UI.noteEditorOpen=false;render();
 };
-window.vNotes=function(){return UI.noteEditorOpen?nbBaseNotes():nbNotesLibrary();};
+window.vNotes=function(){if(!UI.noteEditorOpen)return nbNotesLibrary();var html=nbBaseNotes();var pane=document.createElement('div');pane.innerHTML=html;var editorHeader=pane.querySelector('.nb-notes-editor-pane > .hdr');if(editorHeader){var back=document.createElement('button');back.type='button';back.className='nb-notes-back';back.textContent='← Back to Notes';back.setAttribute('onclick','nbBackToNotesLibrary()');editorHeader.insertBefore(back,editorHeader.firstChild);}return pane.innerHTML;};
 window.openNote=function(id){UI.noteEditorOpen=true;return nbBaseOpenNote(id);};
 window.newNote=function(){UI.noteEditorOpen=true;return nbBaseNewNote();};
 
