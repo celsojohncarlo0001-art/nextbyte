@@ -1466,6 +1466,26 @@ body{background:var(--bg)!important;background-image:none!important;color:var(--
  .bottomnav-item .bnl{font-size:9px}
 }
 </style>
+<style id="nextbyte-product-mobile-overhaul-v2">
+.nb-profile-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding-top:12px}
+.nb-profile-metrics .stat{min-width:0;min-height:76px;padding:9px 7px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--border);border-radius:13px;background:var(--card);text-align:center}
+.nb-profile-metrics .stat .si{width:25px;height:25px;min-width:25px;margin:0;border-radius:8px}
+.nb-profile-metrics .stat .txl{font-size:16px;line-height:1.2;white-space:nowrap}
+.nb-profile-metrics .stat .txs{font-size:10px;line-height:1.2;margin:0!important;text-align:center}
+.nb-material-filters{display:flex;gap:7px;overflow-x:auto;white-space:nowrap;padding:2px 0 12px;scrollbar-width:none}
+.nb-material-filters::-webkit-scrollbar{display:none}
+.nb-material-row{min-width:0;gap:8px;padding:9px 8px}
+.nb-material-row .iconbtn{flex-shrink:0;min-width:36px;min-height:36px}
+.nb-notes-workspace{min-height:100%;background:var(--bg)}
+.nb-notes-editor-pane{min-width:0;min-height:0;flex:1 1 auto}
+.nb-notes-editor-pane .nb-note-editor,.nb-notes-editor-pane #nbRichNoteEditor{min-height:60vh}
+.nb-notes-top{background:var(--card);border-bottom:1px solid var(--border)}
+.nb-notes-drawer{background:var(--card);border-right:1px solid var(--border)}
+.nb-notes-toolbar,.nb-note-tools{max-width:100%;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.nb-note-tools::-webkit-scrollbar{display:none}
+#nbInviteCode + .btn{white-space:nowrap!important;flex:0 0 auto!important;padding-inline:16px!important;min-width:64px}
+@media(max-width:430px){.nb-profile-metrics{gap:6px}.nb-profile-metrics .stat{padding-inline:5px}.nb-profile-metrics .stat .txl{font-size:14px}}
+</style>
 </head>
 <body>
 <div id="nextbyte-environment-indicator" role="status" aria-live="polite" hidden></div>
@@ -1542,6 +1562,9 @@ var ICONS={
   externalLink:'<path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   upload:'<path d="M12 21V9"/><path d="m7 13 5-5 5 5"/><path d="M4 4h16"/>'
 };
+
+ICONS.more='<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>';
+function setSubjectMaterialFilter(filter){UI.subjectMaterialFilter=filter;render();}
 function ic(n,s){s=s||20;return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(ICONS[n]||'')+'</svg>';}
 function icf(n,s){s=s||20;return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="currentColor" stroke="none">'+(ICONS[n]||'')+'</svg>';}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -3173,8 +3196,21 @@ function subjectTabBody(s){
   }
   if(UI.subjectTab==='materials'){
     if(!Array.isArray(s.materials))s.materials=[];
-    var materialCards=s.materials.length?s.materials.map(function(m,i){return '<div class="rowitem"><span class="iconbtn" style="background:var(--primary-soft);color:var(--primary-text)">'+ic('file',17)+'</span><div class="grow minw"><p class="txm med trunc">'+esc(m.n||m.fileName||'Study material')+'</p><p class="txs muted">'+esc(m.t||'File')+' · '+esc(m.s||'')+'</p></div><button class="iconbtn" onclick="cacheMaterialOffline(\''+s.id+'\','+i+')" aria-label="Save material offline">'+ic('download',15)+'</button><button class="iconbtn" onclick="openMaterial(\''+s.id+'\','+i+')" aria-label="Open material">'+ic('download',15)+'</button><button class="iconbtn" onclick="removeMaterial(\''+s.id+'\','+i+')" aria-label="Remove material">'+ic('trash',15)+'</button></div>';}).join(''):'<div class="empty" style="padding:32px 16px"><div class="em">📎</div><p class="txm muted">No files attached to this subject yet.</p></div>';
-    return '<div class="fc g2">'+materialCards+'</div><button class="btn btn-primary btn-block mt4" onclick="addMaterial(\''+s.id+'\')">'+ic('upload',18)+' Upload material</button><p class="txs muted mt2">Files are saved privately to your NEXTBYTE account (20 MB maximum each).</p>';
+    var filter=UI.subjectMaterialFilter||'all';
+    var visible=s.materials.map(function(m,i){return {m:m,i:i};}).filter(function(x){
+      if(filter==='all')return true;
+      var value=String(x.m.t||x.m.fileType||x.m.fileName||x.m.n||'').toLowerCase();
+      var name=String(x.m.fileName||x.m.n||'').toLowerCase();
+      if(filter==='pdf')return value.indexOf('pdf')>=0||/\.pdf$/i.test(name);
+      if(filter==='docs')return /doc|word|ppt|xls|text/.test(value)||/\.(docx?|pptx?|xlsx?|txt)$/i.test(name);
+      if(filter==='images')return /image|png|jpe?g|gif|webp/.test(value)||/\.(png|jpe?g|gif|webp)$/i.test(name);
+      if(filter==='video')return /video|mp4|mov|webm/.test(value)||/\.(mp4|mov|webm)$/i.test(name);
+      return !(/pdf|doc|word|ppt|xls|text|image|png|jpe?g|gif|webp|video|mp4|mov|webm/.test(value)||/\.(pdf|docx?|pptx?|xlsx?|txt|png|jpe?g|gif|webp|mp4|mov|webm)$/i.test(name));
+    });
+    var chips=[['all','All'],['pdf','PDF'],['docs','Docs'],['images','Images'],['video','Video'],['other','Other']];
+    var filters='<div class="nb-material-filters" role="group" aria-label="Filter materials">'+chips.map(function(x){return '<button type="button" class="chip'+(filter===x[0]?' on':'')+'" onclick="setSubjectMaterialFilter(\''+x[0]+'\')">'+x[1]+'</button>';}).join('')+'</div>';
+    var cards=visible.length?visible.map(function(x){var m=x.m,i=x.i;return '<article class="rowitem nb-material-row"><span class="iconbtn" style="background:var(--primary-soft);color:var(--primary-text)">'+ic('file',17)+'</span><div class="grow minw"><p class="txm med trunc">'+esc(m.n||m.fileName||'Study material')+'</p><p class="txs muted">'+esc(m.t||'File')+' · '+esc(m.s||'')+'</p></div><button class="iconbtn" onclick="cacheMaterialOffline(\''+s.id+'\','+i+')" aria-label="Save material offline">'+ic('download',15)+'</button><button class="iconbtn" onclick="openMaterial(\''+s.id+'\','+i+')" aria-label="Open material">'+ic('externalLink',15)+'</button><button class="iconbtn" onclick="removeMaterial(\''+s.id+'\','+i+')" aria-label="Remove material">'+ic('trash',15)+'</button></article>';}).join(''):'<div class="empty" style="padding:26px 16px"><div class="em">📎</div><p class="txm muted">'+(s.materials.length?'No materials in this category.':'No files attached to this subject yet.')+'</p></div>';
+    return filters+'<div class="fc g2">'+cards+'</div><button class="btn btn-primary btn-block mt4" onclick="addMaterial(\''+s.id+'\')">'+ic('upload',18)+' Upload material</button><p class="txs muted mt2">Files are saved privately to your NEXTBYTE account (20 MB maximum each).</p>';
   }
   if(UI.subjectTab==='tasks'){
     var list=S.tasks.filter(function(t){return t.subjectId===s.id;});
@@ -3660,7 +3696,7 @@ function vProfile(){
 function setProfileTab(t){UI.profileTab=t;render();}
 function profileOverview(){
   var totalSec=S.sessions.reduce(function(a,s){return a+s.seconds;},0);var sessions=S.sessions.length;
-  var h='<div class="pad mt4 grid3">'+statCard('clock','#2563EB',fmtHours(totalSec),'Total hours','#')+statCard('brain','#A78BFA',sessions,'Sessions','#')+statCard('flame','#FF7A7A',S.focus.streak,'Day streak','#')+'</div>';
+  var h='<div class="pad nb-profile-metrics">'+statCard('clock','#2563EB',fmtHours(totalSec),'Total hours','#')+statCard('brain','#A78BFA',sessions,'Sessions','#')+statCard('flame','#FF7A7A',S.focus.streak,'Day streak','#')+'</div>';
   h+='<div class="pgroup"><div class="pgroup-head">'+ic('calendar',15)+' 6-Month Activity</div><div class="pgroup-body"><div class="heat">'+heatCells(168)+'</div><div class="f jb aic mt3"><span class="txs muted">Less</span><div class="f g1"><i style="width:11px;height:11px;border-radius:3px;background:var(--muted);display:block"></i><i class="hl1" style="width:11px;height:11px;border-radius:3px;display:block"></i><i class="hl2" style="width:11px;height:11px;border-radius:3px;display:block"></i><i class="hl3" style="width:11px;height:11px;border-radius:3px;display:block"></i><i class="hl4" style="width:11px;height:11px;border-radius:3px;display:block"></i></div><span class="txs muted">More</span></div></div></div>';
   h+='<div class="pgroup"><div class="pgroup-head">'+ic('layers',15)+' Subject Breakdown</div><div class="pgroup-body fc g3">'+S.subjects.map(function(s){var pct=totalSec?Math.round(s.loggedSeconds/totalSec*100):0;return '<div><div class="f jb aic mb1"><span class="txs med">'+esc(s.code)+' · '+esc(s.name)+'</span><span class="txs semi" style="color:'+s.color+'">'+fmtHours(s.loggedSeconds)+'</span></div><div class="bar" style="height:8px"><div style="width:'+pct+'%;background:'+s.color+'"></div></div></div>';}).join('')+'</div></div>';
   var unlocked=S.achievements.filter(function(a){return a.unlocked;}).length;
@@ -13714,6 +13750,8 @@ function openMusicLibrarySheet(){
   if(typeof afterRender==='function')afterRender({view:'music'});
 }
 
+
+function setSubjectMaterialFilter(filter){UI.subjectMaterialFilter=filter;render();}
 </script>
 
 <style id="nb-home-task-single-row-ui-v1">
