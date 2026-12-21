@@ -3826,7 +3826,7 @@ async function nbRequireSupabaseUser(){
 }
 function nbRoomFromRow(row,members){
  var ms=(members||[]).map(function(m){var isMe=m.user_id===nbCurrentUserId();return {userId:m.user_id,name:isMe?(S.auth.user.name||'You'):'Member '+String(m.user_id).slice(0,8),initials:isMe?(S.auth.user.initials||'ME'):'M',color:isMe?(S.auth.user.color||'#2563EB'):'#A78BFA',role:m.role==='owner'?'Host':'Member'};});
- return {id:row.id,name:row.name,subjectTag:row.subject_tag||'Study group',emoji:row.emoji||'📘',color:row.color||'#2563EB',description:row.description||'Invite-only shared study room',isPrivate:row.room_type==='private',roomType:row.room_type==='private'?'private':'public',isShared:true,inviteCode:row.invite_code,ownerId:row.owner_id,maxCapacity:row.max_capacity||8,status:'focus',round:1,timer:0,isJoined:true,members:ms,messages:[],tasks:[],sharedNote:'',polls:[],createdAt:row.created_at};
+ return {id:row.id,name:row.name,subjectTag:row.subject_tag||'Study group',emoji:row.emoji||'📘',color:row.color||'#2563EB',description:row.description||'Invite-only shared study room',isPrivate:row.room_type==='private',roomType:row.room_type==='private'?'private':'public',isShared:true,inviteCode:row.invite_code,ownerId:row.owner_id,ownerName:row.owner_name||'Room host',maxCapacity:row.max_capacity||8,status:'focus',round:1,timer:0,isJoined:true,members:ms,messages:[],tasks:[],sharedNote:'',polls:[],createdAt:row.created_at};
 }
 async function nbLoadSharedRooms(silent){
  if(!dbClient||!nbCurrentUserId())return;
@@ -3840,7 +3840,10 @@ async function nbLoadSharedRooms(silent){
   if(rr.error)throw rr.error;
   var members=await dbClient.from('study_room_members').select('room_id,user_id,role').in('room_id',ids);
   if(members.error)throw members.error;
-  S.rooms=(rr.data||[]).map(function(row){return nbRoomFromRow(row,(members.data||[]).filter(function(m){return m.room_id===row.id;}));}).concat(S.rooms);
+  var ownerIds=Array.from(new Set((rr.data||[]).map(function(row){return row.owner_id;}).filter(Boolean)));
+  var ownerProfiles=[];
+  if(ownerIds.length){var profileResult=await dbClient.from('user_profiles').select('id,display_name,username').in('id',ownerIds);if(!profileResult.error)ownerProfiles=profileResult.data||[];}
+  S.rooms=(rr.data||[]).map(function(row){var profile=ownerProfiles.filter(function(p){return String(p.id)===String(row.owner_id);})[0];row.owner_name=profile?(profile.display_name||profile.username||'Room host'):'Room host';return nbRoomFromRow(row,(members.data||[]).filter(function(m){return m.room_id===row.id;}));}).concat(S.rooms);
   if(!silent)render();
  }catch(e){console.error('Shared room load failed',e);if(!silent)toast('Could not load shared rooms: '+nbErr(e));}
 }
@@ -9452,7 +9455,7 @@ async function deleteRoomAny(id){
     return '<div class="fc g3">' + list.map(function (room) {
       var owner = room.isShared ? String(room.ownerId || '') === String(nbCurrentUserId()) : (!room.ownerId || String(room.ownerId) === String((S.auth && S.auth.user && S.auth.user.id) || ''));
       var memberCount = Array.isArray(room.members) ? room.members.length : 0;
-      var ownerLabel = owner ? 'Created by you' : (room.isShared ? ('Creator · ' + String(room.ownerId || '').slice(0, 8)) : 'Personal room');
+      var ownerLabel = owner ? 'Created by you' : (room.isShared ? ('Created by ' + String(room.ownerName || room.ownerUsername || 'Room host')) : 'Personal room');
       var action = room.isJoined
         ? '<button class="btn btn-sm" style="background:' + escapeAttr(room.color || '#2563EB') + ';color:#fff" onclick="go(\'/room/' + escapeAttr(room.id) + '\')">Open room</button>'
         : (room.isShared && room.roomType === 'public' ? '<button class="btn btn-sm" style="background:' + escapeAttr(room.color || '#2563EB') + ';color:#fff" onclick="nbJoinPublicRoom(\'' + escapeAttr(room.id) + '\')">Join room</button>' : '<span class="txs muted">Owner only</span>');
@@ -13650,6 +13653,8 @@ var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||
 </script>
 
 <style id="nextbyte-polish-2026-v1">
+.btn{white-space:nowrap;flex-shrink:0}
+
 /* Shared surfaces: preserve the original artwork while lifting card contrast. */
 .phone.app-shell .main .card,.phone.app-shell .main .stat,.phone.app-shell .main .roomcard,.phone.app-shell .main .subjcard,.phone.app-shell .main .kcard{
   background:color-mix(in srgb,var(--card) 88%,transparent);
@@ -13865,6 +13870,7 @@ window.lockSetup=function(subject){
  html=html.replace(":'<button class=\"playbtn\" style=\"height:40px;width:40px;background:#A78BFA\" onclick=\"go('\\/music')\">'+ic('chevR',16)+'</button>'",":(S.music.active==='youtube'?'<button class=\"playbtn\" style=\"height:40px;width:40px;background:#A78BFA\" onclick=\"youtubeTogglePlay()\">'+(S.music.youtubePlaying?icf('pause',16):icf('play',16))+'</button>':'<button class=\"playbtn\" style=\"height:40px;width:40px;background:#A78BFA\" onclick=\"go(\\'/music\\')\">'+ic('chevR',16)+'</button>')");
  return html;
 };
+var nbLockSetupWithPresets=window.lockSetup;window.lockSetup=function(subject){var html=nbLockSetupWithPresets(subject),box=document.createElement('div');box.innerHTML=html;var card=Array.from(box.querySelectorAll('.card')).find(function(x){return /Music/.test(x.textContent||'');});if(card){var control=card.querySelector('button');if(control&&S.music.active==='youtube'){control.setAttribute('onclick','youtubeTogglePlay()');control.innerHTML=S.music.youtubePlaying?icf('pause',16):icf('play',16);control.setAttribute('aria-label',S.music.youtubePlaying?'Pause YouTube study music':'Play YouTube study music');}}return box.innerHTML;};
 window.nbCustomLockDuration=function(){var value=prompt('Choose a focus duration in minutes (5–180):','35');if(value===null)return;var minutes=Number(value);if(!Number.isInteger(minutes)||minutes<5||minutes>180){toast('Enter a whole number from 5 to 180 minutes.');return;}setLockDuration(minutes);};
 window.nbToggleBreakReminder=function(){LOCK.breakReminder=!LOCK.breakReminder;render();};
 var nbBaseCompleteLock=window.completeLock;
