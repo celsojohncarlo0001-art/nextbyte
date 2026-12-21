@@ -13732,6 +13732,21 @@ var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||
 @media(min-width:431px){
  .nb-notes-library{padding-inline:20px}
 }
+
+.nb-youtube-track{display:grid!important;grid-template-columns:78px minmax(0,1fr) auto;align-items:center;gap:10px!important;padding:10px!important}
+.nb-youtube-track .nb-youtube-thumb{width:78px!important;height:58px!important;border-radius:10px;overflow:hidden}
+.nb-youtube-track .nb-youtube-info{min-width:0}
+.nb-youtube-track .nb-youtube-info strong{display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+.nb-youtube-track .nb-youtube-info small{display:block;white-space:normal}
+.nb-youtube-track .nb-youtube-info a{display:none}
+.nb-youtube-track .nb-youtube-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px!important;grid-column:2/4}
+.nb-youtube-track .nb-youtube-actions>.btn{min-height:34px;height:34px;padding:0 9px;font-size:11px}
+.nb-youtube-more{position:relative}
+.nb-youtube-more summary{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid var(--border);border-radius:10px;background:var(--card);font-size:20px;line-height:1;cursor:pointer}
+.nb-youtube-more>div{position:absolute;right:0;top:40px;z-index:40;display:flex;flex-direction:column;min-width:138px;padding:5px;border:1px solid var(--border);border-radius:12px;background:var(--card);box-shadow:var(--shadow-lg)}
+.nb-youtube-more button,.nb-youtube-more a{padding:9px 10px;border-radius:8px;text-align:left;font-size:12px;white-space:nowrap}
+.nb-youtube-more button:hover,.nb-youtube-more a:hover{background:var(--secondary)}
+@media(max-width:390px){.nb-youtube-track{grid-template-columns:66px minmax(0,1fr) auto;gap:8px!important}.nb-youtube-track .nb-youtube-thumb{width:66px!important;height:50px!important}.nb-youtube-track .nb-youtube-actions{grid-column:1/4;justify-content:flex-start}}
 </style>
 <script id="nextbyte-polish-2026-v1-js">
 (function(){
@@ -13879,6 +13894,42 @@ window.completeLock=function(){var reminder=!!LOCK.breakReminder;var result=nbBa
 /* Profile: preserve the same content while ensuring the avatar has breathing room. */
 var nbBaseProfile=window.vProfile;
 window.vProfile=function(){var html=nbBaseProfile();return html.replace('padding:28px 20px 20px','padding:40px 20px 20px');};
+
+
+/* YouTube saved tracks: compact cards with a tidy overflow menu. */
+var nbBaseYoutubeSavedRows=window.youtubeSavedRows;
+window.youtubeSavedRows=function(){
+ var q=String(UI.youtubeQuery||'').toLowerCase(),list=(S.music.youtubeSaved||[]).slice();
+ if(q)list=list.filter(function(t){return ((t.title||'')+' '+(t.author||'')+' '+(t.url||'')).toLowerCase().indexOf(q)>=0;});
+ if(UI.youtubeSort==='title')list.sort(function(a,b){return String(a.title||'').localeCompare(String(b.title||''));});
+ else if(UI.youtubeSort==='oldest')list.sort(function(a,b){return Number(a.addedAt||0)-Number(b.addedAt||0);});
+ else list.sort(function(a,b){return Number(b.addedAt||0)-Number(a.addedAt||0);});
+ if(!list.length)return '<div class="empty nb-youtube-empty"><div class="em">♫</div><h3 class="txm semi">'+(q?'No saved links match your search.':'Your YouTube playlist is empty')+'</h3><p class="txs muted mt1">Paste a YouTube video or playlist link above and choose Add to playlist.</p></div>';
+ return list.map(function(track){
+  var thumb=track.thumbnail||(track.videoId?'https://i.ytimg.com/vi/'+track.videoId+'/hqdefault.jpg':''),playing=S.music.youtubeNowPlaying&&youtubeTrackKey(S.music.youtubeNowPlaying)===youtubeTrackKey(track)&&S.music.active==='youtube';
+  return '<article class="nb-youtube-track'+(playing?' is-playing':'')+'"><div class="nb-youtube-thumb">'+(thumb?'<img src="'+esc(thumb)+'" alt="" loading="lazy" onerror="this.style.display=\'none\'">':'<span>'+ic('music',21)+'</span>')+'</div><div class="nb-youtube-info"><strong>'+esc(track.title||'YouTube video')+'</strong><small>'+esc(track.author||'YouTube')+' · '+(track.type==='playlist'?'Playlist':'Video')+'</small></div><div class="nb-youtube-actions"><button class="btn btn-primary btn-sm" onclick="playYoutubeSaved(\''+esc(track.id)+'\')">'+ic('play',13)+' Play</button><button class="btn btn-secondary btn-sm" onclick="youtubeQueueAdd(\''+esc(track.id)+'\',false)">'+ic('listPlus',13)+' Queue</button><details class="nb-youtube-more"><summary aria-label="More playlist options">⋮</summary><div><button type="button" onclick="youtubeQueueAdd(\''+esc(track.id)+'\',true);this.closest(\'details\').open=false">Play next</button><a href="'+esc(track.url||'#')+'" target="_blank" rel="noopener noreferrer">Open link</a><button type="button" onclick="youtubeRemoveSaved(\''+esc(track.id)+'\')">Delete</button></div></details></div></article>';
+ }).join('');
+};
+
+/* Friendly CTAs for otherwise passive empty states across the app. */
+var nbBaseRenderForEmpty=window.render;
+window.render=function(){
+ var result=nbBaseRenderForEmpty();
+ var route=resolve(),view=route&&route.view;
+ Array.from(document.querySelectorAll('#mainScroll .empty')).forEach(function(empty){
+  if(empty.querySelector('button,a'))return;
+  var label='',action='';
+  if(view==='dashboard'&&/No rooms joined/i.test(empty.textContent||'')){label='Find a study room';action="go('/rooms')";}
+  else if(view==='dashboard'&&/All caught up/i.test(empty.textContent||'')){label='Add a task';action='openTaskSheet(null)';}
+  else if(view==='study'&&/No subjects yet/i.test(empty.textContent||'')){label='Add your first subject';action='openAddSubject()';}
+  else if(view==='rooms'&&/No rooms found/i.test(empty.textContent||'')){label='Create a room';action='openCreateRoom()';}
+  else if(view==='music'&&/No songs in this view|Your library is empty/i.test(empty.textContent||'')){label='Upload audio files';action="document.getElementById('localMusicInput')&&document.getElementById('localMusicInput').click()";}
+  else if(view==='music'&&/No recently played songs/i.test(empty.textContent||'')){label='Browse YouTube';action="setMusicTab('youtube')";}
+  else if(view==='room'){label='Back to Study Rooms';action="go('/rooms')";}
+  if(label){var button=document.createElement('button');button.type='button';button.className='btn btn-primary btn-sm mt3';button.textContent=label;button.setAttribute('onclick',action);empty.appendChild(button);}
+ });
+ return result;
+};
 
 /* Apply the persistent mini-player's controls consistently and keep layout within the viewport. */
 })();
