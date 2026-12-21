@@ -27,8 +27,6 @@ jobs:
         run: node tests/room-file-regression.test.cjs
       - name: Run Notes responsive and autosave regression tests
         run: node tests/notes-responsive-regression.test.cjs
-      - name: Run NEXTBYTE product mobile overhaul regression tests
-        run: node tests/product-mobile-overhaul.test.cjs
       - name: Run static site build tests
         run: node tests/static-site-build.test.cjs
       - name: Run Supabase configuration tests
@@ -49,7 +47,5 @@ jobs:
         run: node tests/room-link-regression.test.cjs
       - name: Run pre-tablet mobile layout regression tests
         run: node tests/pre-tablet-mobile-layout.test.cjs
-      - name: Run Home and Tasks single-row UI regression tests
-        run: node tests/home-task-single-row.test.cjs
       - name: Check offline module syntax
         run: node --check room-offline.js

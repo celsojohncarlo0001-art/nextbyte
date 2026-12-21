@@ -18,14 +18,13 @@ for (const styleId of [
   'nextbyte-tablet-layout-actual-overrides-v2',
   'nextbyte-chat-content-sizing-v2',
   'nextbyte-chat-preview-fit-v3',
+  'nextbyte-mobile-layout-refinement-v1',
   'nb-mobile-compact-system-v1'
 ]) {
   assert.ok(!html.includes('id="' + styleId + '"'), styleId + ' must remain absent from the restored layout');
 }
 assert.ok(html.includes('/* ---------- CHAT ---------- */'), 'original shared chat layout remains present');
-assert.ok(html.includes('id="nextbyte-product-mobile-overhaul-v1"'), 'neutral surfaces and compact mobile dashboard overrides are present');
-assert.ok(html.includes('id="nextbyte-product-mobile-overhaul-v2"'), 'profile and material layout refinements are present');
-assert.match(sw, /const CACHE_VERSION = ['"]nextbyte-pwa-v62-product-mobile-overhaul['"]/, 'installed PWAs receive the updated product app shell');
+assert.match(sw, /const CACHE_VERSION = ['"]nextbyte-pwa-v60-pre-tablet-mobile-baseline['"]/, 'installed PWAs receive the restored app shell');
 console.log('PASS inline scripts parse');
 console.log('PASS pre-tablet mobile layout is restored');
 console.log('PASS tablet-era and later layout override layers are absent');
