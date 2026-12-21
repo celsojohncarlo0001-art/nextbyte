@@ -27,6 +27,8 @@ jobs:
         run: node tests/room-file-regression.test.cjs
       - name: Run Notes responsive and autosave regression tests
         run: node tests/notes-responsive-regression.test.cjs
+      - name: Run NEXTBYTE product mobile overhaul regression tests
+        run: node tests/product-mobile-overhaul.test.cjs
       - name: Run static site build tests
         run: node tests/static-site-build.test.cjs
       - name: Run Supabase configuration tests

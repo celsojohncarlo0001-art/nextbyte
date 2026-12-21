@@ -1,0 +1,36 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const html = fs.readFileSync('index.html', 'utf8');
+function section(start, end) {
+  const a = html.indexOf(start);
+  const b = html.indexOf(end, a + start.length);
+  assert.notEqual(a, -1, 'Missing section: ' + start);
+  assert.notEqual(b, -1, 'Missing end anchor: ' + end);
+  return html.slice(a, b);
+}
+const nav = section('function bottomNav(active){', 'function topBar(active){');
+const navItems = nav.match(/\['(?:dashboard|study|rooms|tasks|profile)'/g) || [];
+assert.equal(navItems.length, 5, 'Bottom navigation must contain exactly five primary tabs');
+assert.doesNotMatch(nav, /\['music'/, 'Music must not occupy a bottom navigation slot');
+const top = section('function topBar(active){', 'function viewFor(R){');
+assert.match(top, /openMusicLibrarySheet\(\)/, 'Top bar must expose the music sheet');
+const home = section('function vDashboard(){', 'function quickAction');
+assert.match(home, /nb-home-actions-row/, 'Home must render compact quick actions');
+assert.match(home, /nb-home-summary-row/, 'Home must render the compact KPI strip');
+assert.match(home, /nb-home-focus-card/, 'Home must combine focus and streak in one card');
+assert.doesNotMatch(home, /heatCells\(/, 'Home must not render the large activity heatmap');
+assert.doesNotMatch(home, /Daily goal/, 'Home must not duplicate the daily goal widget');
+const subject = section('function vSubject(id){', 'function setSubjectTab');
+assert.match(subject, /openSubjectActions\(/, 'Subject destructive actions must be behind an overflow menu');
+assert.doesNotMatch(subject, /deleteSubject\(/, 'Subject header must not expose a direct delete action');
+assert.match(html, /function openEditSubject\(/, 'Subject overflow menu must provide an edit flow');
+assert.match(html, /nb-material-filters/, 'Subject materials must use filter chips');
+assert.match(html, /setSubjectMaterialFilter\(/, 'Subject material filters must be interactive');
+assert.match(html, /nb-profile-metrics/, 'Profile statistics must use a compact 3-column bar');
+assert.match(html, /--bg:#F8FAFC/, 'Light mode must use the neutral canvas');
+assert.match(html, /--bg:#0B1120/, 'Dark mode must use the neutral dark canvas');
+assert.match(html, /\.overlay \.ov-sheet\{background:var\(--card\)!important;opacity:1!important/, 'Modal surfaces must be fully opaque');
+assert.match(html, /#nbInviteCode \+ \.btn\{white-space:nowrap/, 'Room invite Join button must not wrap');
+assert.match(html, /ICONS\.more=/, 'Subject overflow icon must be defined');
+console.log('NEXTBYTE product mobile overhaul regression tests passed.');
