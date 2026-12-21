@@ -16,7 +16,7 @@ assert.ok(html.includes('Due this week'), 'middle Tasks metric clearly identifie
 assert.ok(html.includes('id="nb-home-task-single-row-ui-v1"'), 'single-row styling layer exists');
 assert.ok(html.includes('grid-template-columns:repeat(3,minmax(0,1fr))!important'), 'all three tiles remain on one row on mobile');
 assert.ok(html.includes('@media(max-width:360px)'), 'narrow-phone spacing is tuned separately');
-assert.match(sw, /const CACHE_VERSION = ['"]nextbyte-pwa-v61-home-task-single-row['"]/, 'PWA cache refresh is applied');
+assert.match(sw, /const CACHE_VERSION = ['"]nextbyte-pwa-v62-product-mobile-overhaul['"]/, 'PWA cache refresh is applied');
 console.log('PASS inline scripts parse');
 console.log('PASS Home quick actions remain in one row');
 console.log('PASS Home summary metrics remain in one row');
