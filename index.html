@@ -13872,6 +13872,88 @@ var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||
 })();
 </script>
 
+
+<style id="nb-mobile-route-recovery-v1">
+/* Route safety: the app shell owns navigation; stale overlays must never trap taps. */
+.bottomnav{position:relative;z-index:50;pointer-events:auto;touch-action:manipulation}
+.bottomnav-item,.bottomnav-item *{pointer-events:auto;touch-action:manipulation}
+.bottomnav-item .bni{width:44px;height:32px;min-width:44px;padding:0}
+.bottomnav-item .bni svg{width:22px;height:22px;stroke-width:2}
+.bottomnav-item .bnl{font-size:11px}
+@media(max-width:520px){
+  .nb-lock-stats-wrap{margin:12px 20px 16px}
+  .nb-lock-stats-wrap .nb-lock-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .nb-lock-stats-wrap .nb-lock-stat{padding:9px 8px;min-width:0;border-radius:14px}
+  .nb-lock-stats-wrap .nb-lock-stat strong{font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+  .nb-lock-stats-wrap .nb-lock-stat .txs{font-size:10px;line-height:1.25}
+  .nb-lock-stats-wrap .nb-lock-week{position:relative;min-height:104px;display:flex;align-items:flex-end;gap:7px;padding:18px 0 0}
+  .nb-lock-stats-wrap .nb-lock-week:before{content:"";position:absolute;inset:12px 0 22px;background:repeating-linear-gradient(to bottom,transparent 0,transparent 23px,var(--border) 23px,var(--border) 24px);opacity:.7;pointer-events:none}
+  .nb-lock-stats-wrap .nb-lock-week:after{content:"No focus sessions logged yet";position:absolute;left:0;right:0;top:40%;text-align:center;color:var(--muted-fg);font-size:11px;pointer-events:none}
+  .nb-lock-stats-wrap .nb-lock-week:has(.nb-lock-bar:not([style*="height:4px"])):after{display:none}
+  .nb-lock-stats-wrap .nb-lock-week .nb-lock-bar{position:relative;z-index:1;border-radius:5px 5px 2px 2px;background:var(--primary)}
+  .nb-lock-stats-wrap .card.padc{padding:12px}
+  .nb-lock-stats-wrap{order:2}
+  .nb-study-subjects-first{order:1}
+  .qbtn.nb-quick-lock-banner{flex-direction:row;justify-content:space-between;align-items:center;text-align:left;min-height:68px;padding:12px 16px;gap:12px}
+  .qbtn.nb-quick-lock-banner .qi{margin:0;flex:0 0 42px}
+  .qbtn.nb-quick-lock-banner .nb-quick-copy{flex:1;min-width:0}
+  .qbtn.nb-quick-lock-banner .nb-quick-copy small{display:block;color:var(--muted-fg);font-size:11px;margin-top:2px}
+  .qbtn.nb-quick-lock-banner .nb-quick-chevron{font-size:22px;color:var(--muted-fg)}
+}
+</style>
+<script id="nb-mobile-route-recovery-v1">
+(function(){
+  'use strict';
+  var overlaySelector='.overlay,.search-overlay,.nb-notes-overlay,.nb-notes-drawer,.nb-room-note-modal,.nb-lock-library-overlay,.nb-tag-manager-overlay,.nb-note-insert-overlay';
+  function releaseStaleUi(){
+    try{document.querySelectorAll(overlaySelector).forEach(function(node){node.remove();});}catch(e){}
+    document.body.style.pointerEvents='';
+    document.body.style.overflow='';
+    document.documentElement.style.pointerEvents='';
+    document.documentElement.style.overflow='';
+    var app=document.getElementById('app');if(app)app.style.pointerEvents='';
+  }
+  var lastHash=location.hash;
+  window.addEventListener('hashchange',function(){
+    if(location.hash!==lastHash){releaseStaleUi();lastHash=location.hash;}
+  },true);
+  window.addEventListener('popstate',releaseStaleUi,true);
+  window.addEventListener('pageshow',releaseStaleUi,true);
+
+  /* Keep the subject list immediately visible; statistics remain available below it. */
+  if(typeof window.vStudy==='function'){
+    var priorStudy=window.vStudy;
+    window.vStudy=function(){
+      var html=priorStudy();
+      var match=html.match(/<section class="nb-lock-stats-wrap">[\s\S]*?<\/section>/);
+      if(match){
+        html=html.replace(match[0],'');
+        html+='<details class="pad pb nb-study-stats-details"><summary class="card padc semi" style="cursor:pointer;list-style:none">Focus statistics <span class="muted txs" style="float:right">View details</span></summary>'+match[0]+'</details>';
+      }
+      html=html.replace(/<p class="txs muted">\s*[—-]\s*<\/p>/g,'');
+      return html;
+    };
+  }
+  /* Mark the existing full-width Quick Lock-In action for a compact banner layout. */
+  function polishQuickLock(){
+    var root=document.getElementById('app');if(!root)return;
+    root.querySelectorAll('.qbtn').forEach(function(btn){
+      if(/Quick Lock-In/.test(btn.textContent)&&!btn.classList.contains('nb-quick-lock-banner')){
+        btn.classList.add('nb-quick-lock-banner');
+        var title=Array.from(btn.querySelectorAll('*')).find(function(el){return el.children.length===0&&el.textContent.trim()==='Quick Lock-In';});
+        if(title){var copy=document.createElement('span');copy.className='nb-quick-copy';copy.innerHTML='Quick Lock-In<small>Start a solo focus timer</small>';title.replaceWith(copy);}
+        if(!btn.querySelector('.nb-quick-chevron')){var chevron=document.createElement('span');chevron.className='nb-quick-chevron';chevron.textContent='›';btn.appendChild(chevron);}
+      }
+    });
+  }
+  if(typeof MutationObserver!=='undefined'){
+    var observer=new MutationObserver(polishQuickLock);
+    observer.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',polishQuickLock);else polishQuickLock();
+})();
+</script>
+
 </body>
 <!-- NEXTBYTE Notes advanced editor preview build: typography and category preferences are stored in the existing workspace state. -->
 </html>
