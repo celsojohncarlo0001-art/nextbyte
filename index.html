@@ -13598,7 +13598,7 @@ var css=document.createElement('style');css.textContent='.nb-lock-library-overla
     }
   }
   if(typeof MutationObserver!=='undefined'){
-    var observer=new MutationObserver(enhance);observer.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
+    window.nbNotesEnhance=enhance;
   }
   document.addEventListener('keydown',function(event){
     if(event.key==='Escape'){var pane=document.querySelector('.nb-notes-editor-pane.nb-note-focus-mode');if(pane){pane.classList.remove('nb-note-focus-mode');var button=pane.querySelector('.nb-note-focus-toggle');if(button){button.setAttribute('aria-pressed','false');button.textContent='Focus mode';button.classList.remove('nb-note-focus-exit');button.style.display='';}}}
@@ -13695,10 +13695,9 @@ function boot(){
   }catch(error){console.error('Notes rich editor fallback:',error);source.dataset.nbRichFallback='1';source.style.display='block';source.style.minHeight='48vh';delete source.dataset.nbRichPending;}
  },0);
 }
-var observer;
 function scan(){var source=document.getElementById('noteEditor');if(source&&!document.getElementById('nbRichNoteEditor'))boot();}
-if(typeof MutationObserver!=='undefined'){observer=new MutationObserver(scan);observer.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scan);else scan();
+window.nbNotesRichEditorScan=scan;
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scan);
 })();
 </script>
 
@@ -13736,7 +13735,7 @@ function htmlToMdSafe(root){
  if(t==='li')return (n.parentElement&&n.parentElement.tagName==='OL'?'1. ':'- ')+(n.querySelector('input[type=checkbox]')?'[ ] ':'')+v+'\n';if(t==='ul'||t==='ol')return v+'\n';if(t==='hr')return '---\n\n';if(t==='input')return '';if(t==='pre')return '~~~\n'+v+'\n~~~\n\n';if(t==='td'||t==='th')return v+' | ';if(t==='tr')return '| '+v+'\n';if(t==='table')return v+'\n';return v;}
  return Array.from(root.childNodes).map(walk).join('').replace(/\n{3,}/g,'\n\n').trim();
 }
-var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
+window.nbNotesRichEditorControlsSetup=setup;if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);
 })();
 </script>
 
@@ -13871,9 +13870,9 @@ var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||
     });
   }
   if(typeof MutationObserver!=='undefined'){
-    var mo=new MutationObserver(polish);mo.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
+    window.nbNotesPolish=polish;
   }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',polish);else polish();
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',polish);
 })();
 </script>
 
@@ -14352,6 +14351,25 @@ var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||
   var nav=event.target&&event.target.closest&&event.target.closest('.bottomnav a[href^="#/"]');
   if(nav){closeNotesDrawerOnExit();clearNotesPageLocks();}
  },true);
+})();
+</script>
+<!-- Run Notes-only enhancements after the Notes route is rendered; do not observe the whole app. -->
+<script id="nb-notes-route-scoped-init-v1">
+(function(){
+ 'use strict';
+ var previousAfterRender=window.afterRender;
+ window.afterRender=function(route){
+  if(typeof previousAfterRender==='function')previousAfterRender(route);
+  if(!route||route.view!=='notes')return;
+  requestAnimationFrame(function(){
+   if(typeof window.nbNotesRichEditorScan==='function')window.nbNotesRichEditorScan();
+   setTimeout(function(){
+    if(typeof window.nbNotesRichEditorControlsSetup==='function')window.nbNotesRichEditorControlsSetup();
+    if(typeof window.nbNotesEnhance==='function')window.nbNotesEnhance();
+    if(typeof window.nbNotesPolish==='function')window.nbNotesPolish();
+   },0);
+  });
+ };
 })();
 </script>
 </body>
