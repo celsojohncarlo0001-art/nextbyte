@@ -14194,6 +14194,124 @@ var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||
 })();
 </script>
 
+
+<!-- NEXTBYTE task attachments, focus chart and Notes route safety patch -->
+<style id="nb-task-study-notes-fix-v2">
+.nb-task-files{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.nb-task-file{display:flex;align-items:center;gap:8px;min-width:0;padding:9px;border:1px solid var(--border);border-radius:12px;background:var(--card)}
+.nb-task-file-info{flex:1;min-width:0}
+.nb-task-file-info strong{display:block;font-size:12px;overflow-wrap:anywhere}
+.nb-task-file-info small{display:block;color:var(--muted-fg);font-size:10px;margin-top:2px}
+.nb-task-file-actions{display:flex;align-items:center;gap:5px;flex:0 0 auto}
+.nb-task-file-actions .btn{height:32px;min-height:32px;padding:0 9px;font-size:11px;white-space:nowrap}
+.nb-task-status{display:inline-flex;align-items:center;padding:4px 9px;border-radius:999px;font-size:10px;font-weight:700;background:var(--primary-soft);color:var(--primary-text)}
+.nb-task-status.done{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.nb-task-status.progress{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
+.nb-lock-stats-wrap .nb-lock-week{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr));align-items:end;width:100%;gap:6px;height:92px}
+.nb-lock-stats-wrap .nb-lock-week>div{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;min-width:0;text-align:center;white-space:nowrap}
+.nb-lock-stats-wrap .nb-lock-week .nb-lock-bar{width:100%;min-height:4px}
+.nb-lock-stats-wrap .nb-lock-week small{white-space:nowrap;font-size:10px}
+.nb-lock-week-empty-copy{grid-column:1/-1;display:block;text-align:center;white-space:normal;color:var(--muted-fg);font-size:11px;padding:0 0 6px}
+.nb-study-stats-details[open] .nb-stats-toggle-pill svg{transform:none!important}
+@media(max-width:420px){
+ .nb-task-file{align-items:flex-start;flex-wrap:wrap}
+ .nb-task-file-info{flex-basis:calc(100% - 44px)}
+ .nb-task-file-actions{width:100%;padding-left:42px}
+ .nb-task-file-actions .btn{flex:1;min-width:0}
+ .nb-lock-stats-wrap .nb-lock-week{gap:4px}
+}
+</style>
+<script id="nb-task-study-notes-fix-v2-js">
+(function(){
+ 'use strict';
+ if(window.__NB_TASK_STUDY_NOTES_FIX_V2__)return;
+ window.__NB_TASK_STUDY_NOTES_FIX_V2__=true;
+ var expanded=window.__NB_TASK_EXPANDED_STATE__||(window.__NB_TASK_EXPANDED_STATE__=Object.create(null));
+ window.nbToggleTaskExpanded=function(id){
+   id=String(id);expanded[id]=!expanded[id];
+   var panel=document.getElementById('nb-task-details-'+id),btn=document.getElementById('nb-task-expand-'+id);
+   if(panel)panel.hidden=!expanded[id];
+   if(btn){btn.setAttribute('aria-expanded',String(!!expanded[id]));btn.setAttribute('aria-label',(expanded[id]?'Minimize':'Expand')+' task details');btn.innerHTML=ic(expanded[id]?'chevronUp':'chevronDown',16);}
+ };
+ function taskFiles(task){
+   if(Array.isArray(task.attachments))return task.attachments;
+   if(Array.isArray(task.files))return task.files;
+   return [];
+ }
+ function fileName(file){
+   if(typeof file==='string')return file;
+   return String(file&&(file.fileName||file.name||file.n||file.title)||'Attached file');
+ }
+ function fileType(file,name){
+   if(typeof file==='object'&&file){var type=file.mime||file.type||file.fileType;if(type)return String(type);}
+   var ext=String(name).split('.').pop();return ext&&ext!==name?ext.toUpperCase():'File';
+ }
+ function fileSize(file){
+   if(!file||typeof file!=='object'||!file.size)return '';
+   return typeof nbxSize==='function'?nbxSize(file.size):String(file.size)+' B';
+ }
+ window.vTasks=function(){
+   var counts=taskCounts(),list=(S.tasks||[]).filter(function(t){return UI.taskFilter==='all'||t.status===UI.taskFilter;}).slice().sort(function(a,b){return String(a.dueDate||'9999').localeCompare(String(b.dueDate||'9999'));});
+   var html='<div class="pad pt" style="padding-top:18px;padding-bottom:8px"><div class="f jb aic"><div><h1 class="tx2 bold">Tasks</h1><p class="txm muted">'+counts.done+' of '+counts.all+' complete · '+counts.overdue+' overdue</p></div><button class="btn btn-sm" style="background:#2563EB;color:#fff" onclick="openTaskSheet(null)">'+ic('plus',17)+' Add task</button></div></div>';
+   html+='<div class="pad grid3"><div class="stat nb-task-stat"><span class="txl bold">'+counts.dueToday+'</span><span class="txs muted">Due today</span></div><div class="stat nb-task-stat"><span class="txl bold">'+counts.week+'</span><span class="txs muted">Due this week</span></div><div class="stat nb-task-stat"><span class="txl bold">'+counts.overdue+'</span><span class="txs muted">Overdue</span></div></div>';
+   html+='<div class="pad mt3"><div class="hscroll">'+[['all','All'],['todo','To do'],['progress','In progress'],['done','Completed']].map(function(x){return '<button class="chip'+(UI.taskFilter===x[0]?' on':'')+'" onclick="setTaskFilter(\''+x[0]+'\')">'+x[1]+'</button>';}).join('')+'</div></div><div class="pad mt3 pb fc g2">';
+   if(!list.length)html+='<div class="empty card padc"><p class="txm semi">No tasks match this view.</p><p class="txs muted mt1">Add a task to keep your study plan moving.</p><button class="btn btn-primary btn-sm mt3" onclick="openTaskSheet(null)">+ Add task</button></div>';
+   html+=list.map(function(t){
+     var id=String(t.id),subject=subjectById(t.subjectId),files=taskFiles(t),priority=String(t.priority||'medium').toUpperCase(),status=t.status==='done'?'Completed':t.status==='progress'?'In progress':'To do',description=String(t.description||t.instructions||'').trim(),isOpen=!!expanded[id];
+     var meta=[subject?subject.code:'General',t.dueDate?'Due '+t.dueDate:'No due date'];if(files.length)meta.push('📎 '+files.length);
+     var details='<div class="nb-task-details" id="nb-task-details-'+esc(id)+'"'+(isOpen?'':' hidden')+'>';
+     if(description)details+='<p class="txm" style="white-space:pre-wrap">'+esc(description)+'</p>';
+     if(files.length){
+       details+='<div class="nb-task-files"><p class="txs semi">Supporting Files ('+files.length+')</p>';
+       details+=files.map(function(file,index){
+         var name=fileName(file),type=fileType(file,name),size=fileSize(file);
+         return '<div class="nb-task-file"><span class="nb-task-attachment-icon">'+ic('file',16)+'</span><div class="nb-task-file-info"><strong>'+esc(name)+'</strong><small>'+esc(type)+(size?' · '+esc(size):'')+'</small></div><div class="nb-task-file-actions"><button class="btn btn-secondary btn-sm" type="button" onclick="nbPreviewTaskAttachment(\''+esc(id)+'\','+index+')">'+ic('eye',13)+' Preview</button><button class="btn btn-primary btn-sm" type="button" onclick="nbDownloadTaskAttachment(\''+esc(id)+'\','+index+')">'+ic('download',13)+' Save offline</button></div></div>';
+       }).join('');
+       details+='</div>';
+     }
+     details+='<p class="txs muted mt2">Assigned to: '+esc(t.assignedTo||nbProfileName())+'</p><div class="nb-task-actions mt3"><span class="nb-task-status '+esc(t.status||'todo')+'">'+status+'</span><button class="btn btn-secondary btn-sm" onclick="openTaskSheet(\''+esc(id)+'\')">Edit</button><button class="btn btn-secondary btn-sm" onclick="cycleTask(\''+esc(id)+'\')">Next status</button><button class="btn btn-sm" style="background:color-mix(in srgb,var(--destructive) 12%,transparent);color:var(--destructive)" aria-label="Delete task" title="Delete task" onclick="askDeleteTask(\''+esc(id)+'\')">'+ic('trash',15)+' Delete</button></div></div>';
+     return '<article class="card nb-task-card"><div class="nb-task-summary"><button class="nb-task-toggle" aria-label="'+(t.status==='done'?'Mark task incomplete':'Mark task complete')+'" onclick="cycleTask(\''+esc(id)+'\')">'+(t.status==='done'?'✓':'○')+'</button><div class="nb-task-main"><p class="nb-task-title">'+esc(t.title||'Untitled task')+'</p><p class="nb-task-meta">'+esc(meta.join(' · '))+'</p></div><div class="nb-task-side"><span class="badge pri-'+esc(t.priority||'medium')+' nb-task-priority">'+priority+'</span><button class="nb-task-expand" id="nb-task-expand-'+esc(id)+'" aria-label="'+(isOpen?'Minimize':'Expand')+' task details" aria-expanded="'+isOpen+'" onclick="nbToggleTaskExpanded(\''+esc(id)+'\')">'+ic(isOpen?'chevronUp':'chevronDown',16)+'</button></div></div>'+details+'</article>';
+   }).join('');
+   return html+'</div>';
+ };
+ /* Rebuild the Study Hub statistics wrapper from the existing source markup without
+    inserting an empty-state message into the seven-column bar container. */
+ var previousStudy=window.vStudy;
+ window.vStudy=function(){
+   var html=previousStudy();
+   var match=html.match(/<details class="pad pb nb-study-stats-details">[\s\S]*?<\/details>/);
+   if(!match)return html;
+   var stats=match[0].replace(/^<details[^>]*><summary[^>]*>[\s\S]*?<\/summary>/,'').replace(/<\/details>$/,'');
+   stats=stats.replace(/<div class="f jb aic mb2"><p class="txs muted">Your completed Lock-In sessions<\/p><span class="tag">Last 7 days<\/span><\/div>/,'<div class="f jb aic mb2" style="gap:8px"><p class="txs muted">Your completed Lock-In sessions</p><span class="tag" style="white-space:nowrap">Last 7 days</span></div>');
+   stats=stats.replace(/<div class="nb-lock-week nb-lock-week-empty"><span class="nb-lock-empty-copy">No focus sessions logged yet<\/span>/,'<div class="nb-lock-week">');
+   stats=stats.replace(/<div class="nb-lock-week">([\s\S]*?)<\/div>/,function(all,inner){
+     var noSessions=!(Array.isArray(S.sessions)&&S.sessions.some(function(session){return Number(session.seconds)>0;}));
+     return '<div class="nb-lock-week">'+(noSessions?'<span class="nb-lock-empty-copy">No focus sessions logged yet</span>':'')+inner+'</div>';
+   });
+   stats=stats.replace(/<span class="nb-stats-toggle-pill">[\s\S]*?<\/span>/,'<span class="nb-stats-toggle-pill">'+ic('chevronDown',13)+'</span>');
+   var replacement='<details class="pad pb nb-study-stats-details"><summary class="card padc semi"><span aria-hidden="true">'+ic('trending',17)+'</span><span>Focus statistics</span><span class="nb-stats-toggle-pill">'+ic('chevronDown',13)+'</span></summary>'+stats+'</details>';
+   return html.replace(match[0],replacement);
+ };
+ document.addEventListener('toggle',function(event){
+   var details=event.target;
+   if(!details||!details.matches||!details.matches('.nb-study-stats-details'))return;
+   var pill=details.querySelector('.nb-stats-toggle-pill');
+   if(pill)pill.innerHTML=ic(details.open?'chevronUp':'chevronDown',13);
+ },true);
+ /* Native hash-router guard: Notes is rendered synchronously and has no React hooks.
+    Keep route cleanup scoped to Notes-owned transient UI and never remove the page shell. */
+ window.addEventListener('hashchange',function(){
+   var route=typeof resolve==='function'?resolve():null;
+   if(route&&route.view==='notes')return;
+   UI.notesDrawerOpen=false;
+   var drawer=document.getElementById('nbNotesDrawer'),overlay=document.getElementById('nbNotesOverlay');
+   if(drawer)drawer.classList.remove('open');
+   if(overlay){overlay.classList.remove('visible');overlay.style.pointerEvents='none';}
+   if(document.body){document.body.style.pointerEvents='';document.body.style.overflow='';}
+ },false);
+})();
+</script>
+
 </body>
 <!-- NEXTBYTE Notes advanced editor preview build: typography and category preferences are stored in the existing workspace state. -->
 </html>
