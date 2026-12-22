@@ -3104,7 +3104,7 @@ function vResetPassword(){
 function subjectById(id){return S.subjects.filter(function(s){return s.id===id;})[0];}
 function fmtTime(s){var m=Math.floor(s/60),x=s%60;return (m<10?'0':'')+m+':'+(x<10?'0':'')+x;}
 function fmtHours(sec){var h=Math.floor(sec/3600),m=Math.round((sec%3600)/60);return h+'h '+(m<10?'0':'')+m+'m';}
-function todayISO(){return new Date().toISOString().slice(0,10);}
+function todayISO(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function dueLabel(d){var today=todayISO();var t=new Date(today+'T00:00:00'),x=new Date(d+'T00:00:00');var diff=Math.round((x-t)/86400000);if(diff<0)return{text:Math.abs(diff)+'d overdue',over:true};if(diff===0)return{text:'Due today',over:false,today:true};if(diff===1)return{text:'Due tomorrow',over:false};if(diff<=7)return{text:'Due in '+diff+'d',over:false};return{text:x.toLocaleDateString('en-US',{month:'short',day:'numeric'}),over:false};}
 function taskCounts(){var today=todayISO();return{all:S.tasks.length,todo:S.tasks.filter(function(t){return t.status==='todo';}).length,progress:S.tasks.filter(function(t){return t.status==='progress';}).length,done:S.tasks.filter(function(t){return t.status==='done';}).length,dueToday:S.tasks.filter(function(t){return t.status!=='done'&&t.dueDate===today;}).length,week:S.tasks.filter(function(t){var d=new Date(t.dueDate+'T00:00:00');var n=new Date();var diff=(d-n)/86400000;return t.status!=='done'&&diff>=0&&diff<=7;}).length,overdue:S.tasks.filter(function(t){return t.status!=='done'&&t.dueDate<today;}).length};}
 
@@ -14137,6 +14137,60 @@ var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||
       return html.replace(match[0],replacement);
     };
   }
+})();
+</script>
+
+
+<style id="nb-task-compact-v1">
+@media(max-width:520px){
+ .nb-task-card{padding:12px!important}
+ .nb-task-summary{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:9px;align-items:center}
+ .nb-task-toggle{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--border);background:var(--card);color:var(--fg);touch-action:manipulation}
+ .nb-task-main{min-width:0}
+ .nb-task-title{font-size:13px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+ .nb-task-meta{font-size:10px;color:var(--muted-fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+ .nb-task-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+ .nb-task-priority{font-size:9px;padding:3px 6px;white-space:nowrap}
+ .nb-task-expand{width:32px;height:30px;border-radius:9px;border:1px solid var(--border);background:var(--secondary);display:grid;place-items:center}
+ .nb-task-details{border-top:1px solid var(--border);margin-top:11px;padding-top:10px}
+ .nb-task-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+ .nb-task-actions .btn{min-height:34px;padding:0 10px;font-size:11px}
+ .nb-task-stat{padding:10px!important;min-height:0!important}
+}
+</style>
+<script id="nb-task-compact-v1-js">
+(function(){
+ 'use strict';
+ if(window.__NB_TASK_COMPACT_V1__)return;window.__NB_TASK_COMPACT_V1__=true;
+ var expanded=Object.create(null);
+ window.nbToggleTaskExpanded=function(id){expanded[id]=!expanded[id];var panel=document.getElementById('nb-task-details-'+id),btn=document.getElementById('nb-task-expand-'+id);if(panel)panel.hidden=!expanded[id];if(btn){btn.setAttribute('aria-expanded',String(!!expanded[id]));btn.innerHTML=ic(expanded[id]?'chevronUp':'chevronDown',16);}};
+ var originalTasks=window.vTasks;
+ window.vTasks=function(){
+   var counts=taskCounts();
+   var list=(S.tasks||[]).filter(function(t){return UI.taskFilter==='all'||t.status===UI.taskFilter;}).slice().sort(function(a,b){return String(a.dueDate||'9999').localeCompare(String(b.dueDate||'9999'));});
+   var html='<div class="pad pt" style="padding-top:18px;padding-bottom:8px"><div class="f jb aic"><div><h1 class="tx2 bold">Tasks</h1><p class="txm muted">'+counts.done+' of '+counts.all+' complete · '+counts.overdue+' overdue</p></div><button class="btn btn-sm" style="background:#2563EB;color:#fff" onclick="openTaskSheet(null)">'+ic('plus',17)+' Add task</button></div></div>';
+   html+='<div class="pad grid3"><div class="stat nb-task-stat"><span class="txl bold">'+counts.dueToday+'</span><span class="txs muted">Due today</span></div><div class="stat nb-task-stat"><span class="txl bold">'+counts.week+'</span><span class="txs muted">Due this week</span></div><div class="stat nb-task-stat"><span class="txl bold">'+counts.overdue+'</span><span class="txs muted">Overdue</span></div></div>';
+   html+='<div class="pad mt3"><div class="hscroll">'+[['all','All'],['todo','To do'],['progress','In progress'],['done','Completed']].map(function(x){return '<button class="chip'+(UI.taskFilter===x[0]?' on':'')+'" onclick="setTaskFilter(\''+x[0]+'\')">'+x[1]+'</button>';}).join('')+'</div></div><div class="pad mt3 pb fc g2">';
+   if(!list.length)html+='<div class="empty card padc"><div class="em">✓</div><p class="txm semi">No tasks match this view.</p><p class="txs muted mt1">Add a task to keep your study plan moving.</p><button class="btn btn-primary btn-sm mt3" onclick="openTaskSheet(null)">+ Add task</button></div>';
+   html+=list.map(function(t){
+     var id=String(t.id),subject=subjectById(t.subjectId),priority=String(t.priority||'medium').toUpperCase(),status=t.status==='done'?'Completed':t.status==='progress'?'In progress':'To do';
+     var meta=[subject?subject.code:'General',t.dueDate?'Due '+t.dueDate:'No due date'].concat(Array.isArray(t.files)&&t.files.length?['📎 '+t.files.length+' files']:[]).join(' · ');
+     var description=String(t.description||t.instructions||'').trim();
+     var isOpen=!!expanded[id];
+     var details='<div class="nb-task-details" id="nb-task-details-'+esc(id)+'"'+(isOpen?'':' hidden')+'>';
+     if(description)details+='<p class="txm" style="white-space:pre-wrap">'+esc(description)+'</p>';
+     if(Array.isArray(t.files)&&t.files.length)details+='<div class="mt3"><p class="txs semi mb1">Supporting files</p>'+t.files.map(function(file){var name=typeof file==='string'?file:(file.name||file.fileName||'Attached file');return '<p class="txs muted">📎 '+esc(name)+'</p>';}).join('')+'</div>';
+     details+='<p class="txs muted mt2">Assigned to: '+esc(t.assignedTo||nbProfileName())+'</p><div class="nb-task-actions mt3"><span class="badge">'+status+'</span><button class="btn btn-secondary btn-sm" onclick="openTaskSheet(\''+id+'\')">Edit</button><button class="btn btn-sm" style="background:var(--secondary);color:var(--fg)" onclick="cycleTask(\''+id+'\')">Next status</button><button class="btn btn-danger btn-sm" aria-label="Delete task" title="Delete task" onclick="nbDeletePersonalTask(\''+id+'\')">×</button></div></div>';
+     return '<article class="card nb-task-card"><div class="nb-task-summary"><button class="nb-task-toggle" aria-label="'+(t.status==='done'?'Mark task incomplete':'Mark task complete')+'" onclick="cycleTask(\''+id+'\')">'+(t.status==='done'?'✓':'○')+'</button><div class="nb-task-main"><p class="nb-task-title">'+esc(t.title||'Untitled task')+'</p><p class="nb-task-meta">'+esc(meta)+'</p></div><div class="nb-task-side"><span class="badge pri-'+esc(t.priority||'medium')+' nb-task-priority">'+priority+'</span><button class="nb-task-expand" id="nb-task-expand-'+esc(id)+'" aria-label="'+(isOpen?'Minimize':'Expand')+' task details" aria-expanded="'+isOpen+'" onclick="nbToggleTaskExpanded(\''+id+'\')">'+ic(isOpen?'chevronUp':'chevronDown',16)+'</button></div></div>'+details+'</article>';
+   }).join('');
+   return html+'</div>';
+ };
+ /* Avoid overwriting an editor's live DOM while autosave only updates status/rail. */
+ var previousSync=window.nbSyncNotesDrawer;
+ window.nbSyncNotesDrawer=function(){if(previousSync)previousSync();var shade=document.getElementById('nbNotesOverlay');if(shade&&!UI.notesDrawerOpen)shade.style.pointerEvents='none';};
+ var previousNotes=window.vNotes;
+ window.vNotes=function(){try{if(!Array.isArray(S.notes))S.notes=[];S.notes.forEach(function(n){if(!n||typeof n!=='object')return;if(typeof n.title!=='string')n.title='';if(typeof n.content!=='string')n.content=n.content==null?'':String(n.content);if(!Array.isArray(n.tags))n.tags=[];});return previousNotes();}catch(error){console.error('Notes render recovered:',error);return '<section class="card padc"><p class="txm semi">Notes could not be opened.</p><p class="txs muted mt2">Your saved notes have not been deleted. Try reopening Notes.</p><button class="btn btn-primary mt3" onclick="render()">Retry</button></section>';}}
+ window.addEventListener('hashchange',function(){UI.notesDrawerOpen=false;var overlay=document.getElementById('nbNotesOverlay');if(overlay){overlay.classList.remove('visible');overlay.style.pointerEvents='none';}document.body.style.pointerEvents='';document.body.style.overflow='';},true);
 })();
 </script>
 
