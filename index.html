@@ -13954,6 +13954,86 @@ var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||
 })();
 </script>
 
+
+<!-- NEXTBYTE mobile interaction recovery: native hash-router equivalent of route cleanup. -->
+<style id="nb-mobile-final-interaction-v3">
+@media (max-width:520px){
+  .bottomnav{position:relative;z-index:50;isolation:isolate;pointer-events:auto;touch-action:manipulation}
+  .bottomnav-item{min-height:56px;touch-action:manipulation}
+  .bottomnav-item .bni{width:44px;height:34px;min-width:44px}
+  .bottomnav-item .bni svg{width:22px!important;height:22px!important;stroke-width:2!important}
+  .bottomnav{padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+  body{background-image:linear-gradient(rgba(248,250,252,.34),rgba(248,250,252,.34)),url("./nextbyte-background.png")}
+  html.dark body{background-image:linear-gradient(rgba(5,11,26,.34),rgba(5,11,26,.34)),url("./nextbyte-background.png")}
+}
+</style>
+<script id="nb-mobile-final-interaction-v3-js">
+(function(){
+  'use strict';
+  if(window.__NB_MOBILE_ROUTE_RECOVERY_V3__)return;
+  window.__NB_MOBILE_ROUTE_RECOVERY_V3__=true;
+  var overlaySelectors=[
+    '.overlay','.modal-overlay','.modal-backdrop','.drawer-backdrop',
+    '.sheet-backdrop','.dialog-backdrop','.search-overlay',
+    '.nb-notes-overlay','.nb-notes-drawer','.nb-room-note-modal',
+    '.nb-lock-library-overlay','.nb-tag-manager-overlay',
+    '.nb-note-insert-overlay','[data-route-overlay]'
+  ].join(',');
+  function releasePageLocks(){
+    [document.body,document.documentElement].forEach(function(el){
+      if(!el)return;
+      el.style.pointerEvents='';
+      el.style.overflow='';
+      el.style.touchAction='';
+    });
+    var app=document.getElementById('app');
+    if(app)app.style.pointerEvents='';
+  }
+  function closeTransientUi(){
+    try{
+      document.querySelectorAll(overlaySelectors).forEach(function(node){
+        var style=window.getComputedStyle(node);
+        var hidden=node.hidden || node.getAttribute('aria-hidden')==='true' ||
+          style.display==='none' || style.visibility==='hidden';
+        if(hidden){node.style.pointerEvents='none';return;}
+        node.remove();
+      });
+    }catch(_){}
+    document.querySelectorAll('[aria-expanded="true"]').forEach(function(el){
+      if(el.closest('.bottomnav'))return;
+      el.setAttribute('aria-expanded','false');
+    });
+    releasePageLocks();
+  }
+  var lastRoute=location.hash;
+  function onRouteChange(){
+    if(location.hash!==lastRoute)lastRoute=location.hash;
+    closeTransientUi();
+  }
+  window.addEventListener('hashchange',onRouteChange,true);
+  window.addEventListener('popstate',onRouteChange,true);
+  window.addEventListener('pageshow',releasePageLocks,true);
+  window.addEventListener('pagehide',releasePageLocks,true);
+  document.addEventListener('click',function(event){
+    var link=event.target&&event.target.closest&&event.target.closest('.bottomnav a[href^="#/"]');
+    if(link)releasePageLocks();
+  },true);
+  if(typeof MutationObserver!=='undefined'){
+    var observer=new MutationObserver(function(){
+      document.querySelectorAll(overlaySelectors).forEach(function(node){
+        var style=window.getComputedStyle(node);
+        if(node.hidden || node.getAttribute('aria-hidden')==='true' ||
+           style.display==='none' || style.visibility==='hidden'){
+          node.style.pointerEvents='none';
+        }
+      });
+    });
+    observer.observe(document.getElementById('app')||document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden','aria-hidden']});
+  }
+  releasePageLocks();
+})();
+</script>
+
 </body>
 <!-- NEXTBYTE Notes advanced editor preview build: typography and category preferences are stored in the existing workspace state. -->
 </html>
