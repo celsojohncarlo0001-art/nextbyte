@@ -3513,8 +3513,10 @@ function leaveRoom(id){
 
 function vNotes(){
   var list=filteredNotes();
-  if(!UI.activeNoteId||!S.notes.some(function(n){return String(n.id)===String(UI.activeNoteId);}))UI.activeNoteId=list.length?list[0].id:(S.notes.length?S.notes[0].id:null);
-  var active=S.notes.filter(function(n){return String(n.id)===String(UI.activeNoteId);})[0];
+  /* Resolve the active note in one pass; avoid repeated full-array scans on mobile. */
+  var active=null,activeId=UI.activeNoteId;
+  for(var ni=0;ni<S.notes.length;ni++){var candidate=S.notes[ni];if(candidate&&String(candidate.id)===String(activeId)){active=candidate;break;}}
+  if(!active){active=list.length?list[0]:(S.notes.length?S.notes[0]:null);UI.activeNoteId=active?active.id:null;}
   var h='<section class="nb-notes-workspace" aria-label="Notes workspace"><header class="nb-notes-top"><button class="nb-notes-menu-btn" type="button" onclick="nbToggleNotesDrawer()" aria-label="Open notes menu" aria-expanded="'+(!!UI.notesDrawerOpen)+'">'+'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>'+'<span>Notes</span></button><span class="nb-notes-count">'+S.notes.length+' notes</span><span class="nb-notes-save" id="saveState" aria-live="polite">'+(NOTE_DIRTY?'Unsaved changes':'Ready')+'</span><button class="iconbtn blue" type="button" onclick="newNote()" aria-label="Create note">'+ic('plus',18)+'</button></header>';
   h+='<div class="nb-notes-body"><aside class="nb-notes-drawer'+(UI.notesDrawerOpen?' open':'')+'" id="nbNotesDrawer" aria-label="Notes navigation"><div class="nb-drawer-head"><strong>My notes</strong><button class="iconbtn" type="button" onclick="nbCloseNotesDrawer()" aria-label="Close notes menu">'+ic('x',18)+'</button></div>';
   h+='<div class="nb-notes-search searchbar">'+ic('search',15)+'<input id="noteSearch" value="'+esc(UI.noteQuery)+'" oninput="onNoteSearch(this.value)" placeholder="Search notes…" aria-label="Search notes"/></div><div class="nb-note-filters">'+[['all','All notes'],['personal','My notes'],['room','Room notes']].map(function(v){return '<button type="button" class="chip'+(UI.noteFilter===v[0]?' on':'')+'" onclick="setNoteFilter(\''+v[0]+'\')">'+v[1]+'</button>';}).join('')+'</div><button type="button" class="nb-new-note" onclick="newNote()">'+ic('plus',16)+' New note</button><div class="nb-note-list" id="noteRail">'+railItems(list)+'</div></aside>';
@@ -3534,7 +3536,7 @@ function nbCloseNotesDrawer(){
 function nbSyncNotesDrawer(){var drawer=document.getElementById('nbNotesDrawer'),overlay=document.getElementById('nbNotesOverlay');if(drawer)drawer.classList.toggle('open',!!UI.notesDrawerOpen);if(overlay)overlay.classList.toggle('visible',!!UI.notesDrawerOpen);var btn=document.querySelector('.nb-notes-menu-btn');if(btn)btn.setAttribute('aria-expanded',String(!!UI.notesDrawerOpen));}
 function nbNotesBackAction(){if(UI.notesDrawerOpen){nbCloseNotesDrawer();return true;}return false;}
 
-function filteredNotes(){if(!Array.isArray(S.notes))S.notes=[];var q=String(UI.noteQuery||'').toLowerCase();return S.notes.filter(function(n){if(!n||typeof n!=='object')return false;if(typeof n.title!=='string')n.title='';if(typeof n.content!=='string')n.content=n.content==null?'':String(n.content);if(!Array.isArray(n.tags))n.tags=[];if(UI.noteFilter==='personal'&&n.visibility!=='personal')return false;if(UI.noteFilter==='room'&&n.visibility!=='room')return false;if(UI.noteSubject!=='All'){var s=subjectById(n.subjectId);if(!s||s.code!==UI.noteSubject)return false;}return (n.title+' '+n.content+' '+n.tags.join(' ')).toLowerCase().indexOf(q)>=0;});}
+function filteredNotes(){if(!Array.isArray(S.notes))S.notes=[];var q=String(UI.noteQuery||'').trim().toLowerCase();return S.notes.filter(function(n){if(!n||typeof n!=='object')return false;if(typeof n.title!=='string')n.title='';if(!Array.isArray(n.tags))n.tags=[];if(UI.noteFilter==='personal'&&n.visibility!=='personal')return false;if(UI.noteFilter==='room'&&n.visibility!=='room')return false;if(UI.noteSubject!=='All'){var subject=subjectById(n.subjectId);if(!subject||subject.code!==UI.noteSubject)return false;}/* Opening Notes should not concatenate or scan every saved note body. Only search note content after the user enters a query. */if(!q)return true;var content=typeof n.content==='string'?n.content:(n.content==null?'':String(n.content));return (n.title+' '+content+' '+n.tags.join(' ')).toLowerCase().indexOf(q)>=0;});}
 function railItems(list){if(!list.length)return '<p class="txs muted center" style="padding:24px 8px">No notes.</p>';var limit=40,visible=list.slice(0,limit);return visible.map(function(n){return '<button type="button" class="rail-item'+(String(n.id)===String(UI.activeNoteId)?' on':'')+'" onclick="selectNote(\''+String(n.id).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+'\')"><span class="stripe" style="background:'+n.color+'"></span><p class="txs semi trunc" style="padding-left:6px">'+esc(n.title)+'</p><p class="txs muted trunc" style="padding-left:6px;font-size:10px">'+esc(n.updatedAt)+'</p></button>';}).join('')+(list.length>limit?'<p class="txs muted center" style="padding:10px">Showing 40 of '+list.length+' notes. Search to find older notes.</p>':'');}
 function noteEmpty(){return '<div class="empty" style="padding:40px 16px"><div class="em">📝</div><p class="txm muted">Select a note or create a new one.</p><button class="btn btn-sm mt4" style="background:#2563EB;color:#fff" onclick="newNote()">'+ic('plus',16)+' New note</button></div>';}
 function noteEditor(n){
@@ -13659,7 +13661,10 @@ function htmlToMd(root){
  return Array.from(root.childNodes).map(walk).join('').replace(/\n{3,}/g,'\n\n').trim();
 }
 function boot(){
- var source=document.getElementById('noteEditor');if(!source||document.getElementById('nbRichNoteEditor'))return;
+ var source=document.getElementById('noteEditor');if(!source||document.getElementById('nbRichNoteEditor')||source.dataset.nbRichFallback==='1')return;
+ /* Very large notes stay in the native textarea. Converting a huge Markdown body
+    into a second editable DOM tree can lock lower-memory Android devices. */
+ if((source.value||'').length>120000){source.dataset.nbRichFallback='1';source.style.display='block';source.style.minHeight='48vh';source.style.whiteSpace='pre-wrap';return;}
  var rich=document.createElement('div');rich.id='nbRichNoteEditor';rich.contentEditable='true';rich.setAttribute('role','textbox');rich.setAttribute('aria-multiline','true');rich.setAttribute('aria-label','Note content editor');rich.setAttribute('data-placeholder','Start writing your note…');rich.spellcheck=true;
  rich.innerHTML=mdToHtml(source.value||'');
  source.insertAdjacentElement('afterend',rich);
