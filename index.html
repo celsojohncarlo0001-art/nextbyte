@@ -13266,7 +13266,7 @@ window.nbLockDurationValid=function(value){var n=Math.floor(Number(value));retur
     var completed=Number(S.focus&&S.focus.completedCount)||sessions.length,abandoned=Number(S.focus&&S.focus.abandonedCount)||0,closed=completed+abandoned;
     var completionRate=closed?Math.round(completed/closed*100)+'%':'—';
     var history=sessions.slice(0,5).map(function(session){var subject=subjectById(session.subjectId);return '<div class="rowitem"><div class="grow minw"><p class="txm semi">'+esc(session.goal||'Focus session')+'</p><p class="txs muted">'+esc(subject?subject.code:'Study')+' · '+esc(session.date||'')+' · '+Math.round((Number(session.seconds)||0)/60)+' min</p></div><span class="badge">Done</span></div>';}).join('')||'<p class="txs muted">Your completed focus sessions will appear here.</p>';
-    var stats='<section class="nb-lock-stats-wrap"><div class="f jb aic"><div><h2 class="txl semi">Focus statistics</h2><p class="txs muted">Your completed Lock-In sessions</p></div><span class="tag">Last 7 days</span></div><div class="nb-lock-stats"><div class="nb-lock-stat"><span class="txs muted">Today</span><strong>'+fmtHours(todaySec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Last 7 days</span><strong>'+fmtHours(weekSec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Total focus time</span><strong>'+fmtHours(totalSec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Completed sessions</span><strong>'+completed+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Completion rate</span><strong>'+completionRate+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Most productive period</span><strong style="font-size:16px">'+(periods[bestPeriod]?bestPeriod:'Not enough data')+'</strong></div></div><div class="card padc"><p class="txs semi muted">DAILY ACTIVITY</p><div class="nb-lock-week">'+bars+'</div></div><div class="card padc mt3"><p class="txs semi muted">RECENT SESSIONS</p><div class="fc g1 mt2">'+history+'</div></div></section>';
+    var stats='<section class="nb-lock-stats-wrap"><div class="f jb aic"><div><h2 class="txl semi">Focus statistics</h2><p class="txs muted">Your completed Lock-In sessions</p></div><span class="tag">Last 7 days</span></div><div class="nb-lock-stats"><div class="nb-lock-stat"><span class="txs muted">Today</span><strong>'+fmtHours(todaySec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Last 7 days</span><strong>'+fmtHours(weekSec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Total focus time</span><strong>'+fmtHours(totalSec)+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Completed sessions</span><strong>'+completed+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Completion rate</span><strong>'+completionRate+'</strong></div><div class="nb-lock-stat"><span class="txs muted">Most productive period</span><strong style="font-size:16px">'+(periods[bestPeriod]?bestPeriod:'Not enough data')+'</strong></div></div><div class="card padc mb4 nb-daily-activity"><div class="f jb aic" style="gap:8px;margin-bottom:12px"><p class="txs semi muted">DAILY ACTIVITY</p><span class="tag" style="white-space:nowrap">Last 7 days</span></div><div class="nb-lock-week">'+bars+'</div></div><div class="card padc mt3"><p class="txs semi muted">RECENT SESSIONS</p><div class="fc g1 mt2">'+history+'</div></div></section>';
     return html.replace('<div class="pad">',stats+'<div class="pad">');
   };
   var priorConfirmSheet=window.confirmSheet;
@@ -13692,7 +13692,7 @@ function boot(){
  source.style.display='none';
 }
 var observer;
-function scan(){if(document.getElementById('noteEditor'))boot();}
+function scan(){var source=document.getElementById('noteEditor');if(source&&!document.getElementById('nbRichNoteEditor'))boot();}
 if(typeof MutationObserver!=='undefined'){observer=new MutationObserver(scan);observer.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scan);else scan();
 })();
@@ -14286,7 +14286,7 @@ var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||
    stats=stats.replace(/<div class="nb-lock-week nb-lock-week-empty"><span class="nb-lock-empty-copy">No focus sessions logged yet<\/span>/,'<div class="nb-lock-week">');
    stats=stats.replace(/<div class="nb-lock-week">([\s\S]*?)<\/div>/,function(all,inner){
      var noSessions=!(Array.isArray(S.sessions)&&S.sessions.some(function(session){return Number(session.seconds)>0;}));
-     return '<div class="nb-lock-week">'+(noSessions?'<span class="nb-lock-empty-copy">No focus sessions logged yet</span>':'')+inner+'</div>';
+     return '<div class="nb-lock-week">'+inner.replace(/<span class="nb-lock-empty-copy">No focus sessions logged yet<\/span>/g,'')+'</div>';
    });
    stats=stats.replace(/<span class="nb-stats-toggle-pill">[\s\S]*?<\/span>/,'<span class="nb-stats-toggle-pill">'+ic('chevronDown',13)+'</span>');
    var replacement='<details class="pad pb nb-study-stats-details"><summary class="card padc semi"><span aria-hidden="true">'+ic('trending',17)+'</span><span>Focus statistics</span><span class="nb-stats-toggle-pill">'+ic('chevronDown',13)+'</span></summary>'+stats+'</details>';
@@ -14312,6 +14312,42 @@ var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||
 })();
 </script>
 
+
+<style id="nb-daily-activity-layout-fix-v2">
+.nb-lock-stats-wrap .nb-daily-activity{height:auto!important;min-height:0!important;overflow:visible;margin-bottom:16px!important}
+.nb-lock-stats-wrap .nb-daily-activity .nb-lock-week{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px!important;width:100%;min-width:0;min-height:0!important;height:auto!important;box-sizing:border-box;text-align:center;padding:16px 0 12px!important;align-items:end}
+.nb-lock-stats-wrap .nb-daily-activity .nb-lock-week>div{width:100%;min-width:0;flex:none!important;text-align:center;white-space:nowrap}
+.nb-lock-stats-wrap .nb-daily-activity .nb-lock-week>div small{display:block;white-space:nowrap;font-size:11px;line-height:1.3;margin-top:5px}
+.nb-lock-stats-wrap .nb-daily-activity .nb-lock-week:after{top:42%;white-space:nowrap}
+.nb-lock-stats-wrap .nb-daily-activity .nb-lock-week:before{inset:12px 0 28px}
+@media(max-width:520px){.nb-lock-stats-wrap .nb-daily-activity{padding:12px!important}.nb-lock-stats-wrap .nb-daily-activity .nb-lock-week{gap:4px!important;padding-bottom:14px!important}.nb-lock-stats-wrap .nb-daily-activity .nb-lock-week>div small{font-size:11px;letter-spacing:-.1px}}
+</style>
+<script id="nb-notes-navigation-safety-v2">
+(function(){
+ 'use strict';
+ var app=document.getElementById('app');
+ function clearNotesPageLocks(){
+  if(document.body){document.body.style.pointerEvents='';document.body.style.overflow='';}
+  if(document.documentElement){document.documentElement.style.pointerEvents='';document.documentElement.style.overflow='';}
+  if(app)app.style.pointerEvents='';
+ }
+ function closeNotesDrawerOnExit(){
+  var route=typeof resolve==='function'?resolve():null;
+  if(route&&route.view==='notes')return;
+  if(typeof UI!=='undefined')UI.notesDrawerOpen=false;
+  var drawer=document.getElementById('nbNotesDrawer'),overlay=document.getElementById('nbNotesOverlay');
+  if(drawer)drawer.classList.remove('open');
+  if(overlay){overlay.classList.remove('visible');overlay.style.pointerEvents='none';}
+  clearNotesPageLocks();
+ }
+ window.addEventListener('hashchange',closeNotesDrawerOnExit,false);
+ window.addEventListener('pageshow',clearNotesPageLocks,false);
+ document.addEventListener('click',function(event){
+  var nav=event.target&&event.target.closest&&event.target.closest('.bottomnav a[href^="#/"]');
+  if(nav){closeNotesDrawerOnExit();clearNotesPageLocks();}
+ },true);
+})();
+</script>
 </body>
 <!-- NEXTBYTE Notes advanced editor preview build: typography and category preferences are stored in the existing workspace state. -->
 </html>
