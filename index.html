@@ -14025,7 +14025,9 @@ var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||
         var style=window.getComputedStyle(node);
         if(node.hidden || node.getAttribute('aria-hidden')==='true' ||
            style.display==='none' || style.visibility==='hidden'){
-          node.style.pointerEvents='none';
+          /* This observer watches style attributes. Avoid writing the same value
+             repeatedly, which would otherwise retrigger the observer forever. */
+          if(node.style.pointerEvents!=='none')node.style.pointerEvents='none';
         }
       });
     });
