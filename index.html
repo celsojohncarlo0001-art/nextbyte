@@ -13608,7 +13608,7 @@ var css=document.createElement('style');css.textContent='.nb-lock-library-overla
 </script>
 
 <style id="nb-notes-rich-editor-v1">
-#noteEditor{display:none!important}
+#noteEditor{display:none!important}#noteEditor[data-nb-rich-fallback="1"]{display:block!important}
 #nbRichNoteEditor{width:100%;min-height:48vh;flex:1 1 auto;box-sizing:border-box;resize:none;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--fg);outline:none;font-family:inherit;font-size:16px}
 #nbRichNoteEditor:focus{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft)}
 #nbRichNoteEditor:empty:before{content:attr(data-placeholder);color:var(--muted-fg);pointer-events:none}
@@ -13661,40 +13661,39 @@ function htmlToMd(root){
  return Array.from(root.childNodes).map(walk).join('').replace(/\n{3,}/g,'\n\n').trim();
 }
 function boot(){
- var source=document.getElementById('noteEditor');if(!source||document.getElementById('nbRichNoteEditor')||source.dataset.nbRichFallback==='1')return;
- /* Very large notes stay in the native textarea. Converting a huge Markdown body
-    into a second editable DOM tree can lock lower-memory Android devices. */
- if((source.value||'').length>120000){source.dataset.nbRichFallback='1';source.style.display='block';source.style.minHeight='48vh';source.style.whiteSpace='pre-wrap';return;}
- var rich=document.createElement('div');rich.id='nbRichNoteEditor';rich.contentEditable='true';rich.setAttribute('role','textbox');rich.setAttribute('aria-multiline','true');rich.setAttribute('aria-label','Note content editor');rich.setAttribute('data-placeholder','Start writing your note…');rich.spellcheck=true;
- rich.innerHTML=mdToHtml(source.value||'');
- source.insertAdjacentElement('afterend',rich);
- var typography=(function(){try{var n=(S.notes||[]).find(function(x){return String(x.id)===String(UI.activeNoteId);});return n&&n.typography||{};}catch(e){return {};}})();
- if(typography.fontFamily)rich.style.fontFamily=typography.fontFamily;
- if(typography.fontSize)rich.style.fontSize=Number(typography.fontSize)+'px';
- if(typography.textColor)rich.style.color=typography.textColor;
- function sync(){source.value=htmlToMd(rich);if(typeof scheduleSave==='function')scheduleSave();}
- rich.addEventListener('input',sync);
- rich.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='b'){e.preventDefault();document.execCommand('bold');sync();}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='i'){e.preventDefault();document.execCommand('italic');sync();}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='u'){e.preventDefault();document.execCommand('underline');sync();}});
- var toolbar=source.parentElement&&source.parentElement.querySelector('.nb-note-tools');
- if(toolbar&&!toolbar.dataset.richBound){
-  toolbar.dataset.richBound='1';
-  toolbar.addEventListener('click',function(ev){
-   var b=ev.target.closest('button');if(!b)return;var label=(b.textContent||'').trim().toLowerCase();
-   var commands={'b':'bold','i':'italic','u':'underline','s':'strike','h1':'h1','h2':'h2','h3':'h3','• list':'ul','1. list':'ol','quote':'quote','checklist':'checklist'};
-   var cmd=commands[label];if(!cmd)return;ev.preventDefault();ev.stopImmediatePropagation();rich.focus();
-   if(cmd==='bold'||cmd==='italic'||cmd==='underline'||cmd==='strike'){document.execCommand(cmd==='strike'?'strikeThrough':cmd,false,null);}
-   else if(cmd==='h1'||cmd==='h2'||cmd==='h3'){document.execCommand('formatBlock',false,cmd);}
-   else if(cmd==='ul'||cmd==='ol'){document.execCommand(cmd==='ul'?'insertUnorderedList':'insertOrderedList',false,null);}
-   else if(cmd==='quote'){document.execCommand('formatBlock',false,'blockquote');}
-   else if(cmd==='checklist'){document.execCommand('insertUnorderedList',false,null);var li=window.getSelection()&&window.getSelection().anchorNode;if(li){var el=li.nodeType===1?li:li.parentElement;if(el&&el.closest('li'))el.closest('li').insertAdjacentHTML('afterbegin','<input type="checkbox"> ');}}
-   sync();
-  },true);
- }
- // Keep legacy save code pointed at Markdown while the visible editor remains rich text.
- var oldSync=window._syncNoteFromDOM;
- window._syncNoteFromDOM=function(){source.value=htmlToMd(rich);return oldSync?oldSync.apply(this,arguments):(function(){var n=(S.notes||[]).find(function(x){return String(x.id)===String(UI.activeNoteId);});if(n)n.content=source.value;return n;})();};
- rich.addEventListener('blur',sync);
- source.style.display='none';
+ var source=document.getElementById('noteEditor');
+ if(!source||document.getElementById('nbRichNoteEditor')||source.dataset.nbRichPending==='1'||source.dataset.nbRichFallback==='1')return;
+ var raw=source.value||'';
+ /* Defer Markdown conversion until after the Notes screen paints. Large documents
+    use the native textarea so low-memory phones never build a second huge DOM tree. */
+ if(raw.length>24000){source.dataset.nbRichFallback='1';source.style.display='block';source.style.minHeight='48vh';source.style.whiteSpace='pre-wrap';return;}
+ source.dataset.nbRichPending='1';
+ setTimeout(function(){
+  if(!source.isConnected){delete source.dataset.nbRichPending;return;}
+  try{
+   var rich=document.createElement('div');rich.id='nbRichNoteEditor';rich.contentEditable='true';rich.setAttribute('role','textbox');rich.setAttribute('aria-multiline','true');rich.setAttribute('aria-label','Note content editor');rich.setAttribute('data-placeholder','Start writing your note…');rich.spellcheck=true;
+   rich.innerHTML=mdToHtml(source.value||'');source.insertAdjacentElement('afterend',rich);
+   var typography=(function(){try{var n=(S.notes||[]).find(function(x){return String(x.id)===String(UI.activeNoteId);});return n&&n.typography||{};}catch(e){return {};}})();
+   if(typography.fontFamily)rich.style.fontFamily=typography.fontFamily;if(typography.fontSize)rich.style.fontSize=Number(typography.fontSize)+'px';if(typography.textColor)rich.style.color=typography.textColor;
+   function sync(){source.value=htmlToMd(rich);if(typeof scheduleSave==='function')scheduleSave();}
+   rich.addEventListener('input',sync);rich.addEventListener('blur',sync);
+   rich.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='b'){e.preventDefault();document.execCommand('bold');sync();}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='i'){e.preventDefault();document.execCommand('italic');sync();}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='u'){e.preventDefault();document.execCommand('underline');sync();}});
+   var toolbar=source.parentElement&&source.parentElement.querySelector('.nb-note-tools');
+   if(toolbar&&!toolbar.dataset.richBound){toolbar.dataset.richBound='1';toolbar.addEventListener('click',function(ev){
+    var b=ev.target.closest('button');if(!b)return;var label=(b.textContent||'').trim().toLowerCase();
+    var commands={'b':'bold','i':'italic','u':'underline','s':'strike','h1':'h1','h2':'h2','h3':'h3','• list':'ul','1. list':'ol','quote':'quote','checklist':'checklist'};
+    var cmd=commands[label];if(!cmd)return;ev.preventDefault();ev.stopImmediatePropagation();rich.focus();
+    if(cmd==='bold'||cmd==='italic'||cmd==='underline'||cmd==='strike')document.execCommand(cmd==='strike'?'strikeThrough':cmd,false,null);
+    else if(cmd==='h1'||cmd==='h2'||cmd==='h3')document.execCommand('formatBlock',false,cmd);
+    else if(cmd==='ul'||cmd==='ol')document.execCommand(cmd==='ul'?'insertUnorderedList':'insertOrderedList',false,null);
+    else if(cmd==='quote')document.execCommand('formatBlock',false,'blockquote');
+    sync();
+   },true);}
+   var oldSync=window._syncNoteFromDOM;
+   window._syncNoteFromDOM=function(){source.value=htmlToMd(rich);return oldSync?oldSync.apply(this,arguments):(function(){var n=(S.notes||[]).find(function(x){return String(x.id)===String(UI.activeNoteId);});if(n)n.content=source.value;return n;})();};
+   source.style.display='none';delete source.dataset.nbRichPending;
+  }catch(error){console.error('Notes rich editor fallback:',error);source.dataset.nbRichFallback='1';source.style.display='block';source.style.minHeight='48vh';delete source.dataset.nbRichPending;}
+ },0);
 }
 var observer;
 function scan(){var source=document.getElementById('noteEditor');if(source&&!document.getElementById('nbRichNoteEditor'))boot();}
