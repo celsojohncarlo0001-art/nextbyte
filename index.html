@@ -13839,7 +13839,7 @@ var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||
     var oldOverview=profileOverview;profileOverview=function(){return oldOverview().replace('<div class="pad mt4 grid3">','<div class="pad mt4 grid3 nb-profile-stats">');};
   }
   if(typeof vRooms==='function'){
-    var oldRooms=vRooms;vRooms=function(){return oldRooms().replace(' + mine + \' yours\'',' + mine + (mine===1?'\' joined\'':'\' joined\')');};
+    var oldRooms=vRooms;vRooms=function(){return oldRooms().replace(/(\\d+) yours/g,'$1 joined');};
   }
   if(typeof renderRoomCards==='function'){
     var oldCards=renderRoomCards;renderRoomCards=function(q){
@@ -13847,14 +13847,10 @@ var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||
     };
   }
   if(typeof noteEditor==='function'){
-    var oldNoteEditor=noteEditor;noteEditor=function(n){
-      var h=oldNoteEditor(n);
-      h=h.replace(n.tags.length+' notes',n.tags.length+' '+(n.tags.length===1?'note':'notes'));
-      h=h.replace('>Font <select','>Font <select');
-      return h;
-    };
+    var oldNoteEditor=noteEditor;noteEditor=function(n){return oldNoteEditor(n);};
   }
   function polish(){
+    var count=document.querySelector('.nb-notes-count');if(count){var n=Number((count.textContent.match(/\\d+/)||['0'])[0]);count.textContent=n+' '+(n===1?'note':'notes');}
     document.querySelectorAll('.nb-note-typography .nb-note-toolbar-row label').forEach(function(label){
       var t=(label.childNodes[0]&&label.childNodes[0].nodeType===3)?label.childNodes[0].nodeValue.trim():'';
       if(t==='Text')label.setAttribute('aria-label','Text color');
