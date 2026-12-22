@@ -13905,7 +13905,7 @@ var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||
 <script id="nb-mobile-route-recovery-v1">
 (function(){
   'use strict';
-  var overlaySelector='.overlay,.search-overlay,.nb-notes-overlay,.nb-notes-drawer,.nb-room-note-modal,.nb-lock-library-overlay,.nb-tag-manager-overlay,.nb-note-insert-overlay';
+  var overlaySelector='.overlay,.search-overlay,.nb-room-note-modal,.nb-lock-library-overlay,.nb-tag-manager-overlay,.nb-note-insert-overlay';
   function releaseStaleUi(){
     try{document.querySelectorAll(overlaySelector).forEach(function(node){node.remove();});}catch(e){}
     document.body.style.pointerEvents='';
@@ -13976,7 +13976,7 @@ var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||
   var overlaySelectors=[
     '.overlay','.modal-overlay','.modal-backdrop','.drawer-backdrop',
     '.sheet-backdrop','.dialog-backdrop','.search-overlay',
-    '.nb-notes-overlay','.nb-notes-drawer','.nb-room-note-modal',
+    '.nb-room-note-modal',
     '.nb-lock-library-overlay','.nb-tag-manager-overlay',
     '.nb-note-insert-overlay','[data-route-overlay]'
   ].join(',');
