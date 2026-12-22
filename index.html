@@ -2783,7 +2783,7 @@ function miniPlayerHtml(){
 function bottomNav(active){
   var items=[
     ['dashboard','home','Home'],['study','grad','Study'],['rooms','users','Rooms'],
-    ['music','music','Music'],['notes','notebook','Notes'],['tasks','listChecks','Tasks'],['profile','user','Profile']
+    ['tasks','listChecks','Tasks'],['notes','notebook','Notes']
   ];
   var parent={subject:'study',lockin:'study',room:'rooms'};
   var selected=parent[active]||active;
@@ -2800,6 +2800,7 @@ function topBar(active){
     '<div class="grow"></div>'+
     '<button class="iconbtn" onclick="openSearch()" aria-label="Search workspace" title="Search (Ctrl+K)">'+ic('search',18)+'</button>'+
     '<button class="iconbtn" onclick="openNotifications()" aria-label="Notifications" title="Notifications">'+ic('bell',18)+'</button>'+
+    '<button class="iconbtn nb-header-music" onclick="go(\'/music\')" aria-label="Open Focus Music" title="Focus Music">'+ic('headphones',19)+(S.music.active!=='none'&&(S.music.playing||S.music.youtubePlaying)?'<span class="nb-music-playing-dot" aria-hidden="true"></span>':'')+'</button>'+
     '<button class="iconbtn theme-toggle" onclick="toggleTheme()" aria-label="Switch to '+(dark?'light':'dark')+' mode" aria-pressed="'+dark+'" title="Switch to '+(dark?'light':'dark')+' mode">'+ic(dark?'sun':'moon',18)+'</button>'+
     '<button class="iconbtn" onclick="go(\'/profile\')" aria-label="Open profile">'+profileAvatarImage(u,28)+'</button>';
 }
@@ -3590,7 +3591,7 @@ function scheduleSave(){
   if(!_syncNoteFromDOM())return;NOTE_EDIT_VERSION++;NOTE_DIRTY=true;var version=NOTE_EDIT_VERSION;
   if(!S.settings.autoSave){nbSetNoteSaveStatus('unsaved','Unsaved changes');ensureManualSaveButton();return;}
   nbSetNoteSaveStatus('saving','Saving…');clearTimeout(SAVE_TIMER);
-  SAVE_TIMER=setTimeout(async function(){if(version!==NOTE_EDIT_VERSION)return;_syncNoteFromDOM();var result=await nbWriteNoteRevision(version);if(!result.ok){ensureManualSaveButton();if(result.offline)nbSetNoteSaveStatus('offline','Offline · waiting to sync');else nbSetNoteSaveStatus('failed','Save failed · retry');}},700);
+  SAVE_TIMER=setTimeout(async function(){if(version!==NOTE_EDIT_VERSION)return;_syncNoteFromDOM();var result=await nbWriteNoteRevision(version);if(!result.ok){ensureManualSaveButton();if(result.offline)nbSetNoteSaveStatus('offline','Offline · waiting to sync');else nbSetNoteSaveStatus('failed','Save failed · retry');}},500);
 }
 
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&UI.notesDrawerOpen){nbCloseNotesDrawer();}},true);
@@ -14031,6 +14032,111 @@ var obs=new MutationObserver(setup);obs.observe(document.getElementById('app')||
     observer.observe(document.getElementById('app')||document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden','aria-hidden']});
   }
   releasePageLocks();
+})();
+</script>
+
+
+<!-- NEXTBYTE mobile reliability and focus-music access polish -->
+<style id="nb-notes-route-recovery-v4">
+/* Closed Notes overlays must never intercept taps; the bottom bar stays above page content. */
+.nb-notes-overlay{pointer-events:none!important}
+.nb-notes-overlay.visible{pointer-events:auto!important}
+.nb-notes-drawer{overscroll-behavior:contain}
+.nb-notes-editor-pane,.nb-notes-editor-pane>.hdr+div{min-width:0}
+.nb-notes-editor-pane #noteEditor{touch-action:pan-y}
+.nb-header-music{position:relative;flex:0 0 44px}
+.nb-music-playing-dot{position:absolute;right:8px;top:7px;width:8px;height:8px;border-radius:50%;background:#10B981;border:2px solid var(--card);box-shadow:0 0 0 2px rgba(16,185,129,.16);animation:nbMusicPulse 1.8s ease-in-out infinite}
+@keyframes nbMusicPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.78);opacity:.65}}
+.nb-study-stats-details{margin-top:14px}
+.nb-study-stats-details>summary{display:flex;align-items:center;gap:10px;min-height:52px;list-style:none}
+.nb-study-stats-details>summary::-webkit-details-marker{display:none}
+.nb-study-stats-details .nb-stats-toggle-pill{margin-left:auto;display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border-radius:999px;background:var(--primary-soft);color:var(--primary-text);font-size:11px;font-weight:600;white-space:nowrap}
+.nb-study-stats-details .nb-stats-toggle-pill:before{content:"View details"}
+.nb-study-stats-details[open] .nb-stats-toggle-pill:before{content:"Hide details"}
+.nb-study-stats-details[open] .nb-stats-toggle-pill svg{transform:rotate(180deg)}
+.nb-study-stats-details .nb-stats-toggle-pill svg{transition:transform .18s}
+.nb-study-stats-details .nb-lock-stats-wrap{padding-top:12px}
+.nb-study-stats-details .nb-lock-stats-wrap>.f.jb.aic{display:none!important}
+.nb-study-stats-details .nb-lock-stat strong{line-height:1.2;overflow-wrap:anywhere}
+.nb-study-stats-details .nb-lock-stat .txs{min-height:2.2em}
+@media(max-width:520px){
+  .appbar{border-bottom:1px solid var(--border)}
+  .main{padding-bottom:12px}
+  .nb-mini{bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:55}
+  .bottomnav{z-index:50;pointer-events:auto;touch-action:manipulation}
+  .bottomnav-item{min-width:0;min-height:56px}
+}
+@media(max-width:380px){
+  .appbar{gap:5px;padding-inline:8px}
+  .streakbadge{padding-inline:8px}
+  .nb-study-stats-details .nb-lock-stats{gap:7px}
+}
+</style>
+<script id="nb-notes-route-recovery-v4-js">
+(function(){
+  'use strict';
+  if(window.__NB_NOTES_ROUTE_RECOVERY_V4__)return;
+  window.__NB_NOTES_ROUTE_RECOVERY_V4__=true;
+  var transientSelectors='.overlay,.search-overlay,.nb-room-note-modal,.nb-lock-library-overlay,.nb-tag-manager-overlay,.nb-note-insert-overlay,[data-route-overlay]';
+  function unlockPage(){
+    [document.body,document.documentElement].forEach(function(node){
+      if(!node)return;
+      node.style.pointerEvents='';
+      node.style.overflow='';
+      node.style.touchAction='';
+    });
+  }
+  function clearTransientUi(){
+    document.querySelectorAll(transientSelectors).forEach(function(node){node.remove();});
+    if(window.UI){
+      UI.notesDrawerOpen=false;
+      UI.musicControlsOpen=false;
+      UI.youtubeControlsOpen=false;
+    }
+    var drawer=document.getElementById('nbNotesDrawer');
+    var shade=document.getElementById('nbNotesOverlay');
+    if(drawer)drawer.classList.remove('open');
+    if(shade){shade.classList.remove('visible');shade.style.pointerEvents='none';}
+    document.querySelectorAll('[aria-expanded="true"]').forEach(function(node){
+      if(!node.closest('.bottomnav'))node.setAttribute('aria-expanded','false');
+    });
+    unlockPage();
+  }
+  var previousHash=location.hash;
+  function routeChanged(){
+    if(location.hash!==previousHash)previousHash=location.hash;
+    clearTransientUi();
+  }
+  /* This app uses a native hash router, so route cleanup belongs on hashchange,
+     not a React useEffect. Capture phase runs before the route renderer. */
+  window.addEventListener('hashchange',routeChanged,true);
+  window.addEventListener('pageshow',unlockPage,true);
+  window.addEventListener('pagehide',unlockPage,true);
+  document.addEventListener('click',function(event){
+    if(event.target&&event.target.closest&&event.target.closest('.bottomnav'))unlockPage();
+  },true);
+  document.addEventListener('toggle',function(event){
+    var details=event.target;
+    if(!details||!details.matches||!details.matches('.nb-study-stats-details'))return;
+    var icon=details.querySelector('.nb-stats-toggle-pill svg');
+    if(icon)icon.innerHTML=details.open?ICONS.chevronUp:ICONS.chevronDown;
+  },true);
+  /* Replace the older plain <details> summary with a clear chart/toggle control. */
+  if(typeof window.vStudy==='function'){
+    var previousStudy=window.vStudy;
+    window.vStudy=function(){
+      var html=previousStudy();
+      var match=html.match(/<details class="pad pb nb-study-stats-details">[\s\S]*?<\/details>/);
+      if(!match)return html;
+      var stats=match[0].replace(/^<details[^>]*><summary[^>]*>[\s\S]*?<\/summary>/,'').replace(/<\/details>$/,'');
+      stats=stats.replace(/<div class="f jb aic"><div><h2 class="txl semi">Focus statistics<\/h2><p class="txs muted">Your completed Lock-In sessions<\/p><\/div><span class="tag">Last 7 days<\/span><\/div>/,'<div class="f jb aic mb2"><p class="txs muted">Your completed Lock-In sessions</p><span class="tag">Last 7 days</span></div>');
+      stats=stats.replace('Total focus time','Total time').replace('Completed sessions','Sessions').replace('Completion rate','Completion').replace('Most productive period','Best period').replace('Not enough data','No data');
+      var emptyDays=!(Array.isArray(S.sessions)&&S.sessions.some(function(session){return Number(session.seconds)>0;}));
+      if(emptyDays)stats=stats.replace('<div class="nb-lock-week">','<div class="nb-lock-week nb-lock-week-empty"><span class="nb-lock-empty-copy">No focus sessions logged yet</span>');
+      var replacement='<details class="pad pb nb-study-stats-details"><summary class="card padc semi"><span aria-hidden="true">'+ic('trending',17)+'</span><span>Focus statistics</span><span class="nb-stats-toggle-pill">'+ic('chevronDown',13)+'</span></summary>'+stats+'</details>';
+      return html.replace(match[0],replacement);
+    };
+  }
 })();
 </script>
 
