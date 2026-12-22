@@ -14372,6 +14372,101 @@ window.nbNotesRichEditorControlsSetup=setup;if(document.readyState==='loading')d
  };
 })();
 </script>
+
+<style id="nb-notes-mobile-ux-v2">
+.nb-note-toolbar-row{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-width:0;overflow:visible}
+.nb-note-toolbar-row label{min-width:0;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.nb-note-toolbar-row label:first-child{flex:1 1 auto;min-width:0}
+.nb-note-toolbar-row label:first-child select{min-width:0;max-width:135px;width:100%}
+.nb-note-toolbar-row label:nth-child(2) select{width:76px;min-width:76px}
+.nb-note-color-button{position:relative;display:inline-flex!important;align-items:center;justify-content:center;width:36px;height:36px;min-width:36px;min-height:36px;flex:0 0 36px;border:1px solid var(--border);border-bottom:4px solid var(--nb-note-text-color,#2563EB);border-radius:9px;background:var(--card);color:var(--nb-note-text-color,#2563EB);font-size:22px;font-weight:850;line-height:1}
+.nb-note-color-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.nb-note-tools{display:flex;flex-wrap:wrap;gap:6px;overflow:visible}
+.nb-note-tools button{width:38px;height:38px;min-width:38px;min-height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+.nb-note-tools button[data-format="quote"],.nb-note-tools button[data-format="insert"]{width:auto;padding:0 10px}
+.nb-note-tools button[aria-pressed="true"]{background:#2563EB!important;color:#fff!important;border-color:#2563EB!important;box-shadow:0 1px 3px rgba(37,99,235,.25)}
+.nb-note-tags-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.nb-note-tags-row .nb-note-add-tag{border:1px solid var(--border);border-radius:999px;padding:5px 10px;min-height:30px;background:var(--card);color:var(--fg);font-size:12px;font-weight:650}
+.nb-note-details{border:1px solid var(--border);border-radius:11px;background:var(--bg);padding:8px 10px}
+.nb-note-details summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--muted-fg);list-style:none}
+.nb-note-details summary::-webkit-details-marker{display:none}
+.nb-note-details[open] summary{margin-bottom:10px}
+.nb-note-details .f.g2.wrapf{gap:8px}
+.nb-note-details .swatch{width:28px!important;height:28px!important;min-width:28px;flex:0 0 28px}
+.nb-note-title-actions{display:flex;align-items:center;gap:8px;min-width:0}
+.nb-note-focus-header{width:36px;height:36px;min-width:36px;flex:0 0 36px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--fg)}
+.nb-note-focus-header[aria-pressed="true"]{background:#2563EB;color:#fff;border-color:#2563EB}
+@media(max-width:520px){
+ .nb-note-typography{padding:9px;gap:8px}
+ .nb-note-toolbar-row{gap:6px}
+ .nb-note-toolbar-row label{font-size:11px}
+ .nb-note-tools{gap:5px}
+ .nb-note-tools button{width:36px;height:36px;min-width:36px;min-height:36px}
+ .nb-notes-editor-pane>.hdr+div{gap:8px!important}
+ .nb-notes-editor-pane #nbRichNoteEditor{min-height:38dvh}
+ .nb-notes-editor-pane #noteEditor{min-height:38dvh!important}
+ .nb-note-details:not([open]){padding-block:7px}
+}
+</style>
+<script id="nb-notes-mobile-ux-v2">
+(function(){
+ 'use strict';
+ var originalNoteEditor=noteEditor;
+ noteEditor=function(note){
+  var html=originalNoteEditor(note);
+  html=html.replace(/<div class="f jb aic"><label class="txs muted" for="nbNoteTextSize">Text size<\/label>[\s\S]*?<\/div>(?=<textarea id="noteEditor")/,'');
+  html=html.replace(/<label>Font <select onchange="nbSetTypography\('fontFamily',this.value\)">/,'<label>Font <select style="min-width:0;max-width:135px" onchange="nbSetTypography(\'fontFamily\',this.value)">');
+  html=html.replace(/<label>Size <select onchange="nbSetTypography\('fontSize',this.value\)">/,'<label>Size <select id="nbNoteTextSize" onchange="nbChangeNoteTextSize(this.value)">');
+  html=html.replace(/<label>Text <input type="color" onchange="nbSetTypography\('textColor',this.value\)"\/><\/label>/,'<label>Text <span class="nb-note-color-button" style="--nb-note-text-color:'+((note.typography&&note.typography.textColor)||'#2563EB')+'" aria-label="Text color">A<input type="color" value="'+((note.typography&&/^#[0-9a-f]{6}$/i.test(note.typography.textColor||''))?note.typography.textColor:'#2563EB')+'" onchange="nbSetTypography(\'textColor\',this.value)" aria-label="Choose text color"/></span></label>');
+  var tools='<div class="nb-note-tools">'+
+   '<button type="button" data-format="bold" aria-label="Bold" aria-pressed="false" onclick="nbNoteFormat(\'bold\')"><b>B</b></button>'+
+   '<button type="button" data-format="italic" aria-label="Italic" aria-pressed="false" onclick="nbNoteFormat(\'italic\')"><i>I</i></button>'+
+   '<button type="button" data-format="underline" aria-label="Underline" aria-pressed="false" onclick="nbNoteFormat(\'underline\')"><u>U</u></button>'+
+   '<button type="button" data-format="strike" aria-label="Strikethrough" aria-pressed="false" onclick="nbNoteFormat(\'strike\')"><s>S</s></button>'+
+   '<button type="button" data-format="h1" aria-pressed="false" onclick="nbNoteFormat(\'h1\')">H1</button>'+
+   '<button type="button" data-format="h2" aria-pressed="false" onclick="nbNoteFormat(\'h2\')">H2</button>'+
+   '<button type="button" data-format="h3" aria-pressed="false" onclick="nbNoteFormat(\'h3\')">H3</button>'+
+   '<button type="button" data-format="ul" aria-label="Bullet list" aria-pressed="false" onclick="nbNoteFormat(\'ul\')">☷</button>'+
+   '<button type="button" data-format="ol" aria-label="Numbered list" aria-pressed="false" onclick="nbNoteFormat(\'ol\')">☷₁</button>'+
+   '<button type="button" data-format="checklist" aria-label="Checklist" aria-pressed="false" onclick="nbNoteFormat(\'checklist\')">☑</button>'+
+   '<button type="button" data-format="quote" aria-pressed="false" onclick="nbNoteFormat(\'quote\')">❞</button>'+
+   '<button type="button" data-format="insert" onclick="nbInsertMenu()">+ Insert</button></div>';
+  html=html.replace(/<div class="nb-note-tools">[\s\S]*?<\/div>/,tools);
+  html=html.replace(/<div class="f g1 wrapf">([\s\S]*?)<\/div><section class="nb-note-typography">/,'<div class="nb-note-tags-row">$1<button type="button" class="nb-note-add-tag" onclick="nbAddNoteCategory()">+ Tag</button><button type="button" class="nb-note-add-tag" onclick="nbManageNoteCategories()">Manage tags</button></div><section class="nb-note-typography">');
+  html=html.replace(/<div class="f g2 wrapf">([\s\S]*?)<\/div><div class="nb-note-tags-row">/,'<details class="nb-note-details" id="nbNoteDetails"><summary>Note details ⌄</summary><div class="f g2 wrapf">$1</div></details><div class="nb-note-tags-row">');
+  html=html.replace(/<div class="hdr" style="height:auto;padding:10px 14px">/,'<div class="hdr" style="height:auto;padding:10px 14px"><div class="nb-note-title-actions">');
+  html=html.replace(/<span id="saveState"/,'<button type="button" class="nb-note-focus-header" id="nbNoteFocusHeader" aria-label="Toggle Focus Mode" aria-pressed="false" title="Focus Mode" onclick="nbToggleFocusHeader()">⛶</button></div><span id="saveState"');
+  return html;
+ };
+ var oldVNotes=vNotes;
+ vNotes=function(){var html=oldVNotes();html=html.replace(/<span class="nb-notes-save" id="saveState"[\s\S]*?<\/span>/,'');html=html.replace(/<span class="nb-notes-count">\d+ notes<\/span>/,'<span class="nb-notes-count">'+S.notes.length+(S.notes.length===1?' note':S.notes.length===0?' notes':' notes')+'</span>');return html;};
+ window.nbToggleFocusHeader=function(){
+  var pane=document.querySelector('.nb-notes-editor-pane'),button=document.getElementById('nbNoteFocusHeader');if(!pane||!button)return;
+  var on=pane.classList.toggle('nb-note-focus-mode');button.setAttribute('aria-pressed',String(on));button.textContent=on?'⛶':'⛶';
+  var details=document.getElementById('nbNoteDetails');if(details&&on)details.open=false;
+ };
+ function rich(){return document.getElementById('nbRichNoteEditor');}
+ function activeState(){
+  var e=rich(),source=document.getElementById('noteEditor'),toolbar=document.querySelector('.nb-note-tools');if(!toolbar)return;
+  var commands={bold:'bold',italic:'italic',underline:'underline',strike:'strikeThrough',ul:'insertUnorderedList',ol:'insertOrderedList',quote:'formatBlock'};
+  toolbar.querySelectorAll('[data-format]').forEach(function(b){
+   var k=b.getAttribute('data-format'),on=false;
+   if(e&&document.activeElement===e){
+    try{if(commands[k]&&k!=='quote')on=document.queryCommandState(commands[k]);else if(k==='quote')on=String(document.queryCommandValue('formatBlock')).toLowerCase().indexOf('blockquote')>=0;else if(k==='h1'||k==='h2'||k==='h3')on=String(document.queryCommandValue('formatBlock')).toLowerCase()===k;}catch(_){}
+   }else if(source){
+    var v=source.value||'',p=source.selectionStart||0,line=v.slice(v.lastIndexOf('\n',Math.max(0,p-1))+1,v.indexOf('\n',p)<0?v.length:v.indexOf('\n',p));
+    on= k==='bold'?/\*\*.*\*\*/.test(line):k==='italic'?/(?<!\*)\*[^*]+\*/.test(line):k==='underline'?/<u>.*<\/u>/.test(line):k==='strike'?/~~.*~~/.test(line):k==='h1'?/^#\s/.test(line):k==='h2'?/^##\s/.test(line):k==='h3'?/^###\s/.test(line):k==='ul'?/^\s*[-*]\s/.test(line):k==='ol'?/^\s*\d+\.\s/.test(line):k==='checklist'?/^\s*[-*]\s\[[ xX]\]/.test(line):k==='quote'?/^\s*>/.test(line):false;
+   }
+   b.setAttribute('aria-pressed',String(!!on));
+  });
+ }
+ window.nbNotesRefreshFormattingState=activeState;
+ ['selectionchange','keyup','mouseup','focusin','input'].forEach(function(evt){document.addEventListener(evt,function(){if(document.getElementById('noteEditor'))activeState();},true);});
+ var priorEnhance=window.nbNotesEnhance;
+ window.nbNotesEnhance=function(){if(typeof priorEnhance==='function')priorEnhance();var old=document.querySelector('.nb-note-tools .nb-note-focus-toggle');if(old)old.remove();var e=document.getElementById('noteEditor');if(e){var details=document.getElementById('nbNoteDetails');if(details&&(document.activeElement===e||document.querySelector('.nb-note-focus-mode')))details.open=false;}activeState();};
+ document.addEventListener('click',function(ev){if(ev.target.closest('#nbNoteTextSize'))return;if(ev.target.closest('.nb-note-color-button input')){var c=ev.target.value;var b=ev.target.closest('.nb-note-color-button');if(b)b.style.setProperty('--nb-note-text-color',c);}},true);
+})();
+</script>
 </body>
 <!-- NEXTBYTE Notes advanced editor preview build: typography and category preferences are stored in the existing workspace state. -->
 </html>
