@@ -1409,6 +1409,92 @@ html,body{max-width:100%;overflow-x:clip}
   .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
 }
 </style>
+
+<style id="nb-mobile-density-final-v1">
+/* Mobile-first refinement for compact Android phones (including 360px CSS viewports).
+   Preserve the existing artwork, colors, navigation, data, and feature behavior. */
+@media (max-width:520px) {
+  html,body,#app,.wrap,.phone { width:100%; max-width:100%; min-width:0; }
+  html,body { overflow-x:hidden; }
+  .wrap { justify-content:center; }
+  .phone {
+    width:100vw; max-width:520px; height:100vh; height:100dvh;
+    min-height:0; box-shadow:none; overflow:hidden;
+  }
+  .main {
+    min-width:0; width:100%; overflow-x:hidden;
+    padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));
+    scroll-padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));
+  }
+  .pad,.hero { padding-left:14px; padding-right:14px; }
+  .hero { padding-top:14px; padding-bottom:2px; }
+  .card { min-width:0; border-radius:16px; }
+  .card.padc { padding:13px; }
+  .grid2,.grid3 { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  .stat { min-width:0; min-height:78px; padding:10px; border-radius:13px; }
+  .stat .txl { max-width:100%; overflow-wrap:anywhere; }
+  .qbtn { min-width:0; min-height:78px; padding:12px 7px; gap:6px; }
+  .appbar { min-width:0; gap:4px; padding-left:8px; padding-right:8px; }
+  .appbar > * { min-width:0; }
+  .brand { gap:5px; padding-left:3px; padding-right:3px; }
+  .bottomnav {
+    grid-template-columns:repeat(7,minmax(0,1fr));
+    padding-left:2px; padding-right:2px;
+    padding-bottom:calc(4px + env(safe-area-inset-bottom,0px));
+  }
+  .bottomnav-item {
+    min-width:0; min-height:54px; padding:4px 0 5px;
+    gap:2px; font-size:9px; line-height:1.12;
+    overflow-wrap:anywhere;
+  }
+  .bottomnav-item .bni { min-width:0; height:25px; }
+  :where(button,a,.btn,.chip,.iconbtn) {
+    min-width:0; max-width:100%; overflow-wrap:anywhere;
+    text-wrap:balance;
+  }
+  :where(.btn,.chip) {
+    height:auto; min-height:44px; padding:9px 11px;
+    line-height:1.25; white-space:normal;
+    flex-wrap:wrap; text-align:center;
+  }
+  .btn.btn-sm { min-height:40px; padding:8px 10px; }
+  :where(.f,.row,.flex-row) > * { min-width:0; }
+  :where(h1,h2,h3,h4,p,small,label,span,strong,em) {
+    overflow-wrap:anywhere;
+  }
+  :where(input,textarea,select) {
+    width:100%; max-width:100%; min-width:0;
+    font-size:16px;
+  }
+  .hscroll {
+    max-width:100%; padding-bottom:2px;
+    overscroll-behavior-x:contain;
+  }
+  .nb-note-tools,.nb-note-toolbar-row {
+    max-width:100%; overflow-x:auto; overflow-y:hidden;
+    flex-wrap:nowrap; scrollbar-width:thin;
+    -webkit-overflow-scrolling:touch;
+  }
+  .nb-note-tools > *, .nb-note-toolbar-row > * { flex:0 0 auto; }
+  #nbRichNoteEditor { width:100%; min-width:0; min-height:52dvh; }
+  .nb-notes-editor-pane { width:100%; max-width:100%; min-width:0; }
+  :where(.modal,.sheet,.dialog,.search-panel,.nb-note-insert-overlay) {
+    max-width:calc(100vw - 16px);
+  }
+}
+@media (max-width:380px) {
+  .pad,.hero { padding-left:11px; padding-right:11px; }
+  .grid2,.grid3 { gap:7px; }
+  .card.padc { padding:11px; }
+  .appbar { gap:2px; padding-left:5px; padding-right:5px; }
+  .bottomnav-item { font-size:8px; }
+  .btn { gap:5px; padding-left:8px; padding-right:8px; }
+}
+@media (max-width:340px) {
+  .grid2,.grid3 { grid-template-columns:minmax(0,1fr); }
+  .bottomnav-item { font-size:8px; }
+}
+</style>
 </head>
 <body>
 <div id="nextbyte-environment-indicator" role="status" aria-live="polite" hidden></div>
