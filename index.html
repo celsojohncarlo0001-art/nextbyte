@@ -15669,7 +15669,8 @@ window.nbNotesRichEditorControlsSetup=setup;if(document.readyState==='loading')d
    if(typeof incoming.remember==='boolean')current.remember=incoming.remember;
   });
  }
- try{merge(JSON.parse(localStorage.getItem(DEVICE_STORE)||'null'));}catch(_){}
+ var hasDeviceState=false;
+ try{var deviceState=JSON.parse(localStorage.getItem(DEVICE_STORE)||'null');if(deviceState&&typeof deviceState==='object'){hasDeviceState=true;merge(deviceState);}}catch(_){}
  try{merge(JSON.parse(sessionStorage.getItem(SESSION_STORE)||'null'));}catch(_){}
  /* Migrate the previous tab-only configuration once, preserving each provider separately. */
  try{
@@ -15684,7 +15685,7 @@ window.nbNotesRichEditorControlsSetup=setup;if(document.readyState==='loading')d
   var initialEntry=entry(initial.provider);
   if(initial.apiKey&&!initialEntry.apiKey)initialEntry.apiKey=initial.apiKey;
   if(initial.model&&!initialEntry.model)initialEntry.model=initial.model;
-  state.activeProvider=initial.provider;
+  if(!hasDeviceState)state.activeProvider=initial.provider;
  }
  function persist(){
   var device={activeProvider:state.activeProvider,providers:{}};
