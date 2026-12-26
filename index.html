@@ -14718,6 +14718,101 @@ window.nbNotesRichEditorControlsSetup=setup;if(document.readyState==='loading')d
 })();
 </script>
 
+
+<style id="nb-profile-settings-organizer-v1">
+.nb-settings-wrap{padding:14px 16px 30px;max-width:760px;margin:0 auto}
+.nb-settings-intro{padding:15px;border:1px solid var(--border);border-radius:18px;background:var(--card);margin-bottom:12px}
+.nb-settings-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+.nb-settings-shortcuts .btn{min-width:0;white-space:normal;line-height:1.25;padding:9px 10px}
+.nb-settings-search{width:100%;min-height:44px;margin:0 0 12px;padding:10px 13px;border:1px solid var(--border);border-radius:13px;background:var(--card);color:var(--fg);font:inherit}
+.nb-settings-section{border:1px solid var(--border);border-radius:17px;background:var(--card);margin:0 0 10px;overflow:hidden}
+.nb-settings-section>summary{list-style:none;display:flex;align-items:center;gap:11px;min-height:60px;padding:12px 14px;cursor:pointer;touch-action:manipulation}
+.nb-settings-section>summary::-webkit-details-marker{display:none}
+.nb-settings-section>summary:after{content:'⌄';margin-left:auto;color:var(--muted-fg);font-size:18px;transition:transform .15s}
+.nb-settings-section[open]>summary:after{transform:rotate(180deg)}
+.nb-settings-section-icon{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border-radius:12px;background:var(--primary-soft);color:var(--primary-text);font-size:17px}
+.nb-settings-section-content{padding:0 12px 12px}
+.nb-settings-section-content>.pgroup,.nb-settings-section-content>.nb-health-card{margin:0 0 9px}
+.nb-settings-section-content>.pgroup:last-child,.nb-settings-section-content>.nb-health-card:last-child{margin-bottom:0}
+.nb-settings-section-content .pgroup{border:0;box-shadow:none}
+.nb-settings-section-content .pgroup-head{padding:12px 4px 8px}
+.nb-settings-section-content .pgroup-body{padding:10px 12px}
+.nb-settings-section-content .pgroup.pb{padding-bottom:0}
+.nb-settings-section-content .nb-health-card{margin:0;padding:12px}
+@media(max-width:360px){.nb-settings-wrap{padding-left:12px;padding-right:12px}.nb-settings-shortcuts{grid-template-columns:1fr}}
+</style>
+<script id="nb-profile-settings-organizer-v1">
+(function(){
+ 'use strict';
+ if(window.NB_PROFILE_SETTINGS_ORGANIZER_V1)return;
+ window.NB_PROFILE_SETTINGS_ORGANIZER_V1=true;
+ var categories=[
+  {key:'account',title:'Account',icon:'👤',terms:['account settings']},
+  {key:'ai',title:'AI & Study Studio',icon:'✦',terms:['study companion','ai providers','ai & study']},
+  {key:'study',title:'Study & Focus',icon:'🎯',terms:['study & lock-in','study defaults']},
+  {key:'music',title:'Music & Media',icon:'♫',terms:['music']},
+  {key:'appearance',title:'Appearance & Notifications',icon:'☼',terms:['appearance','notifications']},
+  {key:'premium',title:'Plan & Premium',icon:'✧',terms:['plan & premium']},
+  {key:'privacy',title:'Privacy, Data & Security',icon:'🔒',terms:['session & security','app health','reliability']}
+ ];
+ function categoryFor(node){
+  var head=node.querySelector('.pgroup-head');
+  var label=(head?head.textContent:node.textContent||'').toLowerCase();
+  for(var i=0;i<categories.length;i++){
+   if(categories[i].terms.some(function(t){return label.indexOf(t)>=0;}))return categories[i];
+  }
+  return categories[6];
+ }
+ function organizedSettings(html){
+  var source=document.createElement('div');source.innerHTML=html;
+  var wrap=document.createElement('div');wrap.className='nb-settings-wrap';
+  var intro=document.createElement('section');intro.className='nb-settings-intro';
+  intro.innerHTML='<p class="txs muted">PROFILE SETTINGS</p><h2 class="txl semi mt1">Everything in its place</h2><p class="txs muted mt1">Choose a section to view or change its settings. Your existing preferences and account data stay the same.</p><div class="nb-settings-shortcuts"><button class="btn btn-primary" type="button" onclick="go(\\'/ai-settings\\')">✦ AI Settings</button><button class="btn btn-secondary" type="button" onclick="go(\\'/studio\\')">▦ Study Studio</button></div>';
+  wrap.appendChild(intro);
+  var search=document.createElement('input');search.className='nb-settings-search';search.type='search';search.placeholder='Search profile settings…';search.setAttribute('aria-label','Search profile settings');search.oninput=function(){window.nbFilterProfileSettings(this.value);};wrap.appendChild(search);
+  var buckets={};categories.forEach(function(c){buckets[c.key]=[];});
+  var extras=[];
+  Array.prototype.slice.call(source.children).forEach(function(node){
+   if(node.classList&&node.classList.contains('pgroup')){
+    buckets[categoryFor(node).key].push(node);
+   }else if(node.classList&&node.classList.contains('nb-health-card')){
+    buckets.privacy.push(node);
+   }else{extras.push(node);}
+  });
+  categories.forEach(function(c,index){
+   var items=buckets[c.key];if(!items.length)return;
+   var details=document.createElement('details');details.className='nb-settings-section';details.dataset.search=c.title.toLowerCase();details.open=index===0;
+   var summary=document.createElement('summary');summary.innerHTML='<span class="nb-settings-section-icon" aria-hidden="true">'+c.icon+'</span><span class="minw"><strong class="txm">'+c.title+'</strong><span class="txs muted" style="display:block">'+items.length+' setting '+(items.length===1?'group':'groups')+'</span></span>';
+   var body=document.createElement('div');body.className='nb-settings-section-content';
+   items.forEach(function(node){body.appendChild(node);});
+   details.appendChild(summary);details.appendChild(body);wrap.appendChild(details);
+  });
+  extras.forEach(function(node){wrap.appendChild(node);});
+  return wrap.outerHTML;
+ }
+ var priorProfile=window.profileSettings;
+ if(typeof priorProfile==='function'){
+  window.profileSettings=function(){return organizedSettings(priorProfile.apply(this,arguments));};
+ }
+ window.nbFilterProfileSettings=function(query){
+  var q=String(query||'').trim().toLowerCase();
+  document.querySelectorAll('.nb-settings-section').forEach(function(section){
+   var match=!q||section.textContent.toLowerCase().indexOf(q)>=0;
+   section.hidden=!match;
+   if(q&&match)section.open=true;
+  });
+ };
+ window.nbAISettingsView=function(){
+  return '<div class="nb-settings-wrap"><button class="btn btn-sm btn-secondary mb3" onclick="go(\\'/ai\\')">← Back to AI Companion</button><section class="nb-ai-hero"><span class="nb-premium-kicker">✦ NEXTBYTE AI SETTINGS</span><h1 class="tx2 bold mt3" style="color:#fff">AI connection & preferences</h1><p class="txs mt2">Manage the AI service safely and find your study tools in one place.</p></section><section class="card padc mt3"><h2 class="txl semi">Provider connection</h2><p class="txs muted mt2">NEXTBYTE sends AI requests through the authenticated Supabase Edge Function. Your provider secret belongs in Supabase Function Secrets, not in this page, browser storage, or GitHub.</p><div class="pgroup mt3"><div class="pgroup-head">OpenAI · Server managed</div><div class="pgroup-body"><p class="txs muted">The browser cannot safely read or verify the secret value. If the service reports a usage or rate limit, wait for the provider limit to reset or review the approved project budget.</p><a class="btn btn-primary btn-block mt3" href="https://supabase.com/dashboard/project/ueapykfpzpslmchixtdl/functions/secrets" target="_blank" rel="noopener noreferrer">Open Supabase Function Secrets ↗</a></div></div><p class="txs muted mt3">Never paste an API key into chat or a public app screen. API usage can incur charges; get a responsible adult’s approval before enabling paid usage.</p></section><section class="card padc mt3"><h2 class="txl semi">Study tools</h2><div class="fc g2 mt3"><button class="btn btn-primary btn-block" onclick="go(\\'/ai\\')">Open AI Companion</button><button class="btn btn-secondary btn-block" onclick="go(\\'/studio\\')">Open Study Studio</button></div></section><section class="card padc mt3"><h2 class="txl semi">When AI is unavailable</h2><p class="txs muted mt2">Your saved chats and folders remain available. You can continue reviewing saved notes and flashcards while the provider quota or service is unavailable.</p></section></div>';
+ };
+ var oldViewFor=window.viewFor;
+ if(typeof oldViewFor==='function')window.viewFor=function(R){if(R&&R.view==='ai-settings')return window.nbAISettingsView();return oldViewFor.call(this,R);};
+ window.nbFinalProviderPanel=function(){
+  return '<section class="card padc mt3" aria-label="AI connection settings"><div class="f jb aic"><strong class="txm">AI connection settings</strong><span class="nb-premium-status">Server managed</span></div><p class="txs muted mt2">Your provider key is managed securely in Supabase. Do not paste API keys into this chat page.</p><button type="button" class="btn btn-secondary btn-block mt3" onclick="go(\\'/ai-settings\\')">Open AI Settings →</button></section>';
+ };
+})();
+</script>
+
 </body>
 <!-- NEXTBYTE Notes advanced editor preview build: typography and category preferences are stored in the existing workspace state. -->
 </html>
