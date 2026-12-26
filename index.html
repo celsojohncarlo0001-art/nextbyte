@@ -14990,3 +14990,99 @@ window.nbNotesRichEditorControlsSetup=setup;if(document.readyState==='loading')d
  }
 })();
 </script>
+
+
+<style id="nb-app-health-sync-v1">
+.nb-health-card{border:1px solid var(--border);border-radius:16px;background:var(--card);padding:14px;margin:16px 20px}
+.nb-health-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.nb-health-state{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600}
+.nb-health-dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
+.nb-health-dot.offline{background:var(--warn)}
+.nb-health-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.nb-health-row:last-of-type{border-bottom:0}
+.nb-health-row p{min-width:0}
+.nb-health-actions{display:flex;gap:8px;margin-top:12px}
+.nb-health-actions .btn{flex:1;min-width:0}
+@media(max-width:360px){.nb-health-actions{flex-direction:column}}
+</style>
+<script id="nb-app-health-sync-v1">
+(function(){
+ 'use strict';
+ if(window.NB_APP_HEALTH_SYNC_V1)return;
+ window.NB_APP_HEALTH_SYNC_V1=true;
+ var syncBusy=false;
+ function lastSyncLabel(){
+  try{
+   var t=Number(localStorage.getItem('nb_workspace_last_confirmed_sync')||0);
+   if(!t)return 'No confirmed sync recorded on this device yet';
+   var d=new Date(t);
+   return 'Last confirmed: '+d.toLocaleString();
+  }catch(_){return 'Sync history unavailable';}
+ }
+ function isInstalled(){
+  try{return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;}
+  catch(_){return false;}
+ }
+ function healthCard(){
+  var online=navigator.onLine!==false;
+  var user=window.S&&window.S.auth&&window.S.auth.user;
+  var localAvailable=false;
+  try{localAvailable=!!(user&&localStorage.getItem('nexbyte_workspace_cache_'+String(user.id)));}catch(_){}
+  var swReady=!!(navigator.serviceWorker&&navigator.serviceWorker.controller);
+  return '<section class="nb-health-card" aria-labelledby="nb-health-title">'+
+   '<div class="nb-health-head"><div><p class="txs muted">RELIABILITY</p><h3 id="nb-health-title" class="txl semi">App health & sync</h3></div>'+
+   '<span class="nb-health-state" id="nb-health-network"><i class="nb-health-dot '+(online?'':'offline')+'"></i>'+(online?'Online':'Offline')+'</span></div>'+
+   '<div class="nb-health-row"><p class="txm med">Connection</p><span class="txs muted">'+(online?'Internet available':'No internet connection')+'</span></div>'+
+   '<div class="nb-health-row"><p class="txm med">On-device workspace backup</p><span class="txs muted">'+(localAvailable?'Available':'Not found')+'</span></div>'+
+   '<div class="nb-health-row"><p class="txm med">PWA offline shell</p><span class="txs muted">'+(swReady?'Active':(isInstalled()?'Checking':'Not active'))+'</span></div>'+
+   '<p class="txs muted mt2" id="nb-health-last-sync">'+lastSyncLabel()+'</p>'+
+   '<div class="nb-health-actions"><button class="btn btn-primary btn-sm" id="nb-health-sync" onclick="nbSyncWorkspaceNow()" '+(!online||!user||syncBusy?'disabled':'')+'>'+ (syncBusy?'Syncing…':'Sync workspace now')+'</button>'+
+   '<button class="btn btn-secondary btn-sm" onclick="exportWorkspaceData()">Export backup</button></div>'+
+   '<p class="txs muted mt2" id="nb-health-message" role="status" aria-live="polite">Your changes are saved locally first. Cloud sync requires an internet connection and a valid sign-in.</p>'+
+   '</section>';
+ }
+ var previous=window.profileSettings;
+ if(typeof previous==='function'){
+  window.profileSettings=function(){
+   var html=previous.apply(this,arguments);
+   return html+healthCard();
+  };
+ }
+ window.nbSyncWorkspaceNow=async function(){
+  if(syncBusy)return;
+  if(navigator.onLine===false){toast('You are offline. Your local changes will remain on this device.');return;}
+  if(!window.S||!S.auth||!S.auth.user||!S.auth.user.id){toast('Sign in to sync your workspace.');return;}
+  var button=document.getElementById('nb-health-sync'),message=document.getElementById('nb-health-message');
+  syncBusy=true;
+  if(button){button.disabled=true;button.textContent='Syncing…';}
+  if(message)message.textContent='Saving your latest workspace changes securely…';
+  try{
+   var result=await saveWorkspaceNow();
+   if(!result||!result.ok)throw (result&&result.error)||new Error('Supabase did not confirm the workspace save.');
+   try{localStorage.setItem('nb_workspace_last_confirmed_sync',String(Date.now()));}catch(_){}
+   if(message)message.textContent='Workspace successfully saved to your signed-in account.';
+   toast('Workspace sync confirmed.');
+  }catch(error){
+   if(message)message.textContent='Sync could not be confirmed. Your on-device backup has been kept.';
+   toast('Sync failed. Your local backup is still available.');
+   console.warn('Manual workspace sync failed:',error);
+  }finally{
+   syncBusy=false;
+   var b=document.getElementById('nb-health-sync');
+   if(b){b.disabled=navigator.onLine===false;b.textContent='Sync workspace now';}
+   var stamp=document.getElementById('nb-health-last-sync');
+   if(stamp)stamp.textContent=lastSyncLabel();
+  }
+ };
+ window.addEventListener('offline',function(){
+  var status=document.getElementById('nb-health-network');
+  if(status)status.innerHTML='<i class="nb-health-dot offline"></i>Offline';
+  var button=document.getElementById('nb-health-sync');if(button)button.disabled=true;
+ });
+ window.addEventListener('online',function(){
+  var status=document.getElementById('nb-health-network');
+  if(status)status.innerHTML='<i class="nb-health-dot"></i>Online';
+  var button=document.getElementById('nb-health-sync');if(button&&!syncBusy)button.disabled=false;
+ });
+})();
+</script>
