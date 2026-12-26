@@ -15372,3 +15372,95 @@ window.nbNotesRichEditorControlsSetup=setup;if(document.readyState==='loading')d
  };
 })();
 </script>
+
+
+<!-- NEXTBYTE AI STUDIO RESTRUCTURE v3 -->
+<style id="nb-ai-studio-restructure-v3">
+/* A true app-height chat workspace: only the messages scroll. */
+#mainScroll:has(.nb-ai-shell){height:calc(100dvh - 138px - env(safe-area-inset-bottom,0px));min-height:0;max-height:calc(100dvh - 138px - env(safe-area-inset-bottom,0px));overflow:hidden!important;display:flex;flex-direction:column;padding:0!important;overscroll-behavior:contain}
+#mainScroll:has(.nb-ai-shell)>.nb-ai-shell{width:100%;height:100%;min-height:0;max-height:100%;flex:1 1 auto;box-sizing:border-box;display:flex;flex-direction:column;gap:0;overflow:hidden;padding:8px 12px 0;margin:0;position:relative}
+.nb-ai-v3-head{display:flex;align-items:center;gap:10px;flex:0 0 auto;min-height:48px;padding:3px 0 8px;border-bottom:1px solid var(--border)}
+.nb-ai-v3-menu-btn,.nb-ai-v3-new{height:42px;min-width:44px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--fg);font-size:17px}
+.nb-ai-v3-head-title{min-width:0;flex:1}
+.nb-ai-v3-head-title strong{display:block;font-size:14px}
+.nb-ai-v3-head-title small{display:block;font-size:10px;color:var(--muted-fg);margin-top:2px}
+.nb-ai-v3-menu{position:absolute;z-index:80;top:55px;left:10px;width:min(290px,calc(100% - 20px));padding:10px;border:1px solid var(--border);border-radius:16px;background:var(--card);box-shadow:0 16px 42px rgba(0,0,0,.2)}
+.nb-ai-v3-menu[hidden]{display:none}
+.nb-ai-v3-menu button{width:100%;min-height:44px;text-align:left;padding:9px 11px;border-radius:10px;font-size:13px;color:var(--fg)}
+.nb-ai-v3-menu button:active{background:var(--primary-soft)}
+.nb-ai-v3-menu .nb-ai-v3-menu-sep{height:1px;background:var(--border);margin:6px 0}
+#mainScroll:has(.nb-ai-shell) .nb-ai-hero{display:none!important}
+#mainScroll:has(.nb-ai-shell) .nb-ai-workbar{display:none!important}
+#mainScroll:has(.nb-ai-shell) .nb-ai-shell>.f.wrapf.g2{flex:0 0 auto;display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;overflow-y:hidden;margin:7px 0 4px!important;padding:0 0 4px;scrollbar-width:none}
+#mainScroll:has(.nb-ai-shell) .nb-ai-shell>.f.wrapf.g2::-webkit-scrollbar{display:none}
+#mainScroll:has(.nb-ai-shell) .nb-ai-chip{flex:0 0 auto;min-height:34px;padding:6px 10px;font-size:11px}
+#mainScroll:has(.nb-ai-shell) .nb-ai-chat-tools{display:none!important}
+#mainScroll:has(.nb-ai-shell) .nb-ai-library{position:absolute;z-index:70;top:58px;left:10px;right:10px;max-height:56%;overflow:hidden;margin:0;background:var(--card);box-shadow:0 18px 42px rgba(0,0,0,.22)}
+#mainScroll:has(.nb-ai-shell) .nb-ai-library-list{max-height:34vh;overflow-y:auto}
+#mainScroll:has(.nb-ai-shell) .nb-ai-chat{flex:1 1 0!important;min-height:0!important;height:auto!important;max-height:none!important;overflow-y:auto!important;overflow-x:hidden;margin:4px 0 6px!important;padding:8px 3px 18px;gap:10px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+#mainScroll:has(.nb-ai-shell) .nb-ai-msg{max-width:94%;font-size:14px;line-height:1.55}
+#mainScroll:has(.nb-ai-shell) .nb-ai-privacy{display:none!important}
+#mainScroll:has(.nb-ai-shell) .nb-ai-compose{position:relative!important;inset:auto!important;bottom:auto!important;z-index:30;flex:0 0 auto;margin:0 -12px 0!important;border-radius:16px 16px 0 0;border-left:0;border-right:0;border-bottom:0;padding:7px 10px calc(7px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 22px rgba(0,0,0,.12);background:var(--card)}
+#mainScroll:has(.nb-ai-shell) .nb-ai-compose>label{display:none}
+#mainScroll:has(.nb-ai-shell) .nb-ai-compose textarea{min-height:42px!important;height:42px;max-height:88px!important;resize:none;padding:8px 7px;font-size:14px}
+#mainScroll:has(.nb-ai-shell) .nb-ai-compose-row{display:flex;align-items:center;gap:8px}
+#mainScroll:has(.nb-ai-shell) .nb-ai-compose-row .nb-ai-hint{font-size:10px}
+#mainScroll:has(.nb-ai-shell) .nb-ai-compose button{min-width:48px;min-height:44px}
+#mainScroll:has(.nb-ai-shell) #nbAIStatus{flex:0 0 auto;min-height:14px;font-size:10px;margin:2px 0}
+.nb-ai-v3-settings{max-width:680px;margin:0 auto;padding:14px}
+.nb-ai-v3-settings .nb-ai-v3-card{border:1px solid var(--border);border-radius:16px;background:var(--card);padding:14px;margin-top:12px}
+.nb-ai-v3-settings label{display:block;font-size:12px;font-weight:650;margin:12px 0 6px}
+.nb-ai-v3-settings input,.nb-ai-v3-settings select{width:100%;min-height:44px;border:1px solid var(--border);border-radius:11px;background:var(--bg);color:var(--fg);padding:9px 11px;font:inherit;font-size:14px}
+.nb-ai-v3-settings .nb-ai-v3-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.nb-ai-v3-settings .nb-ai-v3-actions button{flex:1;min-width:120px;min-height:44px}
+.nb-ai-v3-provider-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.nb-ai-v3-provider-grid div{border:1px solid var(--border);border-radius:12px;padding:10px;font-size:12px}
+.nb-ai-v3-provider-grid small{display:block;color:var(--muted-fg);font-size:10px;margin-top:4px}
+@media(max-height:650px){#mainScroll:has(.nb-ai-shell){height:calc(100dvh - 122px - env(safe-area-inset-bottom,0px));max-height:calc(100dvh - 122px - env(safe-area-inset-bottom,0px))}}
+@media(max-width:380px){#mainScroll:has(.nb-ai-shell)>.nb-ai-shell{padding-left:9px;padding-right:9px}#mainScroll:has(.nb-ai-shell) .nb-ai-compose{margin-left:-9px!important;margin-right:-9px!important}.nb-ai-v3-provider-grid{grid-template-columns:1fr}}
+</style>
+<script id="nb-ai-studio-restructure-v3">
+(function(){
+ 'use strict';
+ if(window.NB_AI_STUDIO_RESTRUCTURE_V3)return;window.NB_AI_STUDIO_RESTRUCTURE_V3=true;
+ var originalAI=window.vAICompanion;
+ window.nbAIV3ToggleMenu=function(){
+  var menu=document.getElementById('nbAIV3Menu');if(menu)menu.hidden=!menu.hidden;
+ };
+ window.nbAIV3OpenLibrary=function(tab){
+  var menu=document.getElementById('nbAIV3Menu');if(menu)menu.hidden=true;
+  if(typeof window.nbAIShowLibrary==='function')window.nbAIShowLibrary(tab||'chats');
+  var lib=document.getElementById('nbAILibrary');if(lib)lib.hidden=false;
+ };
+ window.nbAIV3CloseLibrary=function(){var lib=document.getElementById('nbAILibrary');if(lib)lib.hidden=true;};
+ window.vAICompanion=function(){
+  var html=typeof originalAI==='function'?originalAI.apply(this,arguments):'<div class="nb-ai-shell"><div id="nbAIChat" class="nb-ai-chat"></div></div>';
+  var head='<div class="nb-ai-v3-head"><button class="nb-ai-v3-menu-btn" type="button" onclick="nbAIV3ToggleMenu()" aria-label="Open AI menu" aria-expanded="false">☰</button><div class="nb-ai-v3-head-title"><strong>NEXTBYTE AI</strong><small>Study companion</small></div><button class="nb-ai-v3-new" type="button" onclick="nbAINewChat()" aria-label="New chat">＋</button></div><nav id="nbAIV3Menu" class="nb-ai-v3-menu" hidden aria-label="AI workspace menu"><button type="button" onclick="nbAIV3OpenLibrary(\'chats\')">◷ Chat history</button><button type="button" onclick="nbAIV3OpenLibrary(\'projects\')">▣ Projects & folders</button><button type="button" onclick="nbAIV3OpenLibrary(\'notes\')">▤ Saved notes</button><div class="nb-ai-v3-menu-sep"></div><button type="button" onclick="go(\'/ai-settings\')">⚙ AI settings & providers</button><button type="button" onclick="go(\'/studio\')">✧ Study Studio</button><button type="button" onclick="nbAIClear()">⌫ Clear current chat</button></nav>';
+  html=html.replace('<div class="nb-ai-shell">','<div class="nb-ai-shell">'+head);
+  html=html.replace(/<button class="btn btn-sm btn-secondary mb2" onclick="go\('\/dashboard'\)">← Back to Home<\/button>/,'');
+  html=html.replace(/<section class="nb-ai-hero">[\s\S]*?<\/section>/,'');
+  html=html.replace(/<div class="nb-ai-workbar">[\s\S]*?<\/div>/,'');
+  html=html.replace(/<div class="f wrapf g2 mt3" aria-label="Study tools">/,'<div class="f wrapf g2 mt3" aria-label="Quick study prompts">');
+  return html;
+ };
+ window.nbAISettingsView=function(){
+  var panel=typeof window.nbFinalProviderPanel==='function'?window.nbFinalProviderPanel():'';
+  return '<div class="nb-ai-v3-settings"><button type="button" class="btn btn-sm btn-secondary" onclick="go(\'/ai\')">← Back to AI chat</button><section class="nb-ai-hero mt3"><span class="nb-premium-kicker">✦ AI WORKSPACE</span><h1 class="tx2 bold mt2" style="color:#fff">AI settings</h1><p class="txs mt2">Manage your provider, model, and connection in one simple place.</p></section>'+panel+'<section class="nb-ai-v3-card"><strong class="txm">Supported providers</strong><div class="nb-ai-v3-provider-grid"><div><b>OpenRouter</b><small>Multiple model providers</small></div><div><b>Groq</b><small>Fast inference models</small></div><div><b>Google Gemini</b><small>Gemini models</small></div><div><b>OpenAI</b><small>Optional OpenAI models</small></div></div><p class="txs muted mt3">Your key is held only in this active page session. It is sent over HTTPS to the authenticated AI function and is not saved in browser storage, your account, or GitHub. Closing or refreshing the app clears it.</p><p class="txs muted mt2">API use can incur charges. Only use a key you are authorized to use, and ask a responsible adult to review usage limits before using a paid provider.</p></section></div>';
+ };
+ window.nbFinalProviderPanel=function(){
+  var c=window.NB_AI_PROVIDER_CONFIG||{provider:'openai',apiKey:'',model:''};
+  var p=c.provider||'openai';
+  var links={openrouter:'https://openrouter.ai/keys',groq:'https://console.groq.com/keys',gemini:'https://aistudio.google.com/app/apikey',openai:'https://platform.openai.com/api-keys'};
+  return '<section class="nb-ai-v3-card" aria-label="AI provider connection"><h2 class="txl semi">Provider connection</h2><p class="txs muted mt2">Choose a provider and enter your own API key. The key is kept in memory for this session only.</p><label for="nbFinalProvider">AI provider</label><select id="nbFinalProvider" onchange="nbAIProviderLinks()"><option value="openrouter"'+(p==='openrouter'?' selected':'')+'>OpenRouter</option><option value="groq"'+(p==='groq'?' selected':'')+'>Groq</option><option value="gemini"'+(p==='gemini'?' selected':'')+'>Google Gemini</option><option value="openai"'+(p==='openai'?' selected':'')+'>OpenAI</option></select><label for="nbFinalProviderKey">API key</label><input id="nbFinalProviderKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste API key (never share it in chat)" value=""><label for="nbFinalProviderModel">Model (optional)</label><input id="nbFinalProviderModel" type="text" maxlength="120" placeholder="Leave blank to use the provider default" value="'+String(c.model||'').replace(/[&<>"]/g,'')+'"><div class="nb-ai-v3-actions"><button type="button" class="btn btn-primary" onclick="nbAIProviderSave()">Use provider</button><button type="button" class="btn btn-secondary" onclick="nbAIProviderClear()">Clear key</button></div><a id="nbFinalProviderCreate" class="btn btn-secondary btn-block mt2" target="_blank" rel="noopener noreferrer" href="'+links[p]+'">Get an API key ↗</a><p id="nbFinalProviderStatus" class="txs muted mt2" role="status">No key is stored by NEXTBYTE. The key is only held in memory until this page session ends.</p></section>';
+ };
+ // Remove AI-only cards and shortcuts from Profile; AI controls live in the AI navigation now.
+ var oldProfile=window.profileSettings;
+ if(typeof oldProfile==='function')window.profileSettings=function(){
+  var html=oldProfile.apply(this,arguments);
+  html=html.replace(/<div class="pgroup"><div class="pgroup-head">✦ AI Providers & Study Studio<\/div>[\s\S]*?<\/div><\/div>/,'');
+  html=html.replace(/<div class="pgroup"><div class="pgroup-head">✦ Study Companion<\/div>[\s\S]*?<\/div><\/div>/,'');
+  html=html.replace(/<div class="nb-settings-shortcuts">[\s\S]*?<\/div>/,'');
+  return html;
+ };
+})();
+</script>
