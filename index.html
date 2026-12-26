@@ -14570,6 +14570,56 @@ window.nbNotesRichEditorControlsSetup=setup;if(document.readyState==='loading')d
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();
 })();
 </script>
+
+<style id="nb-premium-roadmap-v1">
+.nb-premium-hero{padding:22px 18px;border-radius:22px;background:linear-gradient(135deg,#142C58,#2563EB 62%,#4F8EF7);color:#fff;box-shadow:0 14px 30px rgba(37,99,235,.2)}
+.nb-premium-kicker{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid rgba(255,255,255,.28);border-radius:999px;background:rgba(255,255,255,.12);font-size:11px;font-weight:750;letter-spacing:.04em}
+.nb-premium-feature{display:flex;align-items:flex-start;gap:12px;padding:13px 0;border-bottom:1px solid var(--border)}
+.nb-premium-feature:last-child{border-bottom:0}
+.nb-premium-icon{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:12px;background:var(--primary-soft);color:var(--primary-text);font-size:18px}
+.nb-premium-plan{padding:16px;border:1px solid var(--border);border-radius:18px;background:var(--card);min-width:0}
+.nb-premium-plan.proposed{border-color:color-mix(in srgb,var(--primary) 55%,var(--border));box-shadow:0 8px 22px rgba(37,99,235,.08)}
+.nb-premium-status{display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;background:var(--primary-soft);color:var(--primary-text);font-size:10px;font-weight:800;letter-spacing:.04em}
+.nb-premium-note{padding:12px;border-radius:14px;background:var(--secondary);color:var(--muted-fg);font-size:12px;line-height:1.55}
+.nb-premium-feature p{overflow-wrap:anywhere}
+</style>
+<script id="nb-premium-roadmap-v1">
+(function(){
+ 'use strict';
+ var previousViewFor=window.viewFor;
+ var previousProfileSettings=window.profileSettings;
+ function feature(icon,title,desc){
+  return '<div class="nb-premium-feature"><span class="nb-premium-icon" aria-hidden="true">'+icon+'</span><div class="grow minw"><p class="txm semi">'+title+'</p><p class="txs muted mt1">'+desc+'</p></div><span class="badge" style="background:var(--primary-soft);color:var(--primary-text)">Planned</span></div>';
+ }
+ window.vPremium=function(){
+  var h='<div class="pad pt pb">';
+  h+='<button class="btn btn-sm btn-secondary mb3" onclick="go(\'/profile\')">← Back to Profile</button>';
+  h+='<section class="nb-premium-hero"><span class="nb-premium-kicker">✦ NEXTBYTE PREMIUM · ROADMAP</span><h1 class="tx2 bold mt3" style="color:#fff">More focus. More possibilities.</h1><p class="txm mt2" style="color:rgba(255,255,255,.88)">A proposed upgrade for students who want deeper study tools while keeping the core NEXTBYTE workspace useful for everyone.</p><div class="mt4"><span class="badge" style="background:rgba(255,255,255,.18);color:#fff">Coming soon · Not purchasable yet</span></div></section>';
+  h+='<div class="mt4"><div class="f jb aic mb2"><h2 class="txl semi">Choose your experience</h2><span class="txs muted">Plan preview</span></div><div class="grid2">';
+  h+='<section class="nb-premium-plan"><p class="txm semi">Free</p><p class="tx2 bold mt2">₱0</p><p class="txs muted mt1">Keep learning with the current core tools.</p><div class="hr mt3 mb3"></div><p class="txs med">✓ Dashboard and study planner</p><p class="txs med mt2">✓ Notes and task manager</p><p class="txs med mt2">✓ Study rooms and focus sessions</p><p class="txs med mt2">✓ Core music and progress tools</p><span class="nb-premium-status mt3">Available now</span></section>';
+  h+='<section class="nb-premium-plan proposed"><p class="txm semi">Premium</p><p class="tx2 bold mt2">TBA</p><p class="txs muted mt1">Proposed extras; final features and price are not set.</p><div class="hr mt3 mb3"></div><p class="txs med">✦ AI study companion</p><p class="txs med mt2">✦ Advanced note tools</p><p class="txs med mt2">✦ Expanded cloud file space</p><p class="txs med mt2">✦ Deeper focus analytics</p><span class="nb-premium-status mt3">Planned · Not for sale</span></section>';
+  h+='</div></div>';
+  h+='<section class="card padc mt4"><h2 class="txl semi">What Premium could include</h2><div class="mt2">';
+  h+=feature('✦','AI study companion','Explain concepts, create practice questions, and guide revision. Answers should support learning rather than replace student work.');
+  h+=feature('✎','Advanced Notes workspace','Smart summaries, richer templates, formula blocks, and improved organization.');
+  h+=feature('☁','Expanded cloud library','More room for study documents with clear storage limits and safe file handling.');
+  h+=feature('◷','Focus insights','Weekly trends, subject-level focus reports, and practical study suggestions.');
+  h+=feature('◎','Collaboration upgrades','More room tools, shared study resources, and improved group organization.');
+  h+='</div></section>';
+  h+='<section class="card padc mt4"><h2 class="txl semi">Recommended improvements for every student</h2><div class="fc g3 mt3"><div><p class="txm semi">Reliability first</p><p class="txs muted mt1">Keep navigation, Notes autosave, uploads, and offline behavior dependable before launching paid features.</p></div><div class="hr"></div><div><p class="txm semi">Privacy and account safety</p><p class="txs muted mt1">Use server-verified access, clear data controls, secure storage policies, and transparent AI data handling.</p></div><div class="hr"></div><div><p class="txm semi">Fair free experience</p><p class="txs muted mt1">Keep essential studying, notes, tasks, and room participation available without a subscription. Premium should add convenience, not block basic learning.</p></div><div class="hr"></div><div><p class="txm semi">Accessible mobile design</p><p class="txs muted mt1">Maintain readable contrast, 44px touch targets, responsive layouts, and reduced-motion support.</p></div></div></section>';
+  h+='<div class="nb-premium-note mt4">This is a product roadmap preview only. No checkout, subscription, payment collection, or paid feature access is active. Pricing and availability will be announced only after the payment provider, legal requirements, security checks, and subscription controls are ready. Your current Free workspace remains available.</div>';
+  h+='<button class="btn btn-secondary btn-block mt4" onclick="go(\'/profile\')">Return to Profile</button></div>';
+  return h;
+ };
+ window.viewFor=function(R){if(R&&R.view==='premium')return window.vPremium();return previousViewFor.call(this,R);};
+ window.profileSettings=function(){
+  var html=previousProfileSettings.call(this);
+  var card='<div class="pgroup"><div class="pgroup-head">✦ Plan & Premium</div><div class="pgroup-body"><div class="prow"><div class="minw"><p class="txm semi">NEXTBYTE Premium</p><p class="txs muted">Explore the proposed plan and upcoming improvements.</p></div><span class="nb-premium-status">Coming soon</span></div><button class="btn btn-primary btn-block mt3" onclick="go(\'/premium\')">Explore Premium roadmap →</button></div></div>';
+  return html.replace('<div class="pgroup pb"><div class="pgroup-head">',card+'<div class="pgroup pb"><div class="pgroup-head">');
+ };
+})();
+</script>
+
 </body>
 <!-- NEXTBYTE Notes advanced editor preview build: typography and category preferences are stored in the existing workspace state. -->
 </html>
