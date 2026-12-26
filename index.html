@@ -15073,7 +15073,7 @@ window.nbNotesRichEditorControlsSetup=setup;if(document.readyState==='loading')d
   h+='<div class="f wrapf g2 mt3" aria-label="Study tools"><button class="nb-ai-chip" onclick="nbAIPrompt(\'Explain a difficult topic step by step, using a simple example.\')">Explain a topic</button><button class="nb-ai-chip" onclick="nbAIPrompt(\'Quiz me with five questions, one at a time, and explain my answers.\')">Quiz me</button><button class="nb-ai-chip" onclick="nbAIPrompt(\'Make a realistic study plan for this week.\')">Study plan</button><button class="nb-ai-chip" onclick="nbAIPrompt(\'Turn the notes I paste next into flashcards.\')">Flashcards</button><button class="nb-ai-chip" onclick="nbAIPrompt(\'Help me debug this code step by step: \')">Coding help</button></div>';
   h+='<div class="nb-ai-chat-tools"><label class="txs med" for="nbAIFolderSelect">Project</label><select id="nbAIFolderSelect" aria-label="Move chat to project" onchange="nbAISetFolder(this.value)"><option value="">No folder</option>'+w.folders.map(function(f){return '<option value="'+escText(f.id)+'"'+(c&&c.folderId===f.id?' selected':'')+'>'+escText(f.name)+'</option>';}).join('')+'</select><button class="btn btn-sm btn-secondary" type="button" onclick="nbAICreateFolder()">＋ Folder</button></div>';
   h+='<div id="nbAIChat" class="nb-ai-chat" role="log" aria-live="polite" aria-label="Study companion conversation"></div>';
-  h+='<div class="nb-ai-privacy">Your chat history and project folders are saved to your NEXTBYTE account workspace. Messages you send are sent to OpenAI to generate replies. Paste only content you want help with; the assistant cannot automatically read your private Notes, Tasks, or uploads. Never share passwords or sensitive personal details. Do not share passwords or private personal information.</div>';
+  h+='<div class="nb-ai-privacy">Your chat history and project folders are saved to your NEXTBYTE account workspace. Messages you send are sent to the AI provider selected in AI Settings to generate replies. Paste only content you want help with; the assistant cannot automatically read your private Notes, Tasks, or uploads. Never share passwords or sensitive personal details. Do not share passwords or private personal information.</div>';
   h+='<div class="nb-ai-compose"><label class="txs med" for="nbAIInput">Message NEXTBYTE AI</label><textarea id="nbAIInput" maxlength="3000" rows="2" placeholder="Ask a question or paste a short section of notes…" oninput="this.style.height=\'auto\';this.style.height=Math.min(this.scrollHeight,112)+\'px\'" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();nbAIAsk();}"></textarea><div class="nb-ai-compose-row"><span class="nb-ai-hint">Enter to send · Shift + Enter for a new line</span><button id="nbAISend" class="btn btn-primary" onclick="nbAIAsk()" aria-label="Send message">Send ↑</button></div><div id="nbAIStatus" class="nb-ai-status" role="status"></div><div class="f je mt1"><button class="btn btn-sm btn-secondary" onclick="nbAIClear()">Clear conversation</button></div></div></div>';
   return h;
  };
@@ -15597,6 +15597,8 @@ window.nbNotesRichEditorControlsSetup=setup;if(document.readyState==='loading')d
   var p=document.getElementById('nbFinalProvider');
   if(p)syncProvider(p.value);
   if(typeof oldLinks==='function')oldLinks();
+  var model=document.getElementById('nbFinalProviderModel');
+  if(model)model.value=config().model||'';
  };
  var oldPanel=window.nbFinalProviderPanel;
  if(typeof oldPanel==='function')window.nbFinalProviderPanel=function(){
