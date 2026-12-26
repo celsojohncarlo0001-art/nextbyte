@@ -15045,7 +15045,7 @@ window.nbNotesRichEditorControlsSetup=setup;if(document.readyState==='loading')d
     response=await fetch(SUPABASE_URL+'/functions/v1/nextbyte-ai',{
      method:'POST',signal:controller.signal,
      headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':SUPABASE_ANON_KEY},
-     body:JSON.stringify({messages:c.messages.slice(-12).map(function(m){return {role:m.role,content:m.content};})})
+     body:JSON.stringify((function(){var p=window.NB_AI_PROVIDER_CONFIG||{};return {messages:c.messages.slice(-12).map(function(m){return {role:m.role,content:m.content};}),provider:p.provider||"openai",apiKey:p.apiKey||"",model:p.model||""};})())
     });
    }finally{clearTimeout(timeout);}
    var data={};try{data=await response.json();}catch(_){}
@@ -15526,6 +15526,95 @@ window.nbNotesRichEditorControlsSetup=setup;if(document.readyState==='loading')d
  window.nbOpenStudyStudio=function(){
   if(typeof window.vStudyStudio!=='function'){toast('Study Studio is still loading. Please try again.');return;}
   go('/studio');
+ };
+})();
+</script>
+
+<!-- NEXTBYTE AI COMPOSER + PROVIDER SESSION REPAIR v1 -->
+<style id="nb-ai-composer-provider-repair-v1">
+#mainScroll:has(.nb-ai-shell) .nb-ai-compose{padding:8px 9px calc(8px + env(safe-area-inset-bottom,0px))!important}
+#mainScroll:has(.nb-ai-shell) .nb-ai-v5-input-row{display:flex;align-items:flex-end;gap:8px;width:100%;min-width:0}
+#mainScroll:has(.nb-ai-shell) .nb-ai-v5-input-row textarea{flex:1 1 auto!important;width:100%!important;min-width:0!important;min-height:44px!important;height:44px!important;max-height:104px!important;resize:none!important;border:1px solid var(--border)!important;border-radius:13px!important;background:var(--bg)!important;padding:10px 11px!important;line-height:1.4!important}
+#mainScroll:has(.nb-ai-shell) .nb-ai-v5-input-row button{flex:0 0 48px!important;width:48px!important;min-width:48px!important;height:44px!important;min-height:44px!important;padding:0 6px!important;border-radius:13px!important}
+#mainScroll:has(.nb-ai-shell) .nb-ai-compose #nbAIStatus{min-height:0!important;margin:4px 2px 0!important;font-size:10px!important;line-height:1.35}
+#mainScroll:has(.nb-ai-shell) .nb-ai-compose .nb-ai-v5-label{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.nb-ai-v5-provider-state{display:flex;align-items:center;gap:7px;padding:9px 10px;border:1px solid var(--border);border-radius:11px;background:var(--bg);font-size:11px;color:var(--muted-fg);margin-top:10px}
+.nb-ai-v5-provider-dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:0 0 8px}
+@media(max-width:380px){#mainScroll:has(.nb-ai-shell) .nb-ai-v5-input-row{gap:6px}#mainScroll:has(.nb-ai-shell) .nb-ai-v5-input-row button{flex-basis:46px!important;width:46px!important;min-width:46px!important}}
+</style>
+<script id="nb-ai-composer-provider-repair-v1">
+(function(){
+ 'use strict';
+ if(window.NB_AI_COMPOSER_PROVIDER_REPAIR_V1)return;
+ window.NB_AI_COMPOSER_PROVIDER_REPAIR_V1=true;
+ var STORE='nb_ai_provider_session_v2';
+ var state={activeProvider:'openai',providers:{}};
+ function readStore(){
+  try{var raw=sessionStorage.getItem(STORE);if(raw){var parsed=JSON.parse(raw);if(parsed&&typeof parsed==='object'){state.activeProvider=parsed.activeProvider||'openai';state.providers=parsed.providers&&typeof parsed.providers==='object'?parsed.providers:{ };}}}catch(_){}
+ }
+ function writeStore(){try{sessionStorage.setItem(STORE,JSON.stringify(state));}catch(_){}}
+ readStore();
+ var current=window.NB_AI_PROVIDER_CONFIG||{provider:'openai',apiKey:'',model:''};
+ var active=state.activeProvider;
+ var saved=state.providers[active]||{};
+ if(!saved.apiKey&&current.apiKey)saved.apiKey=current.apiKey;
+ if(!saved.model&&current.model)saved.model=current.model;
+ state.providers[active]=saved;
+ window.NB_AI_PROVIDER_CONFIG={provider:active,apiKey:saved.apiKey||'',model:saved.model||''};
+ writeStore();
+ function config(){return window.NB_AI_PROVIDER_CONFIG||(window.NB_AI_PROVIDER_CONFIG={provider:'openai',apiKey:'',model:''});}
+ function syncProvider(provider){
+  var p=provider||'openai',saved=state.providers[p]||{};
+  state.activeProvider=p;
+  config().provider=p;config().apiKey=saved.apiKey||'';config().model=saved.model||'';
+  writeStore();
+ }
+ window.nbAIProviderSave=function(){
+  var p=document.getElementById('nbFinalProvider'),k=document.getElementById('nbFinalProviderKey'),m=document.getElementById('nbFinalProviderModel');
+  if(!p||!k||!m)return;
+  var provider=p.value||'openai',previous=state.providers[provider]||{};
+  var typedKey=String(k.value||'').trim();
+  var key=typedKey||previous.apiKey||((config().provider===provider)?config().apiKey:'');
+  var model=String(m.value||'').trim()||previous.model||'';
+  state.activeProvider=provider;state.providers[provider]={apiKey:key,model:model};
+  config().provider=provider;config().apiKey=key;config().model=model;
+  writeStore();
+  k.value='';
+  var note=document.getElementById('nbFinalProviderStatus');
+  if(note)note.textContent=key?'Provider ready. Your key is retained only in this browser tab session; it is not saved to your NEXTBYTE account or cloud.':'Provider selected. Add an API key to connect this provider.';
+  if(typeof toast==='function')toast(key?'Provider settings saved for this tab session.':'Provider selected.');
+ };
+ window.nbAIProviderClear=function(){
+  var p=document.getElementById('nbFinalProvider'),provider=(p&&p.value)||config().provider||'openai';
+  state.providers[provider]={apiKey:'',model:''};syncProvider(provider);
+  var k=document.getElementById('nbFinalProviderKey'),m=document.getElementById('nbFinalProviderModel');
+  if(k)k.value='';if(m)m.value='';
+  var note=document.getElementById('nbFinalProviderStatus');if(note)note.textContent='The selected provider key has been cleared from this tab session.';
+  if(typeof toast==='function')toast('Provider key cleared.');
+ };
+ var oldLinks=window.nbAIProviderLinks;
+ window.nbAIProviderLinks=function(){
+  var p=document.getElementById('nbFinalProvider');
+  if(p)syncProvider(p.value);
+  if(typeof oldLinks==='function')oldLinks();
+ };
+ var oldPanel=window.nbFinalProviderPanel;
+ if(typeof oldPanel==='function')window.nbFinalProviderPanel=function(){
+  var html=oldPanel.apply(this,arguments),c=config(),hasKey=!!c.apiKey;
+  html=html.replace('placeholder="Paste API key (never share it in chat)"', 'placeholder="'+(hasKey?'Key saved for this tab session · enter a new key to replace':'Paste your provider API key')+'"');
+  html=html.replace('No key is stored by NEXTBYTE. The key is only held in memory until this page session ends.',hasKey?'Provider key configured for this tab session. The key is not saved to your NEXTBYTE account or cloud.':'No provider key is configured for this tab session.');
+  if(hasKey&&!html.includes('nb-ai-v5-provider-state'))html=html.replace('</section>','<div class="nb-ai-v5-provider-state"><span class="nb-ai-v5-provider-dot"></span><span>Provider key configured for this tab session. It stays hidden and is not written to your account.</span></div></section>');
+  return html;
+ };
+ var oldAI=window.vAICompanion;
+ if(typeof oldAI==='function')window.vAICompanion=function(){
+  var html=oldAI.apply(this,arguments);
+  var re=/<div class="nb-ai-compose"><label class="txs med" for="nbAIInput">Message NEXTBYTE AI<\/label><textarea id="nbAIInput"[\s\S]*?<\/textarea><div class="nb-ai-compose-row"><span class="nb-ai-hint">[\s\S]*?<\/span>(<button id="nbAISend"[\s\S]*?<\/button>)<\/div><div id="nbAIStatus" class="nb-ai-status" role="status"><\/div><\/div>/;
+  html=html.replace(re,function(_,send){
+   var area=arguments[0].match(/<textarea id="nbAIInput"[\s\S]*?<\/textarea>/);
+   return '<div class="nb-ai-compose"><label class="nb-ai-v5-label" for="nbAIInput">Message NEXTBYTE AI</label><div class="nb-ai-v5-input-row">'+(area?area[0]:'<textarea id="nbAIInput" maxlength="3000" rows="2" placeholder="Ask a question…" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();nbAIAsk();}"></textarea>')+send+'</div><div id="nbAIStatus" class="nb-ai-status" role="status"></div></div>';
+  });
+  return html;
  };
 })();
 </script>
