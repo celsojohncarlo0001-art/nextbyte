@@ -15620,3 +15620,133 @@ window.nbNotesRichEditorControlsSetup=setup;if(document.readyState==='loading')d
  };
 })();
 </script>
+
+
+<!-- NEXTBYTE AI PROVIDER PERSISTENCE + COMPOSER POLISH v2 -->
+<style id="nb-ai-provider-persistence-v2">
+.nb-ai-v6-provider-card{border:1px solid var(--border);border-radius:17px;background:var(--card);padding:14px;margin-top:12px;min-width:0}
+.nb-ai-v6-provider-card h2{margin:0}
+.nb-ai-v6-provider-card label{display:block;font-size:12px;font-weight:650;margin:12px 0 6px}
+.nb-ai-v6-provider-card input,.nb-ai-v6-provider-card select{box-sizing:border-box;width:100%;min-width:0;min-height:46px;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--fg);padding:10px 12px;font:inherit;font-size:14px}
+.nb-ai-v6-provider-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:12px}
+.nb-ai-v6-provider-actions button,.nb-ai-v6-provider-card>a{min-width:0;min-height:46px;display:flex;align-items:center;justify-content:center;text-align:center}
+.nb-ai-v6-provider-card>a{width:100%;margin-top:8px;text-decoration:none}
+.nb-ai-v6-remember{display:flex!important;align-items:flex-start;gap:9px;margin-top:13px!important;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--bg);font-weight:500!important;line-height:1.4}
+.nb-ai-v6-remember input{width:19px!important;height:19px!important;min-height:19px!important;flex:0 0 19px;margin:1px 0 0;accent-color:var(--primary)}
+.nb-ai-v6-note{font-size:11px;line-height:1.5;color:var(--muted-fg);margin-top:9px}
+.nb-ai-v6-state{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:12px;padding:10px;margin-top:10px;font-size:11px;line-height:1.4;background:var(--bg);color:var(--muted-fg)}
+.nb-ai-v6-state-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:var(--ok)}
+#mainScroll:has(.nb-ai-shell) .nb-ai-v5-input-row{align-items:flex-end;gap:8px;min-width:0}
+#mainScroll:has(.nb-ai-shell) .nb-ai-v5-input-row textarea{box-sizing:border-box;overflow-y:auto;overflow-wrap:anywhere;word-break:break-word}
+#mainScroll:has(.nb-ai-shell) .nb-ai-v5-input-row #nbAISend{position:relative;display:grid;place-items:center;flex:0 0 48px!important;width:48px!important;min-width:48px!important;height:46px!important;min-height:46px!important;max-height:46px!important;padding:0!important;overflow:hidden!important;white-space:nowrap;font-size:0!important;line-height:1;border-radius:13px!important}
+#mainScroll:has(.nb-ai-shell) .nb-ai-v5-input-row #nbAISend>*{display:none!important}
+#mainScroll:has(.nb-ai-shell) .nb-ai-v5-input-row #nbAISend:before{content:"↑";display:block;font-size:24px;font-weight:750;line-height:1}
+#mainScroll:has(.nb-ai-shell) .nb-ai-v5-input-row #nbAISend:disabled:before{content:"…";font-size:22px;letter-spacing:1px}
+#mainScroll:has(.nb-ai-shell) .nb-ai-compose #nbAIStatus{display:block;max-width:100%;min-height:0!important;overflow-wrap:anywhere;word-break:break-word;line-height:1.4;margin:5px 2px 0!important}
+@media(max-width:380px){.nb-ai-v6-provider-card{padding:12px}.nb-ai-v6-provider-actions{gap:6px}#mainScroll:has(.nb-ai-shell) .nb-ai-v5-input-row{gap:6px}#mainScroll:has(.nb-ai-shell) .nb-ai-v5-input-row #nbAISend{flex-basis:46px!important;width:46px!important;min-width:46px!important}}
+</style>
+<script id="nb-ai-provider-persistence-v2">
+(function(){
+ 'use strict';
+ if(window.NB_AI_PROVIDER_PERSISTENCE_V2)return;
+ window.NB_AI_PROVIDER_PERSISTENCE_V2=true;
+ var DEVICE_STORE='nb_ai_provider_device_v3';
+ var SESSION_STORE='nb_ai_provider_session_v2';
+ var allowed=['openrouter','groq','gemini','openai'];
+ var urls={openrouter:'https://openrouter.ai/keys',groq:'https://console.groq.com/keys',gemini:'https://aistudio.google.com/app/apikey',openai:'https://platform.openai.com/api-keys'};
+ var labels={openrouter:'OpenRouter',groq:'Groq',gemini:'Google Gemini',openai:'OpenAI'};
+ var state={activeProvider:'openai',providers:{}};
+ function safeProvider(p){return allowed.indexOf(p)>=0?p:'openai';}
+ function entry(p){p=safeProvider(p);var v=state.providers[p];if(!v||typeof v!=='object')v=state.providers[p]={apiKey:'',model:'',remember:true};v.apiKey=typeof v.apiKey==='string'?v.apiKey:'';v.model=typeof v.model==='string'?v.model:'';v.remember=v.remember!==false;return v;}
+ function merge(raw){
+  if(!raw||typeof raw!=='object')return;
+  if(allowed.indexOf(raw.activeProvider)>=0)state.activeProvider=raw.activeProvider;
+  if(raw.providers&&typeof raw.providers==='object')allowed.forEach(function(p){
+   var incoming=raw.providers[p];if(!incoming||typeof incoming!=='object')return;
+   var current=entry(p);
+   if(typeof incoming.apiKey==='string'&&incoming.apiKey)current.apiKey=incoming.apiKey;
+   if(typeof incoming.model==='string'&&incoming.model)current.model=incoming.model;
+   if(typeof incoming.remember==='boolean')current.remember=incoming.remember;
+  });
+ }
+ try{merge(JSON.parse(localStorage.getItem(DEVICE_STORE)||'null'));}catch(_){}
+ try{merge(JSON.parse(sessionStorage.getItem(SESSION_STORE)||'null'));}catch(_){}
+ /* Migrate the previous tab-only configuration once, preserving each provider separately. */
+ try{
+  var legacy=JSON.parse(sessionStorage.getItem(SESSION_STORE)||'null');
+  if(legacy&&legacy.providers){
+   allowed.forEach(function(p){var v=legacy.providers[p];if(v&&v.apiKey&&!entry(p).apiKey){entry(p).apiKey=v.apiKey;entry(p).remember=true;}if(v&&v.model&&!entry(p).model)entry(p).model=v.model;});
+   if(allowed.indexOf(legacy.activeProvider)>=0)state.activeProvider=legacy.activeProvider;
+  }
+ }catch(_){}
+ var initial=window.NB_AI_PROVIDER_CONFIG||{};
+ if(allowed.indexOf(initial.provider)>=0){
+  var initialEntry=entry(initial.provider);
+  if(initial.apiKey&&!initialEntry.apiKey)initialEntry.apiKey=initial.apiKey;
+  if(initial.model&&!initialEntry.model)initialEntry.model=initial.model;
+  state.activeProvider=initial.provider;
+ }
+ function persist(){
+  var device={activeProvider:state.activeProvider,providers:{}};
+  allowed.forEach(function(p){var v=entry(p);device.providers[p]={apiKey:v.remember?v.apiKey:'',model:v.model,remember:v.remember};});
+  try{localStorage.setItem(DEVICE_STORE,JSON.stringify(device));}catch(_){}
+  try{sessionStorage.setItem(SESSION_STORE,JSON.stringify(state));}catch(_){}
+ }
+ function config(){return window.NB_AI_PROVIDER_CONFIG||(window.NB_AI_PROVIDER_CONFIG={provider:'openai',apiKey:'',model:''});}
+ function activate(p){
+  p=safeProvider(p);var v=entry(p);state.activeProvider=p;
+  config().provider=p;config().apiKey=v.apiKey;config().model=v.model;
+  persist();return v;
+ }
+ activate(state.activeProvider);
+ function status(message){var el=document.getElementById('nbFinalProviderStatus');if(el)el.textContent=message;}
+ function syncPanel(){
+  var p=document.getElementById('nbFinalProvider');if(!p)return;
+  var provider=safeProvider(p.value),v=activate(provider);
+  var key=document.getElementById('nbFinalProviderKey'),model=document.getElementById('nbFinalProviderModel');
+  var remember=document.getElementById('nbFinalRemember');
+  var link=document.getElementById('nbFinalProviderCreate');
+  if(key){key.value='';key.placeholder=v.apiKey?'Key saved on this device · enter a new key to replace':'Paste your '+labels[provider]+' API key';}
+  if(model)model.value=v.model||'';
+  if(remember)remember.checked=v.remember;
+  if(link){link.href=urls[provider];link.textContent='Get a '+labels[provider]+' API key ↗';}
+  var stateEl=document.getElementById('nbFinalProviderState');
+  if(stateEl)stateEl.innerHTML='<span class="nb-ai-v6-state-dot"></span><span>'+(v.apiKey?'A '+labels[provider]+' key is saved on this device.':'No '+labels[provider]+' key is saved yet.')+'</span>';
+  status(v.apiKey?'This provider has its own saved key and model.':'Add a key for this provider, or use the configured OpenAI default if available.');
+ }
+ window.nbAIProviderLinks=syncPanel;
+ window.nbAIProviderSave=function(){
+  var p=document.getElementById('nbFinalProvider'),k=document.getElementById('nbFinalProviderKey'),m=document.getElementById('nbFinalProviderModel'),r=document.getElementById('nbFinalRemember');
+  if(!p||!k||!m)return;
+  var provider=safeProvider(p.value),v=entry(provider),typed=String(k.value||'').trim();
+  if(typed)v.apiKey=typed;
+  v.model=String(m.value||'').trim();
+  v.remember=!!(r&&r.checked);
+  activate(provider);persist();k.value='';
+  k.placeholder=v.apiKey?'Key saved on this device · enter a new key to replace':'Paste your '+labels[provider]+' API key';
+  var stateEl=document.getElementById('nbFinalProviderState');
+  if(stateEl)stateEl.innerHTML='<span class="nb-ai-v6-state-dot"></span><span>'+(v.apiKey?'Your '+labels[provider]+' connection is configured.':'Provider selected; add an API key to connect.')+'</span>';
+  status(v.apiKey?(v.remember?'Saved on this device. This provider key stays separate from the other providers.':'Saved for this app session only. It will not be kept after the session ends.'):'Provider selected. Add an API key to connect.');
+  if(typeof toast==='function')toast(v.apiKey?'Provider settings saved.':'Provider selected.');
+ };
+ window.nbAIProviderClear=function(){
+  var p=document.getElementById('nbFinalProvider'),provider=safeProvider(p&&p.value),v=entry(provider);
+  v.apiKey='';v.model='';activate(provider);persist();
+  var k=document.getElementById('nbFinalProviderKey'),m=document.getElementById('nbFinalProviderModel');
+  if(k){k.value='';k.placeholder='Paste your '+labels[provider]+' API key';}if(m)m.value='';
+  var stateEl=document.getElementById('nbFinalProviderState');
+  if(stateEl)stateEl.innerHTML='<span>No '+labels[provider]+' key is saved.</span>';
+  status('The '+labels[provider]+' key and model have been cleared from this device.');
+  if(typeof toast==='function')toast(labels[provider]+' key cleared.');
+ };
+ window.nbFinalProviderPanel=function(){
+  var p=safeProvider(state.activeProvider),v=entry(p);
+  return '<section class="nb-ai-v6-provider-card" aria-label="AI provider connection"><h2 class="txl semi">Provider connections</h2><p class="txs muted mt2">Choose a provider. Each provider keeps its own API key and optional model, so switching providers will not overwrite the others.</p><label for="nbFinalProvider">AI provider</label><select id="nbFinalProvider" onchange="nbAIProviderLinks()"><option value="openrouter"'+(p==='openrouter'?' selected':'')+'>OpenRouter · multi-model</option><option value="groq"'+(p==='groq'?' selected':'')+'>Groq · fast inference</option><option value="gemini"'+(p==='gemini'?' selected':'')+'>Google Gemini</option><option value="openai"'+(p==='openai'?' selected':'')+'>OpenAI</option></select><label for="nbFinalProviderKey">API key</label><input id="nbFinalProviderKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+(v.apiKey?'Key saved on this device · enter a new key to replace':'Paste your '+labels[p]+' API key')+'" value=""><label for="nbFinalProviderModel">Preferred model (optional)</label><input id="nbFinalProviderModel" type="text" maxlength="120" autocomplete="off" placeholder="Leave blank to use the provider default" value="'+String(v.model||'').replace(/[&<>"]/g,'')+'"><label class="nb-ai-v6-remember" for="nbFinalRemember"><input id="nbFinalRemember" type="checkbox"'+(v.remember?' checked':'')+'><span><strong>Remember this provider key on this device</strong><br><span class="nb-ai-v6-note">Turn off to keep it only until this app session ends.</span></span></label><div class="nb-ai-v6-provider-actions"><button type="button" class="btn btn-primary" onclick="nbAIProviderSave()">Save provider</button><button type="button" class="btn btn-secondary" onclick="nbAIProviderClear()">Clear this provider</button></div><a id="nbFinalProviderCreate" class="btn btn-secondary mt2" target="_blank" rel="noopener noreferrer" href="'+urls[p]+'">Get a '+labels[p]+' API key ↗</a><div id="nbFinalProviderState" class="nb-ai-v6-state" role="status"><span class="nb-ai-v6-state-dot"></span><span>'+(v.apiKey?'A '+labels[p]+' key is saved on this device.':'No '+labels[p]+' key is saved yet.')+'</span></div><p id="nbFinalProviderStatus" class="nb-ai-v6-note" aria-live="polite">Each provider is stored separately.</p><p class="nb-ai-v6-note">Device storage is not a secure password vault. Anyone with access to this browser profile, or malicious code running on this app's origin, may be able to access saved keys. Use only on a trusted personal device and clear keys on shared devices. Keys are not uploaded to your NEXTBYTE account or GitHub. API usage may cost money; ask a responsible adult to review limits before using paid services.</p></section>';
+ };
+ var oldSettings=window.nbAISettingsView;
+ if(typeof oldSettings==='function')window.nbAISettingsView=function(){var html=oldSettings.apply(this,arguments);return html;};
+ /* Re-apply the active provider after the settings view has been inserted. */
+ var oldViewFor=window.viewFor;
+ if(typeof oldViewFor==='function')window.viewFor=function(R){var out=oldViewFor.apply(this,arguments);if(R&&R.view==='ai-settings')setTimeout(syncPanel,0);return out;};
+})();
+</script>
