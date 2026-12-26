@@ -14721,3 +14721,272 @@ window.nbNotesRichEditorControlsSetup=setup;if(document.readyState==='loading')d
 </body>
 <!-- NEXTBYTE Notes advanced editor preview build: typography and category preferences are stored in the existing workspace state. -->
 </html>
+
+
+<style id="nb-ai-workspace-v2">
+#mainScroll:has(.nb-ai-shell){padding-bottom:0!important;scroll-padding-bottom:12px}
+.nb-ai-shell{min-height:100%;display:flex;flex-direction:column;box-sizing:border-box;padding:14px 12px 0}
+.nb-ai-hero{flex:0 0 auto}
+.nb-ai-workbar{display:flex;gap:8px;margin-top:12px}
+.nb-ai-workbar button{flex:1;min-height:44px}
+.nb-ai-library{margin-top:10px;padding:12px;border:1px solid var(--border);border-radius:16px;background:var(--card);box-shadow:var(--shadow-sm)}
+.nb-ai-library[hidden]{display:none}
+.nb-ai-library-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
+.nb-ai-library-tabs button{min-height:38px;padding:7px 11px;border:1px solid var(--border);border-radius:999px;font-size:12px;white-space:nowrap}
+.nb-ai-library-tabs button.active{background:var(--primary);border-color:var(--primary);color:#fff}
+.nb-ai-library-list{display:flex;flex-direction:column;gap:7px;max-height:260px;overflow-y:auto}
+.nb-ai-library-row{display:flex;align-items:center;gap:8px;min-width:0;padding:9px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}
+.nb-ai-library-main{flex:1;min-width:0;text-align:left}
+.nb-ai-library-main strong,.nb-ai-library-main small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nb-ai-library-main strong{font-size:12px}
+.nb-ai-library-main small{font-size:10px;color:var(--muted-fg);margin-top:3px}
+.nb-ai-library-row .nb-ai-mini-action{min-width:36px;min-height:36px;border:1px solid var(--border);border-radius:9px;font-size:12px}
+.nb-ai-chat{flex:1 0 auto;display:flex;flex-direction:column;gap:12px;margin:14px 0 12px;min-height:120px;padding-bottom:12px}
+.nb-ai-msg{max-width:94%;position:relative}
+.nb-ai-msg-actions{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.nb-ai-msg-actions button{min-height:34px;padding:6px 9px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--muted-fg);font-size:11px}
+.nb-ai-msg.failed{border-color:color-mix(in srgb,var(--destructive) 40%,var(--border))}
+.nb-ai-compose{position:sticky;bottom:0;z-index:30;flex:0 0 auto;margin-top:auto;border:1px solid var(--border);border-radius:18px 18px 0 0;background:color-mix(in srgb,var(--card) 96%,transparent);padding:9px 10px calc(9px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 24px rgba(0,0,0,.10);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.nb-ai-compose textarea{display:block;width:100%;min-height:48px;max-height:112px;resize:none;border:0;outline:0;background:transparent;color:var(--fg);font:inherit;padding:7px;line-height:1.45}
+.nb-ai-compose button{min-width:44px;min-height:44px}
+.nb-ai-compose-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nb-ai-compose-row .nb-ai-hint{min-width:0}
+.nb-ai-chat-tools{display:flex;align-items:center;gap:8px;margin:8px 0}
+.nb-ai-chat-tools select{min-width:0;max-width:190px;height:38px;padding:6px 9px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--fg);font-size:12px}
+.nb-ai-privacy{font-size:10px;line-height:1.45;color:var(--muted-fg);padding:8px 2px}
+.nb-ai-status{font-size:11px;color:var(--muted-fg);min-height:16px}
+.nb-ai-empty{padding:22px 12px;text-align:center;border:1px dashed var(--border);border-radius:15px;color:var(--muted-fg);font-size:12px}
+.nb-ai-chip{min-height:42px}
+@media(min-width:600px){.nb-ai-shell{padding:20px 24px 0}.nb-ai-msg{max-width:82%}.nb-ai-compose{border-radius:18px}}
+@media(max-width:380px){.nb-ai-workbar{gap:6px}.nb-ai-workbar button{font-size:11px;padding:8px 7px}.nb-ai-chat-tools select{max-width:145px}}
+</style>
+<script id="nb-ai-workspace-v2">
+(function(){
+ 'use strict';
+ function id(){return typeof uid==='function'?uid():'ai_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);}
+ function escText(v){return typeof esc==='function'?esc(String(v==null?'':v)):String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+ function workspace(){
+  if(!S.aiWorkspace||typeof S.aiWorkspace!=='object')S.aiWorkspace={};
+  var w=S.aiWorkspace;
+  w.chats=Array.isArray(w.chats)?w.chats:[];
+  w.folders=Array.isArray(w.folders)?w.folders:[];
+  w.savedNoteIds=Array.isArray(w.savedNoteIds)?w.savedNoteIds:[];
+  w.activeChatId=w.activeChatId||null;
+  w.libraryTab=w.libraryTab||'chats';
+  if(!w.chats.length&&window.NB_AI_STATE&&Array.isArray(window.NB_AI_STATE.messages)&&window.NB_AI_STATE.messages.length){
+   var old=window.NB_AI_STATE.messages.slice();
+   var chat={id:id(),title:'Earlier conversation',folderId:null,messages:old,createdAt:Date.now(),updatedAt:Date.now()};
+   w.chats.push(chat);w.activeChatId=chat.id;
+  }
+  if(!w.chats.some(function(c){return c.id===w.activeChatId;}))w.activeChatId=w.chats.length?w.chats[0].id:null;
+  return w;
+ }
+ function activeChat(){
+  var w=workspace();
+  return w.chats.find(function(c){return c.id===w.activeChatId;})||null;
+ }
+ function persist(){
+  var w=workspace();
+  S.aiWorkspace=w;
+  if(typeof save==='function')save();
+ }
+ function syncRuntime(){
+  var c=activeChat();
+  window.NB_AI_STATE=window.NB_AI_STATE||{messages:[],busy:false};
+  window.NB_AI_STATE.messages=c?c.messages:[];
+ }
+ function newChat(){
+  var w=workspace(),c={id:id(),title:'New chat',folderId:null,messages:[],createdAt:Date.now(),updatedAt:Date.now()};
+  w.chats.unshift(c);w.activeChatId=c.id;syncRuntime();persist();render();
+ }
+ function titleFrom(text){
+  var t=String(text||'').replace(/\s+/g,' ').trim();
+  return t.length>46?t.slice(0,43)+'…':(t||'New chat');
+ }
+ function renderLibrary(){
+  var w=workspace(),host=document.getElementById('nbAILibraryList'),tabs=document.getElementById('nbAILibraryTabs');
+  if(!host||!tabs)return;
+  var tab=w.libraryTab;
+  tabs.innerHTML=['chats','projects','notes'].map(function(t){
+   var label=t==='chats'?'Chat history':t==='projects'?'Projects':'Saved notes';
+   return '<button type="button" class="'+(tab===t?'active':'')+'" onclick="nbAIShowLibrary(\''+t+'\')">'+label+'</button>';
+  }).join('');
+  var html='';
+  if(tab==='projects'){
+   html+='<button type="button" class="btn btn-primary btn-sm mb2" onclick="nbAICreateFolder()">＋ New project folder</button>';
+   if(!w.folders.length)html+='<div class="nb-ai-empty">Create folders to organize chats by subject, assignment, or project.</div>';
+   html+=w.folders.map(function(f){
+    var count=w.chats.filter(function(c){return c.folderId===f.id;}).length;
+    return '<div class="nb-ai-library-row"><button class="nb-ai-library-main" type="button" onclick="nbAIFilterFolder(\''+escText(f.id)+'\')"><strong>📁 '+escText(f.name)+'</strong><small>'+count+' chats</small></button><button class="nb-ai-mini-action" type="button" onclick="nbAIRenameFolder(\''+escText(f.id)+'\')" aria-label="Rename folder">✎</button><button class="nb-ai-mini-action" type="button" onclick="nbAIDeleteFolder(\''+escText(f.id)+'\')" aria-label="Delete folder">×</button></div>';
+   }).join('');
+  }else if(tab==='notes'){
+   var notes=(S.notes||[]).filter(function(n){return w.savedNoteIds.indexOf(String(n.id))>=0;});
+   if(!notes.length)html='<div class="nb-ai-empty">Save a useful AI explanation as a note and it will appear here and in your Notes workspace.</div>';
+   html+=notes.map(function(n){return '<div class="nb-ai-library-row"><button type="button" class="nb-ai-library-main" onclick="go(\\'/notes\\')"><strong>✎ '+escText(n.title||'Saved AI note')+'</strong><small>'+escText(String(n.content||'').slice(0,90))+'</small></button></div>';}).join('');
+  }else{
+   if(!w.chats.length)html='<div class="nb-ai-empty">Your conversations will appear here. Start a new chat to begin.</div>';
+   html+=w.chats.map(function(c){
+    var folder=w.folders.find(function(f){return f.id===c.folderId;});
+    var last=c.messages&&c.messages.length?c.messages[c.messages.length-1].content:'No messages yet';
+    return '<div class="nb-ai-library-row"><button type="button" class="nb-ai-library-main" onclick="nbAISelectChat(\''+escText(c.id)+'\')"><strong>'+escText(c.title||'New chat')+'</strong><small>'+(folder?'📁 '+escText(folder.name)+' · ':'')+escText(String(last||'').slice(0,76))+'</small></button><button class="nb-ai-mini-action" type="button" onclick="nbAIRenameChat(\''+escText(c.id)+'\')" aria-label="Rename chat">✎</button><button class="nb-ai-mini-action" type="button" onclick="nbAIDeleteChat(\''+escText(c.id)+'\')" aria-label="Delete chat">×</button></div>';
+   }).join('');
+  }
+  host.innerHTML=html;
+ }
+ function render(){
+  var box=document.getElementById('nbAIChat');if(!box)return;
+  syncRuntime();
+  var c=activeChat(),messages=c?c.messages:[];
+  box.textContent='';
+  if(!messages.length){
+   box.appendChild(makeNode('div','nb-ai-msg assistant','Hi! I’m your NEXTBYTE Study Companion. Ask me to explain a topic, quiz you, plan revision, or help organize study notes.'));
+  }else{
+   messages.forEach(function(m,index){
+    var wrap=makeNode('div','nb-ai-msg '+(m.role==='user'?'user':'assistant')+(m.failed?' failed':''),m.content||'');
+    if(m.role==='assistant'&&!m.failed){
+     var actions=makeNode('div','nb-ai-msg-actions','');
+     var saveBtn=makeNode('button','','Save as note');saveBtn.type='button';saveBtn.onclick=function(){saveMessageAsNote(index);};
+     var copyBtn=makeNode('button','','Copy');copyBtn.type='button';copyBtn.onclick=function(){copyMessage(index);};
+     actions.appendChild(saveBtn);actions.appendChild(copyBtn);wrap.appendChild(actions);
+    }
+    if(m.failed){
+     var retry=makeNode('button','nb-ai-mini-action','Retry');retry.type='button';retry.style.marginTop='8px';retry.onclick=function(){retryLast();};wrap.appendChild(retry);
+    }
+    box.appendChild(wrap);
+   });
+  }
+  var status=document.getElementById('nbAIStatus');if(status)status.textContent=window.NB_AI_STATE.busy?'Thinking…':'';
+  var send=document.getElementById('nbAISend');if(send){send.disabled=!!window.NB_AI_STATE.busy;send.textContent=window.NB_AI_STATE.busy?'Thinking…':'Send ↑';}
+  var select=document.getElementById('nbAIFolderSelect');
+  if(select&&c)select.value=c.folderId||'';
+  renderLibrary();
+ }
+ function makeNode(tag,cls,value){
+  var el=document.createElement(tag);if(cls)el.className=cls;
+  if(value!==undefined)el.textContent=value;return el;
+ }
+ function saveMessageAsNote(index){
+  var c=activeChat(),m=c&&c.messages[index];if(!m||m.role!=='assistant')return;
+  var content=String(m.content||'').trim();if(!content)return;
+  var noteId=id(),title=titleFrom(content.split('\n')[0]).replace(/[.!?]+$/,'')||'AI study note';
+  if(!Array.isArray(S.notes))S.notes=[];
+  S.notes.unshift({id:noteId,title:title,content:content,subjectId:S.subjects&&S.subjects[0]?S.subjects[0].id:null,color:'#2563EB',visibility:'personal',tags:['ai','review'],updatedAt:'Just now'});
+  workspace().savedNoteIds.unshift(String(noteId));persist();renderLibrary();
+  if(typeof toast==='function')toast('Saved to your Notes workspace.');
+ }
+ async function copyMessage(index){
+  var c=activeChat(),m=c&&c.messages[index];if(!m)return;
+  try{await navigator.clipboard.writeText(String(m.content||''));if(typeof toast==='function')toast('Copied.');}
+  catch(_){if(typeof toast==='function')toast('Copy is unavailable in this browser.');}
+ }
+ window.nbAIShowLibrary=function(tab){workspace().libraryTab=tab;persist();renderLibrary();};
+ window.nbAIToggleLibrary=function(){var p=document.getElementById('nbAILibrary');if(p){p.hidden=!p.hidden;if(!p.hidden)renderLibrary();}};
+ window.nbAINewChat=newChat;
+ window.nbAISelectChat=function(chatId){var w=workspace();if(!w.chats.some(function(c){return c.id===chatId;}))return;w.activeChatId=chatId;syncRuntime();persist();render();};
+ window.nbAICreateFolder=function(){
+  var name=window.prompt('Name this project folder:');if(!name||!name.trim())return;
+  var w=workspace();w.folders.unshift({id:id(),name:name.trim().slice(0,50),createdAt:Date.now()});w.libraryTab='projects';persist();renderLibrary();
+ };
+ window.nbAIRenameFolder=function(folderId){
+  var f=workspace().folders.find(function(x){return x.id===folderId;});if(!f)return;
+  var name=window.prompt('Rename project folder:',f.name);if(name&&name.trim()){f.name=name.trim().slice(0,50);persist();renderLibrary();}
+ };
+ window.nbAIDeleteFolder=function(folderId){
+  if(!window.confirm('Delete this folder? Chats inside it will remain in Chat history.'))return;
+  var w=workspace();w.folders=w.folders.filter(function(f){return f.id!==folderId;});w.chats.forEach(function(c){if(c.folderId===folderId)c.folderId=null;});persist();renderLibrary();
+ };
+ window.nbAIFilterFolder=function(folderId){
+  var w=workspace();w.libraryTab='chats';var p=document.getElementById('nbAILibrary');if(p)p.hidden=false;
+  renderLibrary();var host=document.getElementById('nbAILibraryList');if(host){var chats=w.chats.filter(function(c){return c.folderId===folderId;});host.innerHTML=chats.map(function(c){return '<div class="nb-ai-library-row"><button class="nb-ai-library-main" onclick="nbAISelectChat(\''+escText(c.id)+'\')"><strong>'+escText(c.title)+'</strong><small>'+escText(String(c.messages.length)+' messages')+'</small></button></div>';}).join('')||'<div class="nb-ai-empty">No chats in this folder yet.</div>';}
+ };
+ window.nbAIRenameChat=function(chatId){
+  var c=workspace().chats.find(function(x){return x.id===chatId;});if(!c)return;
+  var name=window.prompt('Rename conversation:',c.title);if(name&&name.trim()){c.title=name.trim().slice(0,60);persist();renderLibrary();}
+ };
+ window.nbAIDeleteChat=function(chatId){
+  if(!window.confirm('Delete this conversation? This cannot be undone.'))return;
+  var w=workspace();w.chats=w.chats.filter(function(c){return c.id!==chatId;});
+  if(w.activeChatId===chatId)w.activeChatId=w.chats.length?w.chats[0].id:null;
+  syncRuntime();persist();render();renderLibrary();
+ };
+ window.nbAISetFolder=function(folderId){
+  var c=activeChat();if(!c)return;c.folderId=folderId||null;c.updatedAt=Date.now();persist();renderLibrary();
+ };
+ window.nbAIClear=function(){
+  var c=activeChat();if(!c)return;
+  if(!window.confirm('Clear the messages in this conversation?'))return;
+  c.messages=[];c.updatedAt=Date.now();syncRuntime();persist();render();
+ };
+ window.nbAISaveMessage=saveMessageAsNote;
+ window.nbAICopyMessage=copyMessage;
+ function retryLast(){
+  var c=activeChat();if(!c)return;
+  if(c.messages.length&&c.messages[c.messages.length-1].failed)c.messages.pop();
+  var last=c.messages.pop();if(!last||last.role!=='user')return;
+  var text=last.content;syncRuntime();persist();window.nbAIAsk(text);
+ }
+ function sendErrorMessage(message){
+  var c=activeChat();if(!c)return;
+  c.messages.push({role:'assistant',content:message,failed:true});c.updatedAt=Date.now();persist();
+ }
+ window.nbAIRender=render;
+ window.nbAIAsk=async function(value){
+  var input=document.getElementById('nbAIInput'),message=String(value||(input&&input.value)||'').trim();
+  if(!message||window.NB_AI_STATE.busy)return;
+  if(message.length>3000){if(typeof toast==='function')toast('Please keep your message under 3,000 characters.');return;}
+  if(!dbClient){if(typeof toast==='function')toast('Please sign in again to use the Study Companion.');return;}
+  var w=workspace(),c=activeChat();
+  if(!c){newChat();c=activeChat();}
+  c.messages.push({role:'user',content:message});c.updatedAt=Date.now();
+  if(c.title==='New chat')c.title=titleFrom(message);
+  syncRuntime();if(input)input.value='';
+  window.NB_AI_STATE.busy=true;persist();render();
+  try{
+   var sessionResult=await dbClient.auth.getSession(),session=sessionResult&&sessionResult.data&&sessionResult.data.session;
+   if(!session||!session.access_token)throw new Error('Your sign-in session expired. Sign in again and retry.');
+   var controller=new AbortController(),timeout=setTimeout(function(){controller.abort();},50000);
+   var response;
+   try{
+    response=await fetch(SUPABASE_URL+'/functions/v1/nextbyte-ai',{
+     method:'POST',signal:controller.signal,
+     headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':SUPABASE_ANON_KEY},
+     body:JSON.stringify({messages:c.messages.slice(-12).map(function(m){return {role:m.role,content:m.content};})})
+    });
+   }finally{clearTimeout(timeout);}
+   var data={};try{data=await response.json();}catch(_){}
+   if(!response.ok)throw new Error(data.error||('The AI service returned HTTP '+response.status+'.'));
+   if(typeof data.reply!=='string'||!data.reply.trim())throw new Error('The AI service returned an empty response. Please retry.');
+   c.messages.push({role:'assistant',content:data.reply.trim()});
+   c.updatedAt=Date.now();
+  }catch(error){
+   var messageError=error&&error.name==='AbortError'?'The AI request timed out. Check your connection and retry.':(error&&error.message?error.message:'The AI service is temporarily unavailable.');
+   sendErrorMessage(messageError);
+  }finally{
+   window.NB_AI_STATE.busy=false;syncRuntime();persist();render();
+   var sc=document.getElementById('mainScroll');if(sc)sc.scrollTop=sc.scrollHeight;
+  }
+ };
+ window.nbAIAsk=window.nbAIAsk;
+ window.nbAIPrompt=function(value){var input=document.getElementById('nbAIInput');if(input){input.value=value;input.focus();}};
+ window.vAICompanion=function(){
+  var w=workspace(),c=activeChat();
+  var h='<div class="nb-ai-shell">';
+  h+='<button class="btn btn-sm btn-secondary mb2" onclick="go(\\'/dashboard\\')">← Back to Home</button>';
+  h+='<section class="nb-ai-hero"><span class="nb-premium-kicker">✦ NEXTBYTE STUDY COMPANION</span><h1 class="tx2 bold mt3" style="color:#fff">Your study partner, on demand.</h1><p class="txs mt2">Understand lessons, practice questions, plan revision, and turn useful explanations into notes.</p></section>';
+  h+='<div class="nb-ai-workbar"><button type="button" class="btn btn-primary" onclick="nbAINewChat()">＋ New chat</button><button type="button" class="btn btn-secondary" onclick="nbAIToggleLibrary()">☷ History & projects</button></div>';
+  h+='<section class="nb-ai-library" id="nbAILibrary" hidden><div class="f jb aic mb2"><strong class="txm">Your study workspace</strong><button type="button" class="btn btn-sm btn-secondary" onclick="nbAIToggleLibrary()">Close</button></div><div class="nb-ai-library-tabs" id="nbAILibraryTabs"></div><div class="nb-ai-library-list" id="nbAILibraryList"></div></section>';
+  h+='<div class="f wrapf g2 mt3" aria-label="Study tools"><button class="nb-ai-chip" onclick="nbAIPrompt(\\'Explain a difficult topic step by step, using a simple example.\\')">Explain a topic</button><button class="nb-ai-chip" onclick="nbAIPrompt(\\'Quiz me with five questions, one at a time, and explain my answers.\\')">Quiz me</button><button class="nb-ai-chip" onclick="nbAIPrompt(\\'Make a realistic study plan for this week.\\')">Study plan</button><button class="nb-ai-chip" onclick="nbAIPrompt(\\'Turn the notes I paste next into flashcards.\\')">Flashcards</button><button class="nb-ai-chip" onclick="nbAIPrompt(\\'Help me debug this code step by step: \\')">Coding help</button></div>';
+  h+='<div class="nb-ai-chat-tools"><label class="txs med" for="nbAIFolderSelect">Project</label><select id="nbAIFolderSelect" aria-label="Move chat to project" onchange="nbAISetFolder(this.value)"><option value="">No folder</option>'+w.folders.map(function(f){return '<option value="'+escText(f.id)+'"'+(c&&c.folderId===f.id?' selected':'')+'>'+escText(f.name)+'</option>';}).join('')+'</select><button class="btn btn-sm btn-secondary" type="button" onclick="nbAICreateFolder()">＋ Folder</button></div>';
+  h+='<div id="nbAIChat" class="nb-ai-chat" role="log" aria-live="polite" aria-label="Study companion conversation"></div>';
+  h+='<div class="nb-ai-privacy">AI answers are learning support. Paste only the notes or files you want help with; the assistant cannot automatically read your private Notes, Tasks, or uploads. Do not share passwords or private personal information.</div>';
+  h+='<div class="nb-ai-compose"><label class="txs med" for="nbAIInput">Message NEXTBYTE AI</label><textarea id="nbAIInput" maxlength="3000" rows="2" placeholder="Ask a question or paste a short section of notes…" oninput="this.style.height=\\'auto\\';this.style.height=Math.min(this.scrollHeight,112)+\\'px\\'" onkeydown="if(event.key===\\'Enter\\'&&!event.shiftKey){event.preventDefault();nbAIAsk();}"></textarea><div class="nb-ai-compose-row"><span class="nb-ai-hint">Enter to send · Shift + Enter for a new line</span><button id="nbAISend" class="btn btn-primary" onclick="nbAIAsk()" aria-label="Send message">Send ↑</button></div><div id="nbAIStatus" class="nb-ai-status" role="status"></div><div class="f je mt1"><button class="btn btn-sm btn-secondary" onclick="nbAIClear()">Clear conversation</button></div></div></div>';
+  return h;
+ };
+ var oldViewFor=window.viewFor;
+ window.viewFor=function(R){if(R&&R.view==='ai')return window.vAICompanion();return oldViewFor.call(this,R);};
+ if(typeof afterRender==='function'){
+  var priorAfter=window.afterRender;
+  window.afterRender=function(R){if(typeof priorAfter==='function')priorAfter(R);if(R&&R.view==='ai'){requestAnimationFrame(function(){render();});}};
+ }
+})();
+</script>
