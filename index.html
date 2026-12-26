@@ -15464,3 +15464,68 @@ window.nbNotesRichEditorControlsSetup=setup;if(document.readyState==='loading')d
  };
 })();
 </script>
+
+<!-- NEXTBYTE FINAL AI SETTINGS + STUDY STUDIO ROUTE FIX v1 -->
+<style id="nb-final-ai-studio-fix-v1">
+.nb-ai-v4-settings{max-width:680px;margin:0 auto;padding:14px}
+.nb-ai-v4-danger{margin-top:14px;border:1px solid color-mix(in srgb,var(--destructive) 42%,var(--border));border-radius:16px;background:var(--card);padding:14px}
+.nb-ai-v4-danger p{font-size:12px;color:var(--muted-fg);margin-top:6px}
+.nb-ai-v4-danger button{margin-top:12px;width:100%;min-height:46px}
+.nb-final-studio{max-width:720px;margin:0 auto;padding:14px 14px 28px}
+.nb-final-studio-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.nb-final-studio-card{min-width:0;border:1px solid var(--border);border-radius:15px;background:var(--card);padding:13px}
+.nb-final-flash{margin-top:10px;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--bg)}
+.nb-final-flash>button{width:100%;min-height:48px;text-align:left}
+.nb-final-studio input{width:100%;min-height:44px;margin-top:6px;border:1px solid var(--border);border-radius:11px;background:var(--bg);color:var(--fg);padding:10px 11px}
+.nb-final-studio label{display:block}
+@media(max-width:360px){.nb-final-studio-grid{gap:7px}.nb-final-studio-card{padding:10px}}
+</style>
+<script id="nb-final-ai-studio-fix-v1">
+(function(){
+ 'use strict';
+ if(window.NB_FINAL_AI_STUDIO_FIX_V1)return;
+ window.NB_FINAL_AI_STUDIO_FIX_V1=true;
+
+ // Clear conversation belongs in AI Settings, not in the chat composer or chat menu.
+ var priorAI=window.vAICompanion;
+ if(typeof priorAI==='function'){
+  window.vAICompanion=function(){
+   var html=priorAI.apply(this,arguments);
+   html=html.replace(/<div class="f je mt1"><button class="btn btn-sm btn-secondary" onclick="nbAIClear\(\)">Clear conversation<\/button><\/div>/g,'');
+   html=html.replace(/<button type="button" onclick="nbAIClear\(\)">⌫ Clear current chat<\/button>/g,'');
+   return html;
+  };
+ }
+ window.nbAIV3ToggleMenu=function(){
+  var menu=document.getElementById('nbAIV3Menu');
+  if(!menu)return;
+  menu.hidden=!menu.hidden;
+  var button=document.querySelector('.nb-ai-v3-menu-btn');
+  if(button)button.setAttribute('aria-expanded',String(!menu.hidden));
+ };
+
+ // Put the destructive action in a clearly separated settings section.
+ var priorSettings=window.nbAISettingsView;
+ window.nbAISettingsView=function(){
+  var html=typeof priorSettings==='function'?priorSettings():'<div class="nb-ai-v3-settings"><h1>AI settings</h1></div>';
+  var danger='<section class="nb-ai-v4-danger" aria-label="Conversation controls"><strong class="txm">Conversation controls</strong><p>Clear the messages in the currently selected conversation. Your other saved conversations, project folders, and notes will remain.</p><button type="button" class="btn btn-danger" onclick="nbAIClear()">Clear current conversation</button></section>';
+  if(html.indexOf('</div>')>=0)html=html.replace(/<\/div>\s*$/,'</div>');
+  return html.replace(/(<\/div>\s*)$/,'$1').replace(/(<\/div>\s*)$/,'$1') + danger;
+ };
+
+ // Route directly to the existing Study Studio implementation, even if an earlier
+ // viewFor wrapper was registered before the main router finished loading.
+ var previousViewFor=window.viewFor;
+ window.viewFor=function(R){
+  if(R&&R.view==='studio'&&typeof window.vStudyStudio==='function')return window.vStudyStudio();
+  if(typeof previousViewFor==='function')return previousViewFor.call(this,R);
+  return '<div class="pad pt"><p class="muted">This page is temporarily unavailable. Return to AI Studio and try again.</p><button class="btn btn-primary mt3" onclick="go(\'/ai\')">Back to AI Studio</button></div>';
+ };
+
+ // Keep the Studio reachable from its menu and provide a useful fallback.
+ window.nbOpenStudyStudio=function(){
+  if(typeof window.vStudyStudio!=='function'){toast('Study Studio is still loading. Please try again.');return;}
+  go('/studio');
+ };
+})();
+</script>
