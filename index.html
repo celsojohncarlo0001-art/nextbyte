@@ -14620,6 +14620,104 @@ window.nbNotesRichEditorControlsSetup=setup;if(document.readyState==='loading')d
 })();
 </script>
 
+
+<style id="nb-ai-companion-v1">
+.nb-ai-shell{padding:16px 14px 24px;max-width:760px;margin:0 auto}
+.nb-ai-hero{padding:18px;border-radius:20px;background:linear-gradient(135deg,#132b55,#2563eb 68%,#62a0ff);color:#fff}
+.nb-ai-hero p{color:rgba(255,255,255,.86)}
+.nb-ai-chat{display:flex;flex-direction:column;gap:12px;margin:16px 0;min-height:180px}
+.nb-ai-msg{max-width:92%;padding:12px 14px;border-radius:16px;font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.nb-ai-msg.user{align-self:flex-end;background:var(--primary);color:#fff;border-bottom-right-radius:5px}
+.nb-ai-msg.assistant{align-self:flex-start;background:var(--card);border:1px solid var(--border);color:var(--fg);border-bottom-left-radius:5px}
+.nb-ai-compose{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom));z-index:3;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:9px;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+.nb-ai-compose textarea{width:100%;min-height:54px;max-height:130px;resize:vertical;border:0;outline:0;background:transparent;color:var(--fg);font:inherit;padding:7px}
+.nb-ai-compose button{min-width:44px;min-height:44px}
+.nb-ai-chip{min-height:42px;padding:9px 12px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--fg);font-size:12px}
+.nb-ai-hint{font-size:11px;line-height:1.5;color:var(--muted-fg)}
+.nb-ai-status{font-size:11px;color:var(--muted-fg);min-height:18px}
+@media(min-width:600px){.nb-ai-shell{padding:24px}.nb-ai-msg{max-width:80%}}
+</style>
+<script id="nb-ai-companion-v1">
+(function(){
+ 'use strict';
+ var previousViewFor=window.viewFor;
+ var previousTopBar=window.topBar;
+ var previousProfileSettings=window.profileSettings;
+ window.NB_AI_STATE=window.NB_AI_STATE||{messages:[],busy:false};
+ function aiTextNode(tag,cls,value){
+  var el=document.createElement(tag);if(cls)el.className=cls;el.textContent=value;return el;
+ }
+ window.vAICompanion=function(){
+  var h='<div class="nb-ai-shell">';
+  h+='<button class="btn btn-sm btn-secondary mb3" onclick="go(\'/dashboard\')">← Back to Home</button>';
+  h+='<section class="nb-ai-hero"><span class="nb-premium-kicker">✦ NEXTBYTE STUDY COMPANION</span><h1 class="tx2 bold mt3" style="color:#fff">Your study partner, on demand.</h1><p class="txs mt2">Ask for clear explanations, revision plans, practice questions, or help understanding your notes.</p></section>';
+  h+='<div class="f wrapf g2 mt3" aria-label="Suggested prompts"><button class="nb-ai-chip" onclick="nbAIPrompt(\'Explain a difficult topic step by step.\')">Explain a topic</button><button class="nb-ai-chip" onclick="nbAIPrompt(\'Quiz me with five questions and wait for each answer.\')">Quiz me</button><button class="nb-ai-chip" onclick="nbAIPrompt(\'Help me make a realistic study plan for this week.\')">Study plan</button><button class="nb-ai-chip" onclick="nbAIPrompt(\'Show me how to turn my notes into flashcards.\')">Flashcards</button></div>';
+  h+='<div id="nbAIChat" class="nb-ai-chat" role="log" aria-live="polite" aria-label="Study companion conversation"></div>';
+  h+='<div class="nb-ai-compose"><label class="txs med" for="nbAIInput">Your question</label><textarea id="nbAIInput" maxlength="3000" placeholder="What are you studying today?" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();nbAIAsk();}"></textarea><div class="f jb aic"><span class="nb-ai-hint">Enter to send · Shift + Enter for a new line</span><button id="nbAISend" class="btn btn-primary" onclick="nbAIAsk()" aria-label="Send message">Send ↑</button></div></div>';
+  h+='<p class="nb-ai-hint mt3">Learning support, not an answer-copying tool. Don’t share passwords, private contact details, or sensitive information. Your chat is kept only in this page session and is not saved to your NEXTBYTE account.</p><p id="nbAIStatus" class="nb-ai-status mt2" role="status"></p>';
+  h+='<div class="f je mt3"><button class="btn btn-sm btn-secondary" onclick="nbAIClear()">Clear this chat</button></div></div>';
+  return h;
+ };
+ window.nbAIRender=function(){
+  var box=document.getElementById('nbAIChat');if(!box)return;
+  box.textContent='';
+  var msgs=window.NB_AI_STATE.messages;
+  if(!msgs.length){
+   var welcome=aiTextNode('div','nb-ai-msg assistant','Hi! I’m your NEXTBYTE Study Companion. Tell me what you’re learning, and I’ll help you understand it step by step.');
+   box.appendChild(welcome);
+  }else{
+   msgs.forEach(function(m){box.appendChild(aiTextNode('div','nb-ai-msg '+(m.role==='user'?'user':'assistant'),m.content));});
+  }
+  box.scrollTop=box.scrollHeight;
+  var status=document.getElementById('nbAIStatus');if(status)status.textContent=window.NB_AI_STATE.busy?'Thinking…':'';
+  var send=document.getElementById('nbAISend');if(send){send.disabled=window.NB_AI_STATE.busy;send.textContent=window.NB_AI_STATE.busy?'…':'Send ↑';}
+ };
+ window.nbAIPrompt=function(value){var input=document.getElementById('nbAIInput');if(input){input.value=value;input.focus();}};
+ window.nbAIClear=function(){window.NB_AI_STATE.messages=[];window.nbAIRender();};
+ window.nbAIAsk=async function(value){
+  var input=document.getElementById('nbAIInput');
+  var message=String(value|| (input&&input.value)||'').trim();
+  if(!message||window.NB_AI_STATE.busy)return;
+  if(message.length>3000){toast('Please keep your message under 3,000 characters.');return;}
+  if(!dbClient){toast('The secure sign-in connection is unavailable.');return;}
+  window.NB_AI_STATE.messages.push({role:'user',content:message});
+  if(input)input.value='';
+  window.NB_AI_STATE.busy=true;window.nbAIRender();
+  try{
+   var sessionResult=await dbClient.auth.getSession();
+   var session=sessionResult&&sessionResult.data&&sessionResult.data.session;
+   if(!session||!session.access_token)throw new Error('Please sign in again to use the Study Companion.');
+   var response=await fetch(SUPABASE_URL+'/functions/v1/nextbyte-ai',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':SUPABASE_ANON_KEY},
+    body:JSON.stringify({messages:window.NB_AI_STATE.messages.slice(-8)})
+   });
+   var data={};try{data=await response.json();}catch(_){}
+   if(!response.ok)throw new Error(data.error||'The Study Companion is temporarily unavailable.');
+   if(typeof data.reply!=='string'||!data.reply.trim())throw new Error('The Study Companion returned an empty reply. Please try again.');
+   window.NB_AI_STATE.messages.push({role:'assistant',content:data.reply.trim()});
+  }catch(error){
+   window.NB_AI_STATE.messages.push({role:'assistant',content:'I couldn’t complete that reply. '+(error&&error.message?error.message:'Please try again shortly.')});
+  }finally{
+   window.NB_AI_STATE.busy=false;window.nbAIRender();
+  }
+ };
+ window.viewFor=function(R){if(R&&R.view==='ai')return window.vAICompanion();return previousViewFor.call(this,R);};
+ window.topBar=function(active){
+  var html=previousTopBar.call(this,active);
+  var marker='aria-label="Open profile"';var i=html.indexOf(marker);
+  if(i>=0){var start=html.lastIndexOf('<button',i);if(start>=0)html=html.slice(0,start)+'<button class="iconbtn" onclick="go(\'/ai\')" aria-label="Open AI Study Companion" title="AI Study Companion">✦</button>'+html.slice(start);}
+  return html;
+ };
+ window.profileSettings=function(){
+  var html=previousProfileSettings.call(this);
+  var card='<div class="pgroup"><div class="pgroup-head">✦ Study Companion</div><div class="pgroup-body"><div class="prow"><div class="minw"><p class="txm semi">AI Study Companion</p><p class="txs muted">Get explanations, practice quizzes, revision plans, and study guidance.</p></div><span class="nb-premium-status">Beta</span></div><button class="btn btn-primary btn-block mt3" onclick="go(\'/ai\')">Open Study Companion →</button></div></div>';
+  var anchor='<div class="pgroup"><div class="pgroup-head">✦ Plan & Premium</div>';
+  return html.indexOf(anchor)>=0?html.replace(anchor,card+anchor):card+html;
+ };
+})();
+</script>
+
 </body>
 <!-- NEXTBYTE Notes advanced editor preview build: typography and category preferences are stored in the existing workspace state. -->
 </html>
